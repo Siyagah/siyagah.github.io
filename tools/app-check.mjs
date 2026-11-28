@@ -1388,7 +1388,7 @@ await r.block('6h-3-one-size-one-shape', async () => {
     });
     await s.close();
     const cv = m.b.find((x) => x.cv);
-    const rest = m.b.filter((x) => !x.cv && x.t !== 'My sites and b');   /* v06.12 · J198: the worded 🌐 Sites button is not an icon square; its size is checked by block 171 */
+    const rest = m.b.filter((x) => !x.cv && x.t !== 'My sites and');   /* v06.12 · J198: the worded 🌐 Sites button is not an icon square; its size is checked by block 171 */
     const sizes = [...new Set(rest.map((x) => `${x.w}×${x.h}`))];
     const fonts = [...new Set(rest.map((x) => x.fs))];
     r.check(sizes.length === 1 && fonts.length === 1 && rest.every((x) => x.w >= 34 && x.h >= 34),
