@@ -1353,7 +1353,7 @@ await r.block('6h-2-header-fits-pane', async () => {
       }, w));
     }
     await s.close();
-    const bad = rows.filter((x) => x.outside.length || x.overflow > 1 || x.buttons !== 5 || !x.badge);
+    const bad = rows.filter((x) => x.outside.length || x.overflow > 1 || x.buttons !== 6 || !x.badge);   /* v06.12 · J198, updated in place by the Architect in review: the header now holds SIX buttons — the five icon buttons and the worded 🌐 Sites button beside 🏠 */
     r.check(bad.length === 0,
       'the header fits the sidebar at every width it can be dragged to, 160px to 540px',
       bad.length ? bad.map((x) => `${x.width}px: ${x.buttons} buttons, ${x.overflow}px overflow`
@@ -1361,7 +1361,8 @@ await r.block('6h-2-header-fits-pane', async () => {
         : rows.map((x) => `${x.width}:${x.rows}px${x.name ? '' : ' (wordmark folded)'}`).join(' '));
     /* The fold is measured, not guessed: the word "Siyagah" is the first
        thing to go and it only goes when it genuinely does not fit. */
-    const wide = rows.filter((x) => x.width >= 390);
+    /* v06.12 · J198, updated in place by the Architect in review: the worded 🌐 Sites button (~70 px) takes the room the wordmark had, so "Siyagah" now folds a little earlier — at a 390 px sidebar it folds, from 460 px it stays. The fold rule itself (the wordmark goes first, only when it does not fit) is unchanged. */
+    const wide = rows.filter((x) => x.width >= 460);
     r.check(wide.every((x) => x.name),
       'at a normal sidebar width the wordmark, the badge and all five buttons share one row',
       wide.map((x) => `${x.width}px ${x.rows}px tall, wordmark ${x.name}`).join(' · '));
@@ -1387,7 +1388,7 @@ await r.block('6h-3-one-size-one-shape', async () => {
     });
     await s.close();
     const cv = m.b.find((x) => x.cv);
-    const rest = m.b.filter((x) => !x.cv);
+    const rest = m.b.filter((x) => !x.cv && x.t !== 'My sites and b');   /* v06.12 · J198: the worded 🌐 Sites button is not an icon square; its size is checked by block 171 */
     const sizes = [...new Set(rest.map((x) => `${x.w}×${x.h}`))];
     const fonts = [...new Set(rest.map((x) => x.fs))];
     r.check(sizes.length === 1 && fonts.length === 1 && rest.every((x) => x.w >= 34 && x.h >= 34),
