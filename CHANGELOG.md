@@ -12,6 +12,10 @@ session.
 
 ---
 
+## v06.13 — J200: Details as an icon in a pop-up note window (29 Nov 2026, issue #352)
+
+The dashed "▾ Details" pill under a pop-up note window's format row became a framed ⓘ icon at the row's right end (≥ 44 px on a phone; attach count as a badge). It opens the Attach card directly (Note Type · Folder · My Journal · MyDatabase), plus "More details" (Tags · Archive · Show all details, which opens the old full strip) and "Go to" (Calendar · Add Tab for that window) and ✕ Close. Escape, an outside tap and choosing a row close it. Single/Pane 3 are a different builder branch and are unchanged. Check: block 171.
+
 ## v06.11 — J199: ↩ Follow up mark on jots (25 Nov 2026, issue #347)
 
 The owner: "Add a follow up button for Jots, and add a marking on the jot for that." Built exactly like J197's marks: `fup` (true or absent) written only by `jebEditItem`, in `_jebKindSig`; ⋯ → MARK has ☐/☑ ↩ Follow up under 🚩 Priority (in every kind; a Tasks Zab keeps `pri` and gets Follow up as a plain mark). The badge `.jc-m-fup` (teal-blue, dark ink, > 4.5:1) is drawn by `_jebMarksHTML` on rows, deck cards and All pockets (word from 640 px, icon only below); the band shows ↩; → Note adds "↩ Follow up" to its first line. No new button under the text; nothing written to `<html>`. Check: block 170, `tools/zab-followup-j199.mjs` (33 checks at 390/820/1440). Block 168 needed no change (it only requires its three rows to be present). Not done: no sorting or filtering by Follow up.
