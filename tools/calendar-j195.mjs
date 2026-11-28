@@ -18,6 +18,8 @@ const now = new Date().toISOString();
 const P2 = (n) => String(n).padStart(2, '0');
 const dsOff = (n) => { const t = new Date(); const x = new Date(t.getFullYear(), t.getMonth(), t.getDate() + n); return x.getFullYear() + '-' + P2(x.getMonth() + 1) + '-' + P2(x.getDate()); };
 const TODAY = dsOff(0);
+/* v06.12 · fix of a date-dependent check (found on a Saturday): the week grid shows Monday–Sunday, so the days the mouse tests click and drag between must be inside THIS week, not 'today + 2/3' (which falls in next week from Friday on). WK(n) = the n-th day (0 = Monday) of the current week. */
+const WK = (n) => { const t = new Date(); const mon = (t.getDay() + 6) % 7; return dsOff(n - mon); };
 function seed(extra = []) {
   const d = seedDB(now);
   d.calEvents = [
@@ -217,32 +219,32 @@ for (const vp of VPS) {
     r.check(qe && qe.date === TODAY && qe.startTime === '14:00' && qe.endTime === '15:00' && qe.allDay === false, '168c Enter in the popover saves the event (14:00–15:00)', J(qe));
     r.check(await p.evaluate(() => !document.getElementById('gc-qc') && !!document.querySelector('.gc-blk[data-ev="' + DB.calEvents.find((e) => e.title === 'Quick one').id + '"]')), '168c … and its block is drawn in the grid');
     /* drag across slots → a range, 30-min snap */
-    s = await slot(p, dsOff(2), 16 * 60);
+    s = await slot(p, WK(2), 16 * 60);
     await p.mouse.move(s.x, s.y + 4); await p.mouse.down(); await p.mouse.move(s.x, s.y + 4 + s.HR * 1.2, { steps: 8 });
     const gh = await p.evaluate(() => { const g = document.querySelector('.gc-ghost'); return g ? g.querySelector('.gc-bm').textContent : null; });
     await p.mouse.up(); await sleep(300);
     const q2 = await p.evaluate(() => document.getElementById('gc-qc') ? { s: document.getElementById('gcq-s').value, e: document.getElementById('gcq-e').value, d: document.getElementById('gcq-date').value } : null);
-    r.check(gh && gh === '16:00–17:30' && q2 && q2.s === '16:00' && q2.e === '17:30' && q2.d === dsOff(2), '168c dragging across slots makes a range on a 30-minute snap (16:00–17:30), with a ghost while dragging', J({ gh, q2 }));
+    r.check(gh && gh === '16:00–17:30' && q2 && q2.s === '16:00' && q2.e === '17:30' && q2.d === WK(2), '168c dragging across slots makes a range on a 30-minute snap (16:00–17:30), with a ghost while dragging', J({ gh, q2 }));
     await p.keyboard.type('Ranged'); await p.keyboard.press('Enter'); await sleep(400);
     const re = (await evByTitle(p, 'Ranged'))[0];
-    r.check(re && re.startTime === '16:00' && re.endTime === '17:30' && re.date === dsOff(2), '168c … saved with that time range', J(re));
+    r.check(re && re.startTime === '16:00' && re.endTime === '17:30' && re.date === WK(2), '168c … saved with that time range', J(re));
     /* Escape cancels a create drag */
-    s = await slot(p, dsOff(3), 9 * 60);
+    s = await slot(p, WK(3), 9 * 60);
     await p.mouse.move(s.x, s.y); await p.mouse.down(); await p.mouse.move(s.x, s.y + 80, { steps: 5 }); await p.keyboard.press('Escape'); await p.mouse.up(); await sleep(300);
     r.check(await p.evaluate(() => !document.getElementById('gc-qc') && !document.querySelector('.gc-ghost')), '168c Escape cancels a create drag (no popover, no ghost)');
     /* move a block: drag Quick one from 14:00 to 11:00 two days later */
     const id = qe.id;
-    const t2 = await slot(p, dsOff(2), 11 * 60);
+    const t2 = await slot(p, WK(2), 11 * 60);
     let b = await p.evaluate((id) => { const e = document.querySelector('.gc-blk[data-ev="' + id + '"]'); const c = e.getBoundingClientRect(); return { x: c.left + c.width / 2, y: c.top + 12, w: c.width }; }, id);
     await p.mouse.move(b.x, b.y); await p.mouse.down(); await p.mouse.move(t2.x, t2.y + 12, { steps: 10 }); await p.mouse.up(); await sleep(400);
     const mv = await ev(p, id);
-    r.check(mv && mv.date === dsOff(2) && mv.startTime === '11:00' && mv.endTime === '12:00', '168c dragging a block moves it to the other day and time, same length (→ 11:00–12:00)', J(mv));
+    r.check(mv && mv.date === WK(2) && mv.startTime === '11:00' && mv.endTime === '12:00', '168c dragging a block moves it to the other day and time, same length (→ 11:00–12:00)', J(mv));
     r.check(!!(await p.evaluate(() => !document.getElementById('gce-ov'))), '168c … and a drag does not open the editor');
     /* Escape while moving puts it back */
     b = await p.evaluate((id) => { const e = document.querySelector('.gc-blk[data-ev="' + id + '"]'); const c = e.getBoundingClientRect(); return { x: c.left + c.width / 2, y: c.top + 12 }; }, id);
     await p.mouse.move(b.x, b.y); await p.mouse.down(); await p.mouse.move(b.x + 80, b.y + 100, { steps: 6 }); await p.keyboard.press('Escape'); await p.mouse.up(); await sleep(300);
     const mv2 = await ev(p, id);
-    r.check(mv2.date === dsOff(2) && mv2.startTime === '11:00', '168c Escape during a move leaves the event where it was', J(mv2));
+    r.check(mv2.date === WK(2) && mv2.startTime === '11:00', '168c Escape during a move leaves the event where it was', J(mv2));
     /* resize: bottom edge */
     const rz = await p.evaluate((id) => { const e = document.querySelector('.gc-blk[data-ev="' + id + '"]'); const c = e.getBoundingClientRect(); return { x: c.left + c.width / 2, y: c.bottom - 3, HR: +document.querySelector('.gc-tg').dataset.hr }; }, id);
     await p.mouse.move(rz.x, rz.y); await p.mouse.down(); await p.mouse.move(rz.x, rz.y + rz.HR * 1.0, { steps: 6 }); await p.mouse.up(); await sleep(400);
@@ -260,10 +262,10 @@ for (const vp of VPS) {
     await p.click('input[name="gce-end"][value="cnt"]'); await p.fill('#gce-endn', '3');
     await p.click('#gce-save'); await sleep(500);
     const sv = await ev(p, id);
-    r.check(sv && sv.place === 'Room 4' && sv.color === '#10B981' && J(sv.rem) === '[10,1440]' && sv.noteId === 'a1' && sv.notes === 'Bring slides' && J(sv.rep) === J({ f: 'w', n: 1, by: [new Date(dsOff(2) + 'T00:00').getDay()], cnt: 3 }), '168d Save writes place, colour, reminders, a linked note, the description and a weekly rule (3 times) on the same record', J(sv));
+    r.check(sv && sv.place === 'Room 4' && sv.color === '#10B981' && J(sv.rem) === '[10,1440]' && sv.noteId === 'a1' && sv.notes === 'Bring slides' && J(sv.rep) === J({ f: 'w', n: 1, by: [new Date(WK(2) + 'T00:00').getDay()], cnt: 3 }), '168d Save writes place, colour, reminders, a linked note, the description and a weekly rule (3 times) on the same record', J(sv));
     r.check((await p.evaluate(() => DB.calEvents.filter((e) => e.title === 'Quick one').length)) === 1 && await p.evaluate(() => !document.getElementById('gce-ov')), '168d … still ONE record for the series, the dialog closed');
     /* edit one occurrence: "This event" scope */
-    const next = dsOff(2 + 7);
+    const next = WK(2 + 7);
     await p.evaluate((n) => _calGoDate(n, 'week'), next); await sleep(300);
     await p.locator('.gc-blk[data-ev="' + id + '"]').first().click(); await p.waitForSelector('#gce-ov');
     await p.fill('#cef-title', 'Quick one (changed)'); await p.click('#gce-save'); await p.waitForSelector('#gc-scope');
@@ -275,7 +277,7 @@ for (const vp of VPS) {
     await p.locator('.gc-blk[data-ev="' + id + '"]').first().click(); await p.waitForSelector('#gce-ov');
     await p.click('button:has-text("Delete event")'); await p.waitForSelector('#gc-scope'); await p.click('#gc-scope [data-sc="following"]'); await sleep(400);
     const dl = await ev(p, id);
-    r.check(dl && dl.rep.until === dsOff(2 + 6), '168d Delete → "This and following" ends the series the day before', J(dl && dl.rep));
+    r.check(dl && dl.rep.until === WK(2 + 6), '168d Delete → "This and following" ends the series the day before', J(dl && dl.rep));
     /* month drag */
     await setView(p, 'month'); await p.evaluate((d) => _calGoDate(d, 'month'), dsOff(5)); await sleep(300);
     const mm = await p.evaluate(() => { const c = [...document.querySelectorAll('.gc-mcell .gc-chip[data-ev="old3"]')][0]; const r1 = c.getBoundingClientRect(); const ds = c.closest('.gc-mcell').dataset.ds; const cells = [...document.querySelectorAll('.gc-mcell')]; const i = cells.findIndex((x) => x.dataset.ds === ds); const tgt = cells[Math.min(cells.length - 1, i + 1)]; const r2 = tgt.getBoundingClientRect(); return { x: r1.left + 20, y: r1.top + 8, tx: r2.left + 20, ty: r2.top + 30, to: tgt.dataset.ds }; });
