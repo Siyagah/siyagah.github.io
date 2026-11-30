@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.13">
+<meta name="app-version" content="06.14">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -1010,12 +1010,15 @@ html{--jeb-h:0px;--jeb-l:0px;--jeb-hd:0px}
    (which always says 0px). A browser without @property inherits it from the
    listed element as before. */
 /* v05.17 · B1 — the line shown while this device's copy of the notebook cannot be read (fixed ink on its own paper: ~12:1) */
-#idb-warn{position:fixed;top:0;left:0;right:0;z-index:9100;display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top,0px));background:#FFF4D6;color:#3A2A00;border-bottom:1px solid #C9A227;font-size:13px;line-height:1.35;box-shadow:0 2px 8px rgba(0,0,0,.15)}
-#idb-warn span{flex:1;min-width:0}
+#idb-warn{position:fixed;top:0;left:0;right:0;z-index:9100;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top,0px));background:#FFF4D6;color:#3A2A00;border-bottom:1px solid #C9A227;font-size:13px;line-height:1.35;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+#idb-warn span.iw-t{flex:1 1 220px;min-width:0}
+#idb-warn .iw-why{display:block;margin-top:4px;font-size:12px;overflow-wrap:anywhere}
+#idb-warn .iw-code{font-size:10.5px;opacity:.75;font-family:monospace}
 #idb-warn button{flex:0 0 auto;min-height:40px;padding:0 12px;border:1px solid #8A6A00;border-radius:8px;background:#fff;color:#3A2A00;font:inherit;font-weight:600;cursor:pointer}
 #idb-warn .iw-show{display:none}
+@media(max-width:639.98px){#idb-warn button:not(.iw-show){min-height:44px}}
 #idb-warn.min{left:auto;right:6px;top:calc(6px + env(safe-area-inset-top,0px));padding:0;background:transparent;border:0;box-shadow:none}
-#idb-warn.min .iw-t,#idb-warn.min .iw-try,#idb-warn.min .iw-hide{display:none}
+#idb-warn.min .iw-t,#idb-warn.min .iw-try,#idb-warn.min .iw-hide,#idb-warn.min .iw-copy{display:none}
 #idb-warn.min .iw-show{display:block;width:40px;height:40px;padding:0;border-radius:50%;background:#FFF4D6;border:1px solid #C9A227;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 @property --jeb-h{syntax:'<length>';inherits:false;initial-value:0px}
 /* v05.95 · J172 — ⬇ Export choice: in the 💽 window above 640 px, a bottom sheet below */
@@ -4478,7 +4481,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.13</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.14</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
@@ -4683,6 +4686,11 @@ function _jobsArmIdle(){
 }
 setTimeout(_jobsArm,20000);
 let _idbOpenPromise=null;
+/* v06.14 · J201 — WHY a read of the device copy failed (diagnosis only: nothing here writes or repairs anything). A why is
+   {step,i?,of?,name?,msg?,want?,got?,chars?}; names and lengths only, never a piece's text. */
+let _idbOpenWhy=null, _idbWhy=null, _idbWhyAt=0, _idbBootN=0;
+const _idbT0=Date.now();
+function _whyOf(step,e,x){ const w=Object.assign({step},x||{}); if(e){ w.name=String(e.name||'Error').slice(0,60); w.msg=String(e.message||e).slice(0,160); } return w; }
 function _idbOpen(){
   if(_idbOpenPromise) return _idbOpenPromise;
   _idbOpenPromise=new Promise((resolve)=>{
@@ -4690,27 +4698,29 @@ function _idbOpen(){
     let req;
     /* v05.17 · B1 — a FAILED open is not remembered (no IndexedDB at all still is): the next call opens again, so a
        moment's failure at start (a crash's leftovers, a storage hiccup) is not this whole session's answer */
-    const fail=()=>{ _idbOpenPromise=null; resolve(null); };
-    try{ req=indexedDB.open(IDB_NAME,1); }catch(e){ fail(); return; }
+    const fail=(w)=>{ _idbOpenWhy=w||{step:'open'}; _idbOpenPromise=null; resolve(null); };
+    try{ req=indexedDB.open(IDB_NAME,1); }catch(e){ fail(_whyOf('open',e)); return; }
     req.onupgradeneeded=()=>{ try{ req.result.createObjectStore(IDB_STORE); }catch(e){} };
-    req.onsuccess=()=>resolve(req.result);
-    req.onerror=fail;
-    req.onblocked=fail;
+    /* v06.14 · J201 — an open that stays pending is only NOTED (nothing changes: it still waits) */
+    const pend=setTimeout(()=>{ _idbOpenWhy={step:'blocked'}; },8000);
+    req.onsuccess=()=>{ clearTimeout(pend); _idbOpenWhy=null; resolve(req.result); };
+    req.onerror=()=>{ clearTimeout(pend); fail(_whyOf('open',req.error)); };
+    req.onblocked=()=>{ clearTimeout(pend); fail({step:'blocked'}); };
   });
   return _idbOpenPromise;
 }
 /* v05.17 · B1 — a read that tells "not there" from "could not be read": {ok:true,v} (v undefined = genuinely absent, or this
    browser has no IndexedDB at all) or {ok:false}. _idbGet() keeps its old answer (undefined for both) for its other callers;
    anything that DECIDES on the notebook's absence must use this. */
-function _idbRead(key){
+function _idbRead(key,step){
   if(!window.indexedDB) return Promise.resolve({ok:true,v:undefined});
   return _idbOpen().then(db=>new Promise(resolve=>{
-    if(!db){ resolve({ok:false}); return; }
+    if(!db){ resolve({ok:false,why:_idbOpenWhy||{step:'open'}}); return; }
     try{
       const rq=db.transaction(IDB_STORE,'readonly').objectStore(IDB_STORE).get(key);
       rq.onsuccess=()=>resolve({ok:true,v:rq.result});
-      rq.onerror=()=>resolve({ok:false});
-    }catch(e){ resolve({ok:false}); }
+      rq.onerror=()=>resolve({ok:false,why:_whyOf(step||'record-read',rq.error)});
+    }catch(e){ resolve({ok:false,why:_whyOf(step||'record-read',e)}); }
   }));
 }
 function _idbGet(key){
@@ -4939,38 +4949,41 @@ async function _pcSweep(keep){
 }
 /* the device copy, whichever layout it is in: {ok:true,v} (v undefined = genuinely absent) or {ok:false} */
 async function _idbReadFull(){
-  const mr=await _idbRead(_PC_MANIFEST); if(!mr.ok) return {ok:false};
-  const sr=await _idbRead('notebook-seq'); if(!sr.ok) return {ok:false};
+  const mr=await _idbRead(_PC_MANIFEST,'manifest-read'); if(!mr.ok) return {ok:false,why:mr.why};
+  const sr=await _idbRead('notebook-seq','seq-read'); if(!sr.ok) return {ok:false,why:sr.why};
   const nseq=+sr.v||0, m=mr.v;
   const good=!!(m&&Array.isArray(m.keys)&&Array.isArray(m.pcs)&&m.pcs.length===m.keys.length&&Array.isArray(m.order));
-  if(m&&!good) return {ok:false};   /* a manifest that does not read as one is a failed read, not an absent notebook */
+  if(m&&!good) return {ok:false,why:{step:'manifest-shape'}};   /* a manifest that does not read as one is a failed read, not an absent notebook */
   if(good&&!(nseq>m.seq)){
-    const r=await _pcAssemble(m); if(!r.ok) return {ok:false};
+    const r=await _pcAssemble(m); if(!r.ok) return {ok:false,why:r.why};
     _pcKnown=true; _ljFullSeq=m.seq; window._pcStat={mode:'pieces',n:m.keys.length,chars:m.chars||0,at:m.at||0};
     return {ok:true,v:r.v};
   }
-  const a=await _idbRead(IDB_KEY); if(!a.ok) return a;
+  const a=await _idbRead(IDB_KEY,'record-read'); if(!a.ok) return a;
   if(good){ /* a newer single record: the manifest is stale */ }
   _pcKnown=good; _ljFullSeq=nseq; if(a.v) window._pcStat={mode:'one',n:1,chars:0,at:0};
   return a;
 }
 async function _pcAssemble(m){
+  let i=0, of=m.keys.length;
+  const F=(step,x,e)=>({ok:false,why:_whyOf(step,e,Object.assign({i,of},x||{}))});
   try{
     const arrs={}; let head=null;
-    for(let i=0;i<m.keys.length;i++){
-      const r=await _idbRead(m.keys[i]); if(!r.ok) return {ok:false};
+    for(i=0;i<of;i++){
+      const r=await _idbRead(m.keys[i],'piece-read'); if(!r.ok) return {ok:false,why:Object.assign({i,of},r.why)};
       const p=r.v, d=m.pcs[i];
-      if(!p||typeof p.s!=='string'||p.s.length!==d.l||p.c!==d.c) return {ok:false};
-      const x=JSON.parse(p.s);
-      if(d.c===''){ if(!x||typeof x!=='object'||Array.isArray(x)) return {ok:false}; head=x; }
-      else{ if(!Array.isArray(x)||x.length!==d.n) return {ok:false}; if(arrs[d.c]) for(let q=0;q<x.length;q++) arrs[d.c].push(x[q]); else arrs[d.c]=x; }
+      if(!p) return F('piece-missing',{want:d.l});
+      if(typeof p.s!=='string'||p.s.length!==d.l||p.c!==d.c) return F('piece-short',{want:d.l,got:typeof p.s==='string'?p.s.length:-1,cmis:p.c!==d.c});
+      let x; try{ x=JSON.parse(p.s); }catch(e){ return F('piece-json',{chars:p.s.length},e); }
+      if(d.c===''){ if(!x||typeof x!=='object'||Array.isArray(x)) return F('piece-json',{chars:p.s.length,msg:'not an object'}); head=x; }
+      else{ if(!Array.isArray(x)||x.length!==d.n) return F('piece-count',{want:d.n,got:Array.isArray(x)?x.length:-1}); if(arrs[d.c]) for(let q=0;q<x.length;q++) arrs[d.c].push(x[q]); else arrs[d.c]=x; }
     }
-    if(!head) return {ok:false};
+    if(!head) return {ok:false,why:{step:'manifest-shape',msg:'no head piece'}};
     const out={};
-    for(const k of m.order){ if(k in arrs) out[k]=arrs[k]; else if(k in head) out[k]=head[k]; else return {ok:false}; }
+    for(const k of m.order){ if(k in arrs) out[k]=arrs[k]; else if(k in head) out[k]=head[k]; else return {ok:false,why:{step:'manifest-shape',msg:'a key has no piece'}}; }
     Object.keys(head).forEach(k=>{ if(!(k in out)) out[k]=head[k]; });
     return {ok:true,v:out};
-  }catch(e){ return {ok:false}; }
+  }catch(e){ return {ok:false,why:_whyOf('unknown',e,{i,of})}; }
 }
 /* one journal transaction: the puts, the newest-save marker, and (a checkpoint) the removal of
    what the full copy now makes redundant */
@@ -5157,7 +5170,9 @@ async function loadDB(){
   let _rd={ok:false};
   for(let k=0;k<_IDB_BOOT_TRIES;k++){
     try{ _rd=await _idbReadFull(); }catch(e){ _rd={ok:false}; }   /* v05.90 · J162 — one record or pieces; a piece that cannot be read is a failed read */
+    _idbBootN=k+1;
     if(_rd.ok) break;
+    _idbWhy=_rd.why||{step:'unknown'}; _idbWhyAt=Date.now();
     await new Promise(r=>setTimeout(r,_IDB_BOOT_GAP_MS));
   }
   if(_rd.ok) _idb=_rd.v||null; else _idbBootFail=true;
@@ -5347,7 +5362,7 @@ async function loadDB(){
     try{ _idbReady=await _idbMigrateFrom(DB); }catch(e){ _idbReady=false; }
     if(_idbReady) _hadSet();   /* v05.59 · J92 — from now on this device holds a notebook */
     /* B1 — the copy turned out to be there after all (read again just now): join it in, never write over it */
-    if(!_idbReady){ const again=await _idbReadFull().catch(()=>({ok:false})); if(!again.ok||(again.v&&again.v.folders)){ _idbBootFail=true; snapshotState(); _idbWarn(true); _idbRecoverTry(); return; } }
+    if(!_idbReady){ const again=await _idbReadFull().catch(e=>({ok:false,why:_whyOf('unknown',e)})); if(!again.ok&&again.why){ _idbWhy=again.why; _idbWhyAt=Date.now(); } if(!again.ok||(again.v&&again.v.folders)){ _idbBootFail=true; snapshotState(); _idbWarn(true); _idbRecoverTry(); return; } }
   }
   snapshotState();
 }
@@ -5365,8 +5380,8 @@ async function _idbRecoverTry(){
   if(!_idbBootFail||_idbRecBusy) return;
   _idbRecBusy=true; _idbRecN++;
   try{
-    const rd=await _idbReadFull().catch(()=>({ok:false}));
-    if(!rd.ok) return;
+    const rd=await _idbReadFull().catch(e=>({ok:false,why:_whyOf('unknown',e)}));
+    if(!rd.ok){ _idbWhy=rd.why||{step:'unknown'}; _idbWhyAt=Date.now(); _idbWarnPaint(); return; }
     const idb=rd.v;
     if(idb&&idb.folders){
       try{ await _ljOverlay(idb); }catch(e){ console.error('local journal not applied (the full copy is used):',e); }
@@ -5410,8 +5425,68 @@ function _idbWarn(on){
   if(!on){ if(el) el.remove(); return; }
   if(el) return;
   el=document.createElement('div'); el.id='idb-warn'; el.setAttribute('role','alert');
-  el.innerHTML='<span class="iw-t">⚠ This device\'s copy of your notebook could not be read just now. Nothing is lost: what you add now is kept and joined in as soon as it can be read. Trying again…</span><button type="button" class="iw-try" onclick="_idbRecoverTry()">Try now</button><button type="button" class="iw-hide" onclick="_idbWarnMin(true)">Hide</button><button type="button" class="iw-show" onclick="_idbWarnMin(false)" aria-label="Show the notice about this device\'s copy" title="This device\'s copy of your notebook could not be read yet">⚠</button>';
+  el.innerHTML='<span class="iw-t">⚠ This device\'s copy of your notebook could not be read just now. Nothing is lost: what you add now is kept and joined in as soon as it can be read. Trying again…<small class="iw-why" id="iw-why"></small></span><button type="button" class="iw-try" onclick="_idbRecoverTry()">Try now</button><button type="button" class="iw-copy" onclick="_idbCopyDetails()">Copy details</button><button type="button" class="iw-hide" onclick="_idbWarnMin(true)">Hide</button><button type="button" class="iw-show" onclick="_idbWarnMin(false)" aria-label="Show the notice about this device\'s copy" title="This device\'s copy of your notebook could not be read yet">⚠</button>';
   document.body.appendChild(el);
+  _idbWarnPaint();
+}
+/* v06.14 · J201 — the reason, in plain words first and the technical code after it */
+function _idbWhyText(w){
+  if(!w) return '';
+  const n=w.of?(' of '+w.of):'', pc='piece '+((w.i||0)+1)+n, bg=w.want||w.chars||0, big=bg?(' (about '+(bg>=1e6?Math.round(bg/1e6)+' million':bg>=1e3?Math.round(bg/1e3)+' thousand':bg)+' characters)'):'';
+  const mem=/memory|allocation|too large|quota/i.test((w.name||'')+' '+(w.msg||''));
+  const code=[w.step+(w.i!=null?' '+w.i:''),w.name,w.msg,w.want!=null&&w.got!=null?('wanted '+w.want+', got '+w.got):''].filter(Boolean).join(' · ');
+  let t;
+  switch(w.step){
+    case 'open': t='the browser refused to open the saved copy'+(w.name?' ('+w.name+')':''); break;
+    case 'blocked': t='the browser is not letting the saved copy open (it may be held open by another window of Siyagah)'; break;
+    case 'manifest-read': case 'seq-read': t='the browser could not read the saved copy\'s index'; break;
+    case 'record-read': t='the browser could not read the saved copy'; break;
+    case 'manifest-shape': t='the saved copy\'s index is damaged'; break;
+    case 'piece-read': t=mem?('the browser ran out of memory reading '+pc+big):('the browser could not read '+pc); break;
+    case 'piece-missing': t=pc+' is missing'; break;
+    case 'piece-short': t=pc+' is shorter than it should be'; break;
+    case 'piece-json': t=mem?('the browser ran out of memory reading '+pc+big):(pc+' could not be understood'+big); break;
+    case 'piece-count': t=pc+' holds the wrong number of notes'; break;
+    default: t='an unexpected problem'+(w.name?' ('+w.name+')':'');
+  }
+  return {plain:t,code:code};
+}
+function _idbWarnPaint(){
+  const el=document.getElementById('iw-why'); if(!el) return;
+  const x=_idbWhyText(_idbWhy);
+  el.textContent='';
+  if(!x){ el.style.display='none'; return; }
+  el.style.display='block';
+  el.appendChild(document.createTextNode('Reason: '+x.plain+'. Attempt '+(_idbBootN+_idbRecN)+', '+Math.round((Date.now()-_idbT0)/1000)+' s since start. '));
+  const c=document.createElement('span'); c.className='iw-code'; c.textContent='['+x.code+']'; el.appendChild(c);
+}
+/* ONE text block to paste into the chat: versions, numbers and the reason; never note text, titles, keys or setup */
+async function _idbDetails(){
+  const L=[], mb=v=>typeof v==='number'?Math.round(v/1048576*10)/10+' MB':'?';
+  L.push('Siyagah device-copy details');
+  L.push('version: '+(document.querySelector('meta[name="app-version"]')||{}).content);
+  L.push('browser: '+navigator.userAgent);
+  const x=_idbWhyText(_idbWhy);
+  L.push('reason: '+(_idbWhy?JSON.stringify(_idbWhy)+' — '+x.plain:'none (no failed read)'));
+  L.push('attempts: '+(_idbBootN+_idbRecN)+' (start '+_idbBootN+', since '+_idbRecN+'), '+Math.round((Date.now()-_idbT0)/1000)+' s since start');
+  L.push('read failing now: '+(_idbBootFail?'yes':'no')+', last failure '+(_idbWhyAt?Math.round((Date.now()-_idbWhyAt)/1000)+' s ago':'never'));
+  try{
+    const m=(await _idbRead(_PC_MANIFEST,'manifest-read')), ns=(await _idbRead('notebook-seq','seq-read'));
+    if(m.ok&&m.v&&typeof m.v==='object') L.push('manifest: gen '+m.v.gen+', seq '+m.v.seq+', pieces '+(Array.isArray(m.v.pcs)?m.v.pcs.length:'?')+', chars '+m.v.chars+', at '+(m.v.at?new Date(m.v.at).toISOString():'?'));
+    else L.push('manifest: '+(m.ok?'none (single-record layout or empty)':'could not be read '+JSON.stringify(m.why)));
+    L.push('notebook-seq: '+(ns.ok?String(ns.v):'could not be read '+JSON.stringify(ns.why)));
+  }catch(e){ L.push('manifest: error '+(e&&e.name)); }
+  try{ const e=await navigator.storage.estimate(); L.push('storage: used '+mb(e.usage)+' of '+mb(e.quota)); }catch(e){ L.push('storage: unknown'); }
+  try{ L.push('storage persisted: '+(await navigator.storage.persisted())); }catch(e){ L.push('storage persisted: unknown'); }
+  try{ L.push('notebook in memory: '+(DB&&DB.articles?DB.articles.length:0)+' notes, '+(DB&&DB.folders?DB.folders.length:0)+' folders'); }catch(e){}
+  try{ L.push('cloud read caught up: '+(typeof _s1RdCaught!=='undefined'?_s1RdCaught:'n/a')); }catch(e){}
+  return L.join('\n');
+}
+async function _idbCopyDetails(){
+  const t=await _idbDetails(); window._idbCopiedText=t;
+  try{ await navigator.clipboard.writeText(t); toast('Copied ✓ — paste it into the chat'); return t; }catch(e){}
+  try{ const ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:absolute;left:-9999px;top:0'; document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); ta.remove(); toast(ok?'Copied ✓ — paste it into the chat':'Could not copy'); }catch(e){ toast('Could not copy'); }
+  return t;
 }
 /* Hide shrinks the line to a small ⚠ in the top-right corner (it sits over the header's buttons); ⚠ brings it back */
 function _idbWarnMin(on){ const el=document.getElementById('idb-warn'); if(el) el.classList.toggle('min',!!on); }
@@ -39982,11 +40057,12 @@ function _syncDiagnosticsHTML(){
     ['Pictures kept here', _picKeepText()],
     ['Pictures on this device', _picHoldText()],   /* v05.95 · J172 */
     ['Device copy', _dcText()],   /* v05.90 · J162 */
+    ['Device copy read', (()=>{ const x=_idbWhyText(_idbWhy); return x?x.plain+' ['+x.code+']':'no problem'; })()],   /* v06.14 · J201 */
     ['Storage protected', _storeProt.v||'checking…'],
   ];
   let h='<table style="width:100%;font-size:11px;border-collapse:collapse">'
     +rows.map(([k,v])=>`<tr><td style="padding:2px 8px 2px 0;color:var(--t3);white-space:nowrap">${k}</td><td style="padding:2px 0;font-family:monospace">${esc(String(v))}</td></tr>`).join('')
-    +'</table>';
+    +'</table><button class="btn" id="dc-copy-btn" style="margin-top:6px;min-height:44px" onclick="_idbCopyDetails()">📋 Copy device-copy details</button>';
   if(_lastSyncErr){
     h+=`<div style="margin-top:8px;padding:8px;border-radius:6px;background:#c0392b18;color:#c0392b;font-size:11px;line-height:1.5">`
       +`<strong>Last error</strong> (${_syncAgo(_lastSyncErr.at)}): ${esc(_lastSyncErr.code||'')} ${esc(_lastSyncErr.message||'')}`
