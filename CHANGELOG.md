@@ -11786,3 +11786,10 @@ Built by the builder (issue #342). The owner: "Can you build the Siyagah Calenda
 - **Storage:** `DB.theme.sites=[{id,n,u}]` — an array, so ONE whole key, last write wins in `mergeDB()` (same as `zabNews.chans`). `_sitesList()` is the only reader (absent key = the 13 built-in sites, nothing written); `_sitesSet(list)` the only writer. An emptied list stays empty.
 - **Not done:** the issue says "14" built-ins but lists 13; the 13 listed are used.
 - Check: block 171, `tools/sites-j198.mjs` (67 checks at 360/390/820/1440). Block 90 and block 69 re-run.
+
+## v06.15 — J202: the pop-up (Multi) checks in blocks 20 and 37 repaired (30 Nov 2026)
+
+No app change (only the version number moved). 19 checks in blocks 20 and 37 described a pop-up note window as it was before v06.06 (J168: version row → always-visible `.pop-ver-row`) and v06.13 (J200: the "▾ Details" pill → the ⓘ icon `.pop-det-ic`). Each was a case (a) — it asserted something the new design deliberately moved — and was updated in place with a "v06.15 · J202" comment; none exposed a real defect. Single's checks are untouched.
+- **Block 20:** 20a — Multi's strip is Single's without `versions` (same order), plus the `.pop-ver-row` is painted with ≥ 2 pills; 20h — Type · Attach · 📦 share a row, folders is present, the version row is visible (no longer paired with folders); 20i — the version row's own height is taken off the title-to-format-row gap before the same limit (190 / 200 px).
+- **Block 37:** 37c — the line's "▾ Details" is the ⓘ icon; no date in a pop-up's line; the badge's ~4 px overhang is not an overflow; the version row counts in the header sum and sits under the line; 37d/37e/37f — Multi opens the full strip through ⓘ → "Show all details" (`detOpen37`), the version list is the always-visible row (no tap), and the side panels start at the formatting row's bottom or the version row's top.
+- Result: `node tools/app-check.mjs --only 20,37` → 217/217 passed. This ends the standing "blocks 20 and 37 fail on main" exception.
