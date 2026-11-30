@@ -3397,6 +3397,13 @@ sup.ann-sup:hover{text-decoration:underline}
 .pop-details-line .pdl-date,.pop-details-line .pdl-attach,.pop-details-line .pdl-arch{display:inline-flex;align-items:center}
 .pop-details-line .pdl-date .dl-flip{margin:0;font-size:11px;color:var(--t3);background:none;border:none;padding:2px 4px;cursor:pointer}
 .pop-details-btn{margin-left:auto;flex-shrink:0;white-space:nowrap}
+/* v06.13 · J200 — the Details icon ends a pop-up note window's format row */
+.pdl-fmt-det{flex:1 1 auto;align-items:center;gap:3px}
+.pdl-fmt-det .pop-det-ic{margin-left:auto}
+.pop-det-ic{position:relative;flex:0 0 auto;border:1px solid var(--border2);border-radius:6px;background:var(--paper);color:var(--t2);min-width:36px;min-height:34px;font-size:16px;line-height:1;cursor:pointer;padding:2px 6px}
+.pop-det-ic.on{background:var(--green);border-color:var(--green);color:var(--on-accent)}
+.pop-det-bd{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;border-radius:8px;background:var(--green);color:var(--on-accent);font-size:10px;line-height:16px;font-weight:700;text-align:center;padding:0 3px;box-sizing:border-box}
+.pop-det-ic.on .pop-det-bd{background:var(--paper);color:var(--green)}
 @media(max-width:1199.98px){
   .pop-details-line .pdl-date{display:none}
   .pop-details-line .nti-chip{min-height:32px}
@@ -4374,6 +4381,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
   .float-win .pf-act,#p3.modal-mode .pf-act{min-width:44px!important;min-height:44px!important}
   .float-win .fw-tb .eb-grp-btn{min-width:44px!important;min-height:44px!important}
   .float-win .nti-chip,.float-win .ver-pill,.float-win .pop-details-btn{min-height:44px!important;min-width:44px!important}
+  .float-win .pop-det-ic{min-height:44px!important;min-width:44px!important}
   .float-win .fw-tb .nti-picker-btn,.float-win .fw-tb .et,.float-win .fw-tb .nti-chip,.float-win .fw-tb .ver-pill{min-height:44px!important;min-width:44px}
   #sq{min-height:44px;box-sizing:border-box}
   .jeb-chip{height:46px}
@@ -8103,10 +8111,54 @@ function _popDetailsLineHTML(a,host){
   const dt=host?'':_dateFlipHTML(a);
   if(dt)h+=`<span class="pdl-date" data-ps="date">${dt}</span>`;
   h+=`<span class="pdl-attach">${_attachBtnHTML(a)}</span><span class="pdl-arch">${_archBtnHTML(a)}</span>`;
+  /* v06.13 · J200 — a pop-up note window (host): the dashed "▾ Details" pill is gone; a framed ⓘ icon ends the format row and opens the Attach card directly (_popDetOpen).
+     Single (host null) is a different surface and keeps its pill. */
+  if(host){
+    h+='</span><span class="pdl-fmt pdl-fmt-det">'+_popFormatRowHTML(host,a)+_popDetIconHTML(a,host)+'</span>';
+    return h+'</div>';
+  }
   h+='</span><span class="pdl-fmt">'+_popFormatRowHTML(host||null,a)+'</span>';
   h+=`<button class="nti-picker-btn pop-details-btn" onclick="${go('')}" title="Show everything: tags, folders, versions, date">▾ Details</button>`;
   return h+'</div>';
 }
+/* ══ v06.13 · J200 — the Details ICON of a pop-up note window ═══════════════
+   One framed ⓘ button at the right end of the format row. It opens, under itself, the card of the Attach button (Note Type · Folder ·
+   My Journal · MyDatabase) + the rest of what the Details strip holds (Tags · Archive · all the details) + Go to (Calendar · Add Tab);
+   ✕ Close at the foot. The badge is the attach count. Uses _openFloatPop/_flPopPlace (measured, clamped), no new fixed bottom element. */
+const _POP_DET_ID='pop-det-pop';
+function _popDetIconHTML(a,host){
+  const n=_attachCount(a);
+  return `<button class="et pop-det-ic" data-ps="details-icon" onmousedown="event.preventDefault()" onclick="_popDetOpen(event,'${host}')" title="Details" aria-label="Details" aria-haspopup="true">ⓘ${n?`<span class="pop-det-bd" title="${n} attached">${n}</span>`:''}</button>`;
+}
+function _popDetOpen(ev,aid){
+  if(ev){ev.preventDefault();ev.stopPropagation();}
+  hideCtx();
+  const a=DB.articles.find(x=>x.id===aid);if(!a)return;
+  const btn=ev&&(ev.currentTarget||ev.target&&ev.target.closest('.pop-det-ic'));if(!btn)return;
+  const id=_POP_DET_ID,c="_closeStickyPop('"+id+"');";
+  const row=(ico,lbl,onclick,sub)=>'<button class="et eb-act" onmousedown="event.preventDefault()" onclick="'+onclick+'" title="'+esc(lbl)+'"><span class="eb-act-i">'+ico+'</span><span class="eb-act-l">'+esc(lbl)+(sub?'<span class="eb-act-s">'+esc(sub)+'</span>':'')+'</span></button>';
+  const nt=_tagsGet(aid).length;
+  const html=_ebAttachHTML(a,id).replace(/openPicker\(\)/g,"showArtFolderPicker('"+aid+"')")
+    +'<div class="fl-pop-hd">More details</div><div class="eb-pair">'
+    +row('\ud83c\udff7\ufe0f','Tags',c+"_popDetailsSet(true,'tags','"+aid+"')",nt?String(nt):'')
+    +row(a.archived?'\ud83d\udce4':'\ud83d\udce6',a.archived?'Unarchive':'Archive',c+"toggleArchive('"+aid+"')")
+    +'</div>'+row('\u25be','Show all details (folders · versions · date)',c+"_popDetailsSet(true,'ver','"+aid+"')")
+    +'<div class="fl-pop-hd">Go to</div>'
+    +row('\ud83d\udcc5','Calendar',c+'_calOpen()')
+    +row('\uff0b','Add Tab',"_fwAddTab('"+aid+"',this);"+c);
+  const p=_openFloatPop(id,btn,html,true);
+  _popDetPaint();
+  if(p&&!p._mo){p._mo=new MutationObserver(_popDetPaint);p._mo.observe(p,{attributes:true,attributeFilter:['class']});}
+}
+function _popDetPaint(){
+  const p=document.getElementById(_POP_DET_ID),on=!!(p&&p.classList.contains('open'));
+  document.querySelectorAll('.pop-det-ic').forEach(b=>{b.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false');});
+}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  const p=document.getElementById(_POP_DET_ID);
+  if(p&&p.classList.contains('open')){e.preventDefault();e.stopPropagation();_closeStickyPop(_POP_DET_ID);}
+},true);
 /* Flip the shared choice, repaint every open pop-up's strip in place (the
    title and editor are never touched), then re-seat the side panels, whose
    top edge is measured from the header stack. */

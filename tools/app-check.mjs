@@ -13355,6 +13355,19 @@ await r.block('171-sites-j198', async () => {
   for (const row of rows) r.check(row.ok, '171: ' + row.label, row.detail);
   r.check(out.status === 0, 'the sites-j198.mjs check exits cleanly', `exit ${out.status}`);
 });
+/* 172 — v06.13, J200: the Details ICON of a pop-up note window (ⓘ at the right end of the format row; opens the Attach card + the rest of the Details strip). tools/details-icon-j200.mjs runs 171a–171d. */
+await r.block('172-details-icon-j200', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./details-icon-j200.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 1200000, maxBuffer: 1 << 28 });
+  const txt = (out.stdout || '') + (out.stderr || '');
+  const lines = txt.split('\n');
+  const rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 30, 'the details-icon-j200.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, '172: ' + row.label, row.detail);
+  r.check(out.status === 0, 'the details-icon-j200.mjs check exits cleanly', `exit ${out.status}`);
+});
+/* 173 — v06.14, J201: the device-copy warning bar names the reason (why), Copy details, 🩺 row. tools/device-copy-why-j201.mjs. */
 await r.block('173-device-copy-why-j201', async () => {
   const { spawnSync } = await import('node:child_process');
   const out = spawnSync(process.execPath, [new URL('./device-copy-why-j201.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 1200000, maxBuffer: 1 << 28 });
