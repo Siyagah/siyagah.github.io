@@ -11782,3 +11782,12 @@ Built by the builder (issue #342). The owner: "Can you build the Siyagah Calenda
 - **Storage:** `DB.theme.sites=[{id,n,u}]` — an array, so ONE whole key, last write wins in `mergeDB()` (same as `zabNews.chans`). `_sitesList()` is the only reader (absent key = the 13 built-in sites, nothing written); `_sitesSet(list)` the only writer. An emptied list stays empty.
 - **Not done:** the issue says "14" built-ins but lists 13; the 13 listed are used.
 - Check: block 171, `tools/sites-j198.mjs` (67 checks at 360/390/820/1440). Block 90 and block 69 re-run.
+
+## v06.14 — J201: the yellow bar names the reason (30 Nov 2026, issue #354)
+
+Diagnosis only. The owner's bar "This device's copy of your notebook could not be read just now… Trying again…" never clears and nothing said why.
+- `_idbOpen`, `_idbRead(key,step)`, `_idbReadFull`, `_pcAssemble` return `{ok:false, why:{step,i?,of?,name?,msg?,want?,got?,chars?}}`; `ok` is exactly as before. Steps: open, blocked (an open pending > 8 s is only noted), manifest-read, seq-read, manifest-shape, piece-read / -missing / -short / -json / -count (piece number and total), record-read, unknown. Lengths and error names only.
+- `#idb-warn`: a "Reason:" line in plain words with the code after it, the attempt number and seconds since start; a Copy details button (≥ 44 px on a phone); 🩺 row "Device copy read" and a copy button. Copied block: version, browser, why, attempts, manifest gen/seq/pieces/chars/at, `notebook-seq`, storage used/quota/persisted, notes held, cloud read caught up. No note text, titles, keys or setup.
+- Not changed: what is written, `_idbBootFail`, `_idbReady`, the recovery timing, Hide.
+- Not done: the repair — it waits for the owner's real reason.
+- Check: block 173, `tools/device-copy-why-j201.mjs` (each failure made for real: piece deleted / cut short / not JSON / wrong count / bad manifest / failing request / refused open; no bar when healthy; copy has no SECRET-TITLE; device copy hashed before/after; fits at 360/390/820/1440). The day-budget key `s1big` is left out of the byte comparison (app bookkeeping).
