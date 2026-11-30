@@ -1353,7 +1353,7 @@ await r.block('6h-2-header-fits-pane', async () => {
       }, w));
     }
     await s.close();
-    const bad = rows.filter((x) => x.outside.length || x.overflow > 1 || x.buttons !== 5 || !x.badge);
+    const bad = rows.filter((x) => x.outside.length || x.overflow > 1 || x.buttons !== 6 || !x.badge);   /* v06.12 · J198, updated in place by the Architect in review: the header now holds SIX buttons — the five icon buttons and the worded 🌐 Sites button beside 🏠 */
     r.check(bad.length === 0,
       'the header fits the sidebar at every width it can be dragged to, 160px to 540px',
       bad.length ? bad.map((x) => `${x.width}px: ${x.buttons} buttons, ${x.overflow}px overflow`
@@ -1361,7 +1361,8 @@ await r.block('6h-2-header-fits-pane', async () => {
         : rows.map((x) => `${x.width}:${x.rows}px${x.name ? '' : ' (wordmark folded)'}`).join(' '));
     /* The fold is measured, not guessed: the word "Siyagah" is the first
        thing to go and it only goes when it genuinely does not fit. */
-    const wide = rows.filter((x) => x.width >= 390);
+    /* v06.12 · J198, updated in place by the Architect in review: the worded 🌐 Sites button (~70 px) takes the room the wordmark had, so "Siyagah" now folds a little earlier — at a 390 px sidebar it folds, from 460 px it stays. The fold rule itself (the wordmark goes first, only when it does not fit) is unchanged. */
+    const wide = rows.filter((x) => x.width >= 460);
     r.check(wide.every((x) => x.name),
       'at a normal sidebar width the wordmark, the badge and all five buttons share one row',
       wide.map((x) => `${x.width}px ${x.rows}px tall, wordmark ${x.name}`).join(' · '));
@@ -1387,7 +1388,7 @@ await r.block('6h-3-one-size-one-shape', async () => {
     });
     await s.close();
     const cv = m.b.find((x) => x.cv);
-    const rest = m.b.filter((x) => !x.cv);
+    const rest = m.b.filter((x) => !x.cv && x.t !== 'My sites and');   /* v06.12 · J198: the worded 🌐 Sites button is not an icon square; its size is checked by block 171 */
     const sizes = [...new Set(rest.map((x) => `${x.w}×${x.h}`))];
     const fonts = [...new Set(rest.map((x) => x.fs))];
     r.check(sizes.length === 1 && fonts.length === 1 && rest.every((x) => x.w >= 34 && x.h >= 34),
@@ -13342,8 +13343,20 @@ await r.block('170-zab-followup-j199', async () => {
   for (const row of rows) r.check(row.ok, '170: ' + row.label, row.detail);
   r.check(out.status === 0, 'the zab-followup-j199.mjs check exits cleanly', `exit ${out.status}`);
 });
-/* 171 — v06.13, J200: the Details ICON of a pop-up note window (ⓘ at the right end of the format row; opens the Attach card + the rest of the Details strip). tools/details-icon-j200.mjs runs 171a–171d. */
-await r.block('171-details-icon-j200', async () => {
+/* 171 — v06.12, J198: 🌐 Sites menu beside 🏠. tools/sites-j198.mjs runs 171a–171d. */
+await r.block('171-sites-j198', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./sites-j198.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 1200000, maxBuffer: 1 << 28 });
+  const txt = (out.stdout || '') + (out.stderr || '');
+  const lines = txt.split('\n');
+  const rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 20, 'the sites-j198.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, '171: ' + row.label, row.detail);
+  r.check(out.status === 0, 'the sites-j198.mjs check exits cleanly', `exit ${out.status}`);
+});
+/* 172 — v06.13, J200: the Details ICON of a pop-up note window (ⓘ at the right end of the format row; opens the Attach card + the rest of the Details strip). tools/details-icon-j200.mjs runs 171a–171d. */
+await r.block('172-details-icon-j200', async () => {
   const { spawnSync } = await import('node:child_process');
   const out = spawnSync(process.execPath, [new URL('./details-icon-j200.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 1200000, maxBuffer: 1 << 28 });
   const txt = (out.stdout || '') + (out.stderr || '');
@@ -13351,7 +13364,7 @@ await r.block('171-details-icon-j200', async () => {
   const rows = [];
   lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
   r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 30, 'the details-icon-j200.mjs check ran to the end', txt.slice(-400));
-  for (const row of rows) r.check(row.ok, '171: ' + row.label, row.detail);
+  for (const row of rows) r.check(row.ok, '172: ' + row.label, row.detail);
   r.check(out.status === 0, 'the details-icon-j200.mjs check exits cleanly', `exit ${out.status}`);
 });
 /* ── run everything registered above, or a --only subset ─────────────────
