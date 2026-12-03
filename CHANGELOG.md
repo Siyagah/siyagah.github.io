@@ -11793,3 +11793,12 @@ No app change (only the version number moved). 19 checks in blocks 20 and 37 des
 - **Block 20:** 20a — Multi's strip is Single's without `versions` (same order), plus the `.pop-ver-row` is painted with ≥ 2 pills; 20h — Type · Attach · 📦 share a row, folders is present, the version row is visible (no longer paired with folders); 20i — the version row's own height is taken off the title-to-format-row gap before the same limit (190 / 200 px).
 - **Block 37:** 37c — the line's "▾ Details" is the ⓘ icon; no date in a pop-up's line; the badge's ~4 px overhang is not an overflow; the version row counts in the header sum and sits under the line; 37d/37e/37f — Multi opens the full strip through ⓘ → "Show all details" (`detOpen37`), the version list is the always-visible row (no tap), and the side panels start at the formatting row's bottom or the version row's top.
 - Result: `node tools/app-check.mjs --only 20,37` → 217/217 passed. This ends the standing "blocks 20 and 37 fail on main" exception.
+
+## v06.14 — J201: the yellow bar names the reason (30 Nov 2026, issue #354)
+
+Diagnosis only. The owner's bar "This device's copy of your notebook could not be read just now… Trying again…" never clears and nothing said why.
+- `_idbOpen`, `_idbRead(key,step)`, `_idbReadFull`, `_pcAssemble` return `{ok:false, why:{step,i?,of?,name?,msg?,want?,got?,chars?}}`; `ok` is exactly as before. Steps: open, blocked (an open pending > 8 s is only noted), manifest-read, seq-read, manifest-shape, piece-read / -missing / -short / -json / -count (piece number and total), record-read, unknown. Lengths and error names only.
+- `#idb-warn`: a "Reason:" line in plain words with the code after it, the attempt number and seconds since start; a Copy details button (≥ 44 px on a phone); 🩺 row "Device copy read" and a copy button. Copied block: version, browser, why, attempts, manifest gen/seq/pieces/chars/at, `notebook-seq`, storage used/quota/persisted, notes held, cloud read caught up. No note text, titles, keys or setup.
+- Not changed: what is written, `_idbBootFail`, `_idbReady`, the recovery timing, Hide.
+- Not done: the repair — it waits for the owner's real reason.
+- Check: block 173, `tools/device-copy-why-j201.mjs` (each failure made for real: piece deleted / cut short / not JSON / wrong count / bad manifest / failing request / refused open; no bar when healthy; copy has no SECRET-TITLE; device copy hashed before/after; fits at 360/390/820/1440). The day-budget key `s1big` is left out of the byte comparison (app bookkeeping).
