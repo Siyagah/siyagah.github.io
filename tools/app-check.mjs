@@ -5948,6 +5948,7 @@ async function stripSnapshot(page, containerSel) {
     if (titleEl && visible(titleEl)) items.unshift('title');
     return {
       items,
+      verRow: !!(host.querySelector('.pop-ver-row') && host.querySelector('.pop-ver-row').getClientRects().length && host.querySelectorAll('.pop-ver-row .ver-pill').length >= 2),
       typeTxt: (strip.querySelector('[data-ps="type"]')?.textContent || '').trim(),
       attachTxt: (strip.querySelector('[data-ps="attach"]')?.textContent || '').trim(),
     };
@@ -5973,10 +5974,12 @@ async function openBothStrips(vpOpts) {
 for (const vp of VIEWPORTS) {
 await r.block(`20a-same-strip-${vp.name}`, async () => {
   const { multi, single } = await openBothStrips({ width: vp.width, height: vp.height });
+  /* v06.15 · J202, updated in place (a — J168): the pop-up note window's version button/strip left the Details strip for its own always-visible
+     .pop-ver-row, so Multi's strip is Single's WITHOUT 'versions', in the same order; the version row itself is asserted painted (multi.verRow). */
   const want = ['title', 'type', 'attach', 'archive', 'tags', 'folders', 'versions', 'date'];
   const hasAll = (snap) => !!snap && want.every((w) => snap.items.includes(w));
-  const sameOrder = !!multi && !!single && JSON.stringify(multi.items) === JSON.stringify(single.items);
-  r.check(sameOrder && hasAll(multi) && hasAll(single)
+  const sameOrder = !!multi && !!single && JSON.stringify(multi.items) === JSON.stringify(single.items.filter((x) => x !== 'versions')) && !multi.items.includes('versions');
+  r.check(sameOrder && multi.verRow && hasAll({ items: [...multi.items, 'versions'] }) && hasAll(single)
       && /Type/i.test(multi?.typeTxt || '') && /Type/i.test(single?.typeTxt || '')
       && /Attach/i.test(multi?.attachTxt || '') && /Attach/i.test(single?.attachTxt || ''),
     `${vp.name}: Multi and Single show the identical ordered set of visible strip rows, every one present, Type/Attach worded`,
@@ -6220,7 +6223,8 @@ async function stripGeom(page, containerSel, barSel) {
       return Math.min(...kids.map((k) => k.left)); }).filter((x) => x != null);
     return { type: q('[data-ps="type"]'), attach: q('[data-ps="attach"]'), archive: q('.kind-arch-btn'),
       folders: q('[data-ps="folders"]'), versions: q('[data-ps="versions"]'),
-      gap: title && bar ? bar.top - title.bottom : null, rowLefts };
+      gap: title && bar ? bar.top - title.bottom : null, rowLefts,
+      verH: (() => { const v = box(host.querySelector('.pop-ver-row')); return v ? v.bottom - v.top : 0; })() };
   }, [containerSel, barSel]);
 }
 for (const vp of VIEWPORTS) {
@@ -6236,14 +6240,20 @@ await r.block(`20h-20i-20j-strip-geometry-${vp.name}`, async () => {
   /* centres, not tops: the TYPE label is 9px text beside a 26px chip */
   const oneRow = (a, ...rest) => !!a && rest.every((b) => !!b && Math.abs(b.mid - a.mid) <= 6);
   for (const [name, x] of [['Multi', m], ['Single', g]]) {
-    r.check(oneRow(x.type, x.attach, x.archive) && oneRow(x.folders, x.versions),
-      `${vp.name} ${name}: Type · Attach · 📦 share one row, and so do folders · versions (20h)`, JSON.stringify(x));
+    /* v06.15 · J202, updated in place (a — J168): a pop-up note window's versions are not in the strip's folders row any more; they are in the always-visible
+       .pop-ver-row (version pills + date) under the strip. Same intent: Type · Attach · 📦 share one row; folders is present; every version control is
+       reachable (the row is painted, as wide as the window's strip). Single still pairs folders · versions. */
+    r.check(name === 'Multi' ? oneRow(x.type, x.attach, x.archive) && !!x.folders && x.verH > 0 && !x.versions
+                             : oneRow(x.type, x.attach, x.archive) && oneRow(x.folders, x.versions),
+      `${vp.name} ${name}: Type · Attach · 📦 share one row, and ${name === 'Multi' ? 'folders sit in the strip with the versions in their own visible row' : 'so do folders · versions'} (20h)`, JSON.stringify(x));
     /* v05.30 (T2, J42): the owner chose 44 px tap targets on the phone, so the folders · versions row grew from ~36 to 44 px and
        the formatting row sits 2–4 px lower (192/194 measured). Phone limit 190 → 200, updated in place in the Architect's review;
        tablet and laptop keep 190. */
     const lim20i = vp.width < 640 ? 200 : 190;
-    r.check(x.gap != null && x.gap <= lim20i,
-      `${vp.name} ${name}: title to formatting row is ≤ ${lim20i}px (20i)`, `${x.gap}px`);
+    /* v06.15 · J202, updated in place (a — J168): the version row now stands between the title and the formatting row of a pop-up note window,
+       so its own height is taken off before the same limit applies (the strip itself has not grown). */
+    r.check(x.gap != null && x.gap - (name === 'Multi' ? x.verH : 0) <= lim20i,
+      `${vp.name} ${name}: title to formatting row is ≤ ${lim20i}px${name === 'Multi' ? ' (not counting the version row)' : ''} (20i)`, `${x.gap}px, version row ${x.verH}px`);
     const spread = Math.max(...x.rowLefts) - Math.min(...x.rowLefts);
     r.check(spread <= 2, `${vp.name} ${name}: every strip row starts at the same inset (20j)`, JSON.stringify(x.rowLefts));
   }
@@ -9734,11 +9744,19 @@ async function s37open(page, mode) {
   await page.waitForTimeout(900);
 }
 const tap37 = (page, vp, loc) => (vp.width < 1200 ? loc.tap() : loc.click());
+/* v06.15 · J202, updated in place: a pop-up note window (Multi) has no "▾ Details" pill since v06.13 (J200) — a framed ⓘ icon (.pop-det-ic) ends its
+   format row and opens a card; the card's "Show all details" row opens the full strip, whose own "▴ Details" button closes it. Single keeps the pill. */
+async function detOpen37(page, vp, S, mode) {
+  if (mode === 'single') return tap37(page, vp, page.locator(`${S.strip} .pop-details-btn`, { hasText: '▾' }).first());
+  await tap37(page, vp, page.locator(`${S.root} .pop-det-ic`).first());
+  await page.waitForTimeout(300);
+  await tap37(page, vp, page.locator('#pop-det-pop .eb-act').filter({ hasText: 'Show all details' }).first());
+}
 /* Geometry of the four header rows and the editor, in one read. */
 const geo37 = (page, sel) => page.evaluate((S) => {
   const q = (x) => document.querySelector(x); const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return b.width && b.height ? { t: b.top, b: b.bottom, l: b.left, r: b.right, h: b.height } : null; };
   const root = q(S.root), ed = q(S.ed);
-  return { root: r(root), frame: r(q(S.frame)), tabs: r(q(S.tabs)), title: r(q(S.titlerow)), tabsInFrame: !!(q(S.frame) && q(S.tabs) && q(S.frame).contains(q(S.tabs))), strip: r(q(S.strip)), fmt: r(q(S.fmt)), ed: r(ed),
+  return { root: r(root), frame: r(q(S.frame)), tabs: r(q(S.tabs)), title: r(q(S.titlerow)), tabsInFrame: !!(q(S.frame) && q(S.tabs) && q(S.frame).contains(q(S.tabs))), strip: r(q(S.strip)), ver: r(q(S.root + ' .pop-ver-row')), fmt: r(q(S.fmt)), ed: r(ed),
     header: root && ed ? ed.getBoundingClientRect().top - root.getBoundingClientRect().top : null };
 }, sel);
 const oneTitle37 = (page, sel, title) => page.evaluate(({ S, title }) => {
@@ -9858,11 +9876,14 @@ await r.block(`37c-details-line-${vp.name}-${mode}`, async () => {
     const l = document.querySelector(S.strip + ' .pop-details-line'); if (!l) return null;
     const mid = (e) => { const b = e.getBoundingClientRect(); return Math.round((b.top + b.bottom) / 2); };
     const vis = (e) => e.getBoundingClientRect().width && e.getBoundingClientRect().height;
-    const meta = l.querySelector('.pdl-meta'), fmt = l.querySelector('.pdl-fmt'), det = l.querySelector('.pop-details-btn');
+    const meta = l.querySelector('.pdl-meta'), fmt = l.querySelector('.pdl-fmt'), det = l.querySelector('.pop-details-btn, .pop-det-ic');
+    /* v06.15 · J202, updated in place (a — J200): the ⓘ icon's attach-count badge (.pop-det-bd) deliberately overhangs the icon's corner by ~4px; the
+       scroll width counts that overhang, nothing is clipped (172a checks the icon itself sits inside the window), so allow it. */
+    const slack = l.querySelector('.pop-det-bd') ? 6 : 0;
     const chips = [...meta.children].filter(vis), tools = [...fmt.querySelectorAll('[data-tb]')].filter(vis);
     const cm = chips.map(mid), tm = tools.map(mid);
     return { chipsSpread: Math.max(...cm) - Math.min(...cm), toolsSpread: Math.max(...tm) - Math.min(...tm), detWithTools: Math.abs(mid(det) - mid(fmt)) <= 4,
-      oneLine: Math.abs(mid(meta) - mid(fmt)) <= 4, h: l.getBoundingClientRect().height, over: l.scrollWidth > l.clientWidth + 1 || fmt.scrollWidth > fmt.clientWidth + 1,
+      oneLine: Math.abs(mid(meta) - mid(fmt)) <= 4, h: l.getBoundingClientRect().height, over: l.scrollWidth > l.clientWidth + 1 + slack || fmt.scrollWidth > fmt.clientWidth + 1 + slack,
       tools: tools.length, words: chips.map((e) => e.textContent.trim().slice(0, 14)),
       hasDate: chips.some((e) => /Created/.test(e.textContent)), hasTags: chips.some((e) => /🏷/.test(e.textContent)),
       hasAttach: chips.some((e) => /Attach/.test(e.textContent)), hasArch: chips.some((e) => /📦|📤/.test(e.textContent)) };
@@ -9870,9 +9891,11 @@ await r.block(`37c-details-line-${vp.name}-${mode}`, async () => {
   const wantOne = vp.width >= 1200 && mode === 'multi';
   r.check(!!line && line.chipsSpread <= 3 && line.toolsSpread <= 3 && line.detWithTools && line.tools >= 4 && !line.over && line.h < 110 && (!wantOne || line.oneLine),
     `${vp.name} ${mode}: the Details line holds the chips, the formatting tools and ▾ Details — ${wantOne ? 'all on ONE line' : 'chips on one line, tools with ▾ Details on one line'}, nothing cut off`, JSON.stringify(line));
-  const want = { date: vp.width >= 1200, tags: vp.width >= 640, attach: vp.width >= 640, arch: vp.width >= 640 };
+  /* v06.15 · J202, updated in place (a — moved by J168/J200): a pop-up note window's Details line carries no date (the date lives in its version row
+     and in the full strip), and its ▾ Details pill is the ⓘ icon at the end of the format row; Single is unchanged. */
+  const want = { date: vp.width >= 1200 && mode === 'single', tags: vp.width >= 640, attach: vp.width >= 640, arch: vp.width >= 640 };
   r.check(line && line.hasDate === want.date && line.hasTags === want.tags && line.hasAttach === want.attach && line.hasArch === want.arch,
-    `${vp.name} ${mode}: the line carries ${vp.width >= 1200 ? 'the date, tags, Attach and 📦' : vp.width >= 640 ? 'tags, Attach and 📦 (no date)' : 'only Type · folder · version · ▾ Details (no tags/Attach/📦/date)'}`, JSON.stringify(line));
+    `${vp.name} ${mode}: the line carries ${vp.width >= 1200 ? (mode === 'single' ? 'the date, tags, Attach and 📦' : 'tags, Attach and 📦 (the date is in the version row)') : vp.width >= 640 ? 'tags, Attach and 📦 (no date)' : 'only Type · folder · version · ▾ Details (no tags/Attach/📦/date)'}`, JSON.stringify(line));
   const g = await geo37(page, S);
   /* v04.79 — updated in place: the tab bar moved INTO the window bar (row 1)
      and the title took row 2 (the owner's "First row keep for dragging,
@@ -9882,10 +9905,12 @@ await r.block(`37c-details-line-${vp.name}-${mode}`, async () => {
   const ok = g.frame && g.tabs && g.tabsInFrame && g.title && g.strip && g.fmt && g.ed && g.frame.b <= g.title.t + 1.5 && g.title.b <= g.strip.t + 1.5
     && g.fmt.t >= g.strip.t - 1 && g.fmt.b <= g.strip.b + 1 && g.strip.b <= g.ed.t + 1.5
     && g.tabs.t >= g.frame.t - 1 && g.tabs.b <= g.frame.b + 1;
-  const sum = ok ? g.frame.h + g.title.h + g.strip.h : 0;
-  r.check(ok && Math.abs(g.header - sum) <= 14, `${vp.name} ${mode}: three rows stand above the note — window bar WITH the tabs, title, Details line WITH the formatting tools`, JSON.stringify({ ...g, sum }));
+  /* v06.15 · J202, updated in place (a — J168): a pop-up note window also carries its always-visible version row (.pop-ver-row) above the note, so it is
+     counted in the sum and must itself be visible, inside the window, and sit below the Details line. */
+  const sum = ok ? g.frame.h + g.title.h + g.strip.h + (mode === 'multi' && g.ver ? g.ver.h : 0) : 0;
+  r.check(ok && (mode === 'single' || (g.ver && g.ver.t >= g.strip.b - 1.5 && g.ver.b <= g.ed.t + 1.5)) && Math.abs(g.header - sum) <= 14, `${vp.name} ${mode}: three rows stand above the note — window bar WITH the tabs, title, Details line WITH the formatting tools${mode === 'multi' ? ' (and the version row under it)' : ''}`, JSON.stringify({ ...g, sum }));
   const closedH = g.header;
-  await tap37(page, vp, page.locator(`${S.strip} .pop-details-btn`).first());
+  await detOpen37(page, vp, S, mode);
   await page.waitForTimeout(400);
   const g2 = await geo37(page, S);
   const drop = g2.header - closedH;
@@ -9906,10 +9931,12 @@ await r.block(`37d-details-open-close-remember-${vp.name}-${mode}`, async () => 
     ver: !!document.querySelector(S.strip + ' .ver-strip'), date: !!document.querySelector(S.strip + ' [data-ps="date"]') }), { S, key: P37_KEY });
   const st0 = await state();
   r.check(st0.line && !st0.open && !st0.ls, `${vp.name} ${mode}: on a fresh profile the Details are CLOSED (one line, nothing stored)`, JSON.stringify(st0));
-  await tap37(page, vp, page.locator(`${S.strip} .pop-details-btn`, { hasText: '▾' }).first());
+  await detOpen37(page, vp, S, mode);
   await page.waitForTimeout(400);
   const st1 = await state();
-  r.check(st1.open && !st1.line && st1.tags && st1.ver && st1.date, `${vp.name} ${mode}: a real tap on ▾ Details opens the full strip (type/attach, tag box, folders + versions, date)`, JSON.stringify(st1));
+  /* v06.15 · J202, updated in place (a — J168/J200): Multi opens through ⓘ → "Show all details"; its version row is .pop-ver-row, always visible, so the
+     opened strip holds no .ver-strip there (Single's still does). */
+  r.check(st1.open && !st1.line && st1.tags && (mode === 'multi' || st1.ver) && st1.date, `${vp.name} ${mode}: a real tap on ▾ Details opens the full strip (type/attach, tag box, folders + versions, date)`, JSON.stringify(st1));
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__appBooted === true);
   await s37open(page, mode);
@@ -9955,12 +9982,19 @@ await r.block(`37e-closed-line-chips-open-their-thing-${vp.name}-${mode}`, async
   r.check(nti, `${vp.name} ${mode}: a real tap on the Type chip opens the type list`, String(nti));
   await page.evaluate(() => { try { closeNtiPicker(); } catch (e) {} });
   /* Version chip → the version list (the opened strip's version pills) */
+  if (mode === 'multi') {
+    /* v06.15 · J202, updated in place (a — J168): a pop-up note window has no version chip in its line; its version pills are ALWAYS shown in
+       .pop-ver-row under the Details line, so the version list is reachable with no tap at all (and the strip stays closed). */
+    const vr = await page.evaluate((S) => { const v = document.querySelector(S.root + ' .pop-ver-row'); const b = v && v.getBoundingClientRect(); return { shown: !!(b && b.width && b.height), pills: v ? v.querySelectorAll('.ver-pill').length : 0, open: !!document.querySelector(S.strip + '.pop-details-open') }; }, S);
+    r.check(vr.shown && vr.pills >= 3 && !vr.open, `${vp.name} ${mode}: the version list is always shown in the version row (no tap needed)`, JSON.stringify(vr));
+  } else {
   await tap37(page, vp, lineBtn('.pdl-ver'));
   await page.waitForTimeout(400);
   const ver = await page.evaluate((S) => { const v = document.querySelector(S.strip + ' .ver-strip'); const b = v && v.getBoundingClientRect(); return { open: !!document.querySelector(S.strip + '.pop-details-open'), shown: !!(b && b.width), pills: v ? v.querySelectorAll('.ver-pill').length : 0 }; }, S);
   r.check(ver.open && ver.shown && ver.pills >= 3, `${vp.name} ${mode}: a real tap on the version chip shows the version list`, JSON.stringify(ver));
   await tap37(page, vp, page.locator(`${S.strip} .pop-details-btn`, { hasText: '▴' }).first());
   await page.waitForTimeout(300);
+  }
   /* 🏷 → the tag box (tablet and laptop; on a phone tags are reached with ▾ Details) */
   if (vp.width >= 640) {
     await tap37(page, vp, lineBtn('.pdl-tags'));
@@ -9980,14 +10014,17 @@ await r.block(`37f-side-panels-below-the-formatting-row-${vp.name}-${mode}`, asy
   const s = await open37(vp, mode, { headings: true, theme: { tocSide: 'right', pinPanelPos: 'side' } });
   const { page } = s;
   const measure = () => page.evaluate((S) => { const fmt = document.querySelector(S.fmt).getBoundingClientRect(); const out = { fmtB: fmt.bottom };
+    /* v06.15 · J202, updated in place (a — J168): a pop-up note window has its version row under the Details line, so the panels start at the
+       bottom of the header stack — the formatting row's bottom, or (the line's chips are taller than its tools) the version row's top. */
+    const vr = document.querySelector(S.root + ' .pop-ver-row'); if (vr && vr.getBoundingClientRect().height) out.verT = vr.getBoundingClientRect().top;
     for (const id of ['toc-panel', 'pin-panel']) { const p = document.getElementById(id); out[id] = p && p.getBoundingClientRect().width ? p.getBoundingClientRect().top : null; } return out; }, S);
   const check = (m, label) => {
     const ids = ['toc-panel', 'pin-panel'].filter((id) => m[id] != null);
-    r.check(ids.includes('toc-panel') && ids.every((id) => m[id] >= m.fmtB - 2 && m[id] <= m.fmtB + 8),
+    r.check(ids.includes('toc-panel') && ids.every((id) => m[id] >= m.fmtB - 2 && m[id] <= Math.max(m.fmtB + 8, (m.verT == null ? 0 : m.verT) + 1.5)),
       `${vp.name} ${mode}, Details ${label}: Contents and Sidepane start right under the formatting row`, JSON.stringify(m));
   };
   check(await measure(), 'closed');
-  await tap37(page, vp, page.locator(`${S.strip} .pop-details-btn`, { hasText: '▾' }).first());
+  await detOpen37(page, vp, S, mode);
   await page.waitForTimeout(500);
   check(await measure(), 'open');
   await tap37(page, vp, page.locator(`${S.strip} .pop-details-btn`, { hasText: '▴' }).first());
