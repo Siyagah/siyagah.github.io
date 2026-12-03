@@ -11795,3 +11795,7 @@ Diagnosis only. The owner's bar "This device's copy of your notebook could not b
 - Not changed: what is written, `_idbBootFail`, `_idbReady`, the recovery timing, Hide.
 - Not done: the repair — it waits for the owner's real reason.
 - Check: block 173, `tools/device-copy-why-j201.mjs` (each failure made for real: piece deleted / cut short / not JSON / wrong count / bad manifest / failing request / refused open; no bar when healthy; copy has no SECRET-TITLE; device copy hashed before/after; fits at 360/390/820/1440). The day-budget key `s1big` is left out of the byte comparison (app bookkeeping).
+
+## v06.16 — J203: three buttons on every Zab row (3 Dec 2026)
+
+Built by the builder, issue #358. Owner: "I want each Zab show 3 buttons: direct opening link, brings the Category under each Zab, a menu button". Every list of Zabs (the bar's "▸ more" list, Rail, Drawer, Columns, the in-panel Zabs inside) now has ▶ Open · ▾ Inside · ⋯ Menu on each row. One builder `_zabRowBtnsHTML`, one handler `_zabRowBtn`. Not changed: the bar chips; no buttons while ☑ Choose is on. The Drawer's old ▸ fold button was replaced by ▾. Check: block 174, `tools/zab-row-btns-j203.mjs`.

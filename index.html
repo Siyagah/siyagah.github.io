@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.14">
+<meta name="app-version" content="06.16">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -1189,8 +1189,9 @@ html.zab-btn #zab-btn{display:flex}
 .zr-b{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:48px;border:none;background:transparent;padding:0;font:inherit;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .zr-lb{padding:7px 12px;border-radius:999px;background:var(--white);color:var(--t1);border:1px solid var(--border2);font-size:13px;font-weight:600;max-width:62vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .zr-c{position:relative;flex:0 0 auto;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;color:#2A2418;font-weight:700;border:2px solid var(--white);box-shadow:0 2px 8px rgba(0,0,0,.28);box-sizing:border-box;background:var(--paper)}
+.zl-cols{max-width:100%;overflow-x:auto}
 .zl-dr,.zl-cols{position:absolute;top:0;right:0;bottom:0;display:flex;background:var(--white);color:var(--t1);border-left:1px solid var(--border2);box-shadow:-6px 0 24px rgba(0,0,0,.25)}
-.zl-dr{width:min(360px,85%);flex-direction:column}
+.zl-dr{width:min(400px,96%);flex-direction:column}
 .zd-hd,.zc-hd{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--border);min-height:52px;box-sizing:border-box}
 .zd-list,.zc-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 0 96px}
 .zd-row,.zc-row{display:flex;align-items:center;min-height:44px;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -1204,7 +1205,7 @@ html.zab-btn #zab-btn{display:flex}
 .zd-row.on,.zc-row.on{background:var(--hover)}
 .zd-act{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 14px;border:none;border-bottom:1px solid var(--border);background:transparent;color:var(--t1);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer;touch-action:manipulation}
 .zd-act.new{border-bottom:none;border-top:1px solid var(--border);color:var(--t1)}
-.zc-col{width:min(176px,46vw);display:flex;flex-direction:column;min-height:0;box-sizing:border-box}
+.zc-col{width:min(300px,92vw);flex:0 0 auto;display:flex;flex-direction:column;min-height:0;box-sizing:border-box}
 .zc-col+.zc-col{border-left:1px solid var(--border)}
 .zc-hd button{flex:1;min-width:0;min-height:44px;border:none;background:transparent;color:var(--t1);font:inherit;font-size:13.5px;font-weight:700;text-align:left;cursor:pointer;touch-action:manipulation;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}
 #zab-card{position:fixed;z-index:143;width:min(300px,calc(100vw - 24px));background:var(--white);color:var(--t1);border:1px solid var(--border2);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);padding:6px;box-sizing:border-box}
@@ -1414,6 +1415,28 @@ html.jeb-app #jeb-deck{top:var(--jeb-hd)}
 .jx-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jx-in{color:var(--t2);font-size:13px}
 .jx-kid .jeb-sw{width:28px;height:28px;font-size:16px;flex-shrink:0}
+/* v06.16 · J203 — the three buttons on every Zab row */
+.zrb{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;margin:0 6px}
+.zrb-b{position:relative;flex:0 0 auto;min-width:40px;height:40px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:3px;padding:0 6px;border:1px solid var(--border2);border-radius:8px;background:var(--white);color:var(--t1);font:inherit;font-size:15px;line-height:1;cursor:pointer;touch-action:manipulation}
+.zrb-b:hover:not(:disabled){background:var(--hover)}
+.zrb-b:disabled{opacity:.4;cursor:default}
+.zrb-n{font-size:11px;font-weight:700;background:var(--hover);border-radius:999px;padding:1px 5px;min-width:14px;text-align:center}
+.zrw{display:flex;align-items:center;min-height:44px;box-sizing:border-box;cursor:pointer;color:var(--t1)}
+.zrw-nm{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:44px;border:none;background:transparent;color:inherit;font:inherit;font-size:14px;text-align:left;cursor:pointer;padding:0 6px;touch-action:manipulation}
+.zrw-nm .zs{flex:0 0 auto;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:15px;color:#2A2418;font-weight:700}
+.zrw-nm .zn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zrw-none{padding:8px 12px;font-size:13px;color:var(--t2)}
+.zrw-new{display:block;min-height:44px;margin:0 0 6px;padding:0 12px;border:1px dashed var(--border2);border-radius:8px;background:var(--white);color:var(--t2);font:inherit;font-size:13px;cursor:pointer;touch-action:manipulation}
+#jeb-menu.zrb-m{width:min(420px,94vw)}
+#jeb-menu .jm.jm-raw{display:block;padding:0;min-height:0;cursor:default}
+#jeb-menu .jm.jm-raw:hover{background:none}
+.zr-b[data-pid]{cursor:default}
+.zr-b[data-pid] .zrb{margin:0 2px 0 0}
+.zr-main{display:flex;align-items:center;gap:8px;min-height:48px;border:none;background:transparent;padding:0;font:inherit;cursor:pointer;touch-action:manipulation;-webkit-touch-callout:none}
+.zr-b[data-pid] .zr-lb{max-width:min(62vw,calc(100vw - 48px - 160px - 40px))}
+.jx-kid .zrb{margin:0 0 0 2px}
+@media(max-width:639.98px){.zrb-b{min-width:44px;height:44px}.zrb{gap:3px;margin:0 4px}}
+
 #jeb-panel.jx-has,#jeb-panel.zn-has{overflow-y:auto;-webkit-overflow-scrolling:touch}
 #jeb-panel.jx-has>.jeb-ph,#jeb-panel.zn-has>.jeb-ph{position:sticky;top:0;z-index:2;background:var(--white)}
 #jeb-panel.jx-has>.jeb-list,#jeb-panel.zn-has>.jeb-list{flex:0 0 auto;overflow:visible;min-height:0}
@@ -4481,7 +4504,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.14</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.16</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
@@ -4686,7 +4709,7 @@ function _jobsArmIdle(){
 }
 setTimeout(_jobsArm,20000);
 let _idbOpenPromise=null;
-/* v06.14 · J201 — WHY a read of the device copy failed (diagnosis only: nothing here writes or repairs anything). A why is
+/* v06.16 · J201 — WHY a read of the device copy failed (diagnosis only: nothing here writes or repairs anything). A why is
    {step,i?,of?,name?,msg?,want?,got?,chars?}; names and lengths only, never a piece's text. */
 let _idbOpenWhy=null, _idbWhy=null, _idbWhyAt=0, _idbBootN=0;
 const _idbT0=Date.now();
@@ -4701,7 +4724,7 @@ function _idbOpen(){
     const fail=(w)=>{ _idbOpenWhy=w||{step:'open'}; _idbOpenPromise=null; resolve(null); };
     try{ req=indexedDB.open(IDB_NAME,1); }catch(e){ fail(_whyOf('open',e)); return; }
     req.onupgradeneeded=()=>{ try{ req.result.createObjectStore(IDB_STORE); }catch(e){} };
-    /* v06.14 · J201 — an open that stays pending is only NOTED (nothing changes: it still waits) */
+    /* v06.16 · J201 — an open that stays pending is only NOTED (nothing changes: it still waits) */
     const pend=setTimeout(()=>{ _idbOpenWhy={step:'blocked'}; },8000);
     req.onsuccess=()=>{ clearTimeout(pend); _idbOpenWhy=null; resolve(req.result); };
     req.onerror=()=>{ clearTimeout(pend); fail(_whyOf('open',req.error)); };
@@ -5429,7 +5452,7 @@ function _idbWarn(on){
   document.body.appendChild(el);
   _idbWarnPaint();
 }
-/* v06.14 · J201 — the reason, in plain words first and the technical code after it */
+/* v06.16 · J201 — the reason, in plain words first and the technical code after it */
 function _idbWhyText(w){
   if(!w) return '';
   const n=w.of?(' of '+w.of):'', pc='piece '+((w.i||0)+1)+n, bg=w.want||w.chars||0, big=bg?(' (about '+(bg>=1e6?Math.round(bg/1e6)+' million':bg>=1e3?Math.round(bg/1e3)+' thousand':bg)+' characters)'):'';
@@ -28943,6 +28966,7 @@ function _zabPaint(anim){
   const total=t.flat.reduce((n,x)=>n+(cnt[x.id]||0),0);
   const num=a=>'<span class="zb-n'+(a.red?' jt-red':'')+'">'+a.n+'</span>';
   const ck=p=>_zabChoose?'<span class="zck" aria-hidden="true">'+(_jebChosen.has(p.id)?'☑ ':'☐ ')+'</span>':'';
+  const BT=pid=>_zabChoose?'':_zabRowBtnsHTML(pid);   /* v06.16 · J203: while choosing, a tap on a row ticks it, so no buttons */
   const sw=p=>ck(p)+'<span class="zs" style="background:'+esc(p.color)+'" aria-hidden="true">'+esc(p.icon)+'</span>';
   const chB='<button type="button" class="zd-act zch-b" data-zact="choose" aria-pressed="'+_zabChoose+'">'+(_zabChoose?'✕ Cancel':'☑ Choose')+'</button>';
   const chN=_jebChosen.size;
@@ -28957,8 +28981,8 @@ function _zabPaint(anim){
       vis.add(x.id);
       const p=t.byId.get(x.id), a=R(x.id), open=_zabUnfold.has(x.id), nm=esc(p.name);
       rows+='<div class="zd-row" data-pid="'+esc(p.id)+'" style="padding-left:'+Math.min(x.depth,8)*16+'px">'
-        +(a.kids?'<button type="button" class="zd-fold" data-zact="fold" aria-expanded="'+open+'" aria-label="'+(open?'Fold':'Unfold')+' the Zabs inside '+nm+'">'+(open?'▾':'▸')+'</button>':'<span class="zd-sp"></span>')
-        +'<button type="button" class="zd-nm">'+sw(p)+'<span class="zn">'+nm+'</span></button><span class="zd-ct'+(a.red?' jt-red':'')+'">'+a.n+'</span></div>';
+        +'<button type="button" class="zd-nm">'+sw(p)+'<span class="zn">'+nm+'</span></button><span class="zd-ct'+(a.red?' jt-red':'')+'">'+a.n+'</span>'+BT(p.id)+'</div>'
+        +(_zabChoose?'':_zabSubHTML(p.id,x.depth+1,new Set([p.id]),true));   /* the Drawer already lists the Zabs inside as its own rows; only the empty line is added */
     });
     h='<div class="zl-bd"></div><div class="zl-dr" role="dialog" aria-label="Your Zabs"><div class="zd-hd"><button type="button" class="zd-act" style="border:none" data-zact="all">▤ All Zabs <span class="zd-ct">'+total+'</span></button>'+chB+'</div><div class="zd-list">'+(nwOn?nwB('zd-act','📰 News <span class="zd-ct">'+_newsCount()+'</span>'):'')+rows+newB('')+'</div></div>'+chFoot;
   }else if(L==='cols'){
@@ -28966,7 +28990,7 @@ function _zabPaint(anim){
     for(const id of _zabPath){ if(!t.byId.has(id)||(t.eff.get(id)||null)!==prev) break; path.push(id); prev=id; }
     while(path.length&&!(t.kids.get(path[path.length-1])||[]).length) path.pop();
     _zabPath=path;
-    const crow=(p,lvl,sel)=>{ const a=R(p.id); return '<div class="zc-row'+(p.id===sel?' on':'')+'" data-pid="'+esc(p.id)+'" data-lvl="'+lvl+'"><button type="button" class="zc-nm">'+sw(p)+'<span class="zn">'+esc(p.name)+'</span>'+(a.kids?'<span aria-hidden="true">▸</span>':'')+'</button><span class="zd-ct'+(a.red?' jt-red':'')+'">'+a.n+'</span></div>'; };
+    const crow=(p,lvl,sel)=>{ const a=R(p.id); return '<div class="zc-row'+(p.id===sel?' on':'')+'" data-pid="'+esc(p.id)+'" data-lvl="'+lvl+'"><button type="button" class="zc-nm">'+sw(p)+'<span class="zn">'+esc(p.name)+'</span>'+(a.kids?'<span aria-hidden="true">▸</span>':'')+'</button><span class="zd-ct'+(a.red?' jt-red':'')+'">'+a.n+'</span>'+BT(p.id)+'</div>'+(_zabChoose?'':_zabSubHTML(p.id,1,new Set([p.id]))); };
     const n=path.length, leftPar=n>=2?path[n-2]:'', sel=n?path[n-1]:null;
     const leftHd=n?'<button type="button" data-zact="back" aria-label="Back up one level">‹ '+esc(n>=2?t.byId.get(path[n-2]).name:'All Zabs')+'</button>':'<button type="button" data-zact="all">▤ All Zabs ('+total+')</button>';
     let cols='<div class="zc-col"><div class="zc-hd">'+leftHd+'</div><div class="zc-list">'+(nwOn&&!n?nwB('zd-act','📰 News <span class="zd-ct">'+_newsCount()+'</span>'):'')+jebChildren(leftPar).map(p=>crow(p,n?n-1:0,sel)).join('')+(n?'':newB(''))+'</div></div>';
@@ -28977,7 +29001,7 @@ function _zabPaint(anim){
     h='<div class="zl-bd"></div><div class="zl-cols" role="dialog" aria-label="Your Zabs">'+cols+'</div>'+chFoot;
     h=h.replace('<div class="zc-list">','<div class="zc-list">'+chB);   /* the first column's list: ☑ Choose on top */
   }else{
-    const bub=p=>{ const a=R(p.id); return '<button type="button" class="zr-b" data-pid="'+esc(p.id)+'" aria-label="'+esc(p.name)+(a.kids?' (holds Zabs)':'')+'"><span class="zr-lb">'+ck(p)+esc(p.name)+(a.kids?' ▸':'')+'</span><span class="zr-c" style="background:'+esc(p.color)+'" aria-hidden="true">'+esc(p.icon)+num(a)+'</span></button>'; };
+    const bub=p=>{ const a=R(p.id); return '<div class="zr-b" data-pid="'+esc(p.id)+'">'+BT(p.id)+'<button type="button" class="zr-main" aria-label="'+esc(p.name)+(a.kids?' (holds Zabs)':'')+'"><span class="zr-lb">'+ck(p)+esc(p.name)+(a.kids?' ▸':'')+'</span><span class="zr-c" style="background:'+esc(p.color)+'" aria-hidden="true">'+esc(p.icon)+num(a)+'</span></button></div>'+(_zabChoose?'':_zabSubHTML(p.id,1,new Set([p.id]))); };
     h='<div class="zl-bd"></div><div class="zl-rail" role="menu" aria-label="Your Zabs">'+jebChildren('').map(bub).join('')
       +'<button type="button" class="zr-b" data-zact="all" aria-label="All Zabs"><span class="zr-lb">All Zabs</span><span class="zr-c" style="background:var(--paper)" aria-hidden="true">▤<span class="zb-n">'+total+'</span></span></button>'
       +'<button type="button" class="zr-b" data-zact="new" data-par="" aria-label="New Zab"><span class="zr-lb">New Zab</span><span class="zr-c" style="background:var(--paper)" aria-hidden="true">＋</span></button>'+(nwOn?nwB('zr-b','<span class="zr-lb">News</span><span class="zr-c" style="background:var(--paper)" aria-hidden="true">📰<span class="zb-n">'+_newsCount()+'</span></span>'):'')
@@ -28998,6 +29022,7 @@ function _zabWireLay(lay){
   lay.addEventListener('click',e=>{
     if(Date.now()-_jebLPAt<700) return;   /* the tap that ended a long-press */
     const t=e.target;
+    if(_zabRowBtn(e)) return;   /* v06.16 · J203 */
     if(t.closest('.zl-bd')){ _zabClose(); return; }
     const za=t.closest('[data-zact]'), row=t.closest('[data-pid]');
     if(za){
@@ -29235,6 +29260,7 @@ function _zxHoldEnd(){ const h=_zxHold; _zxHold=null; if(!h) return; clearTimeou
 function _zabWireDrag(root,menu){
   root.addEventListener('pointerdown',e=>{   /* mouse (and pen): press, move > 5 px */
     if(e.pointerType==='touch'||e.button) return;
+    if(e.target.closest('.zrb')) return;   /* v06.16 · J203: the three buttons are not drag handles */
     const c=e.target.closest(_ZX_SEL), cfg=_zxCfg(c); if(!cfg) return;
     const sx=e.clientX, sy=e.clientY; let begun=false;
     const off=()=>{ document.removeEventListener('pointermove',mv,true); document.removeEventListener('pointerup',up,true); document.removeEventListener('pointercancel',cn,true); };
@@ -29245,6 +29271,7 @@ function _zabWireDrag(root,menu){
   });
   root.addEventListener('touchstart',e=>{
     _zxHoldEnd();
+    if(e.target.closest('.zrb')) return;   /* v06.16 · J203 */
     const c=e.target.closest(_ZX_SEL); if(!c||!c.dataset.pid||e.touches.length!==1) return;
     const t=e.touches[0], h=_zxHold={c,x:t.clientX,y:t.clientY,lifted:false,cfg:null,begun:false,lp:null};
     h.lp=setTimeout(()=>{
@@ -29341,14 +29368,74 @@ function _jebFoldBar(bar){
   const ct=more.querySelector('.jeb-ct'); ct.textContent=sum; ct.classList.toggle('jt-red',red);
   more.title=hid.length+' more Zab'+(hid.length===1?'':'s')+' — tap to list them';
 }
+/* v06.16 · J203 — every Zab row, in every list of Zabs, carries the same THREE framed buttons in the same place: ▶ Open · ▾ Inside · ⋯ Menu.
+   ONE builder (_zabRowBtnsHTML), ONE click handler (_zabRowBtn, called first by every surface's own click handler). "Inside" = the
+   Zabs inside this Zab (jebChildren, through _jebTree); open state is _zabUnfold (this session only, never stored). The Zab BAR chips keep their shape. */
+let _zabMoreAnchor=null;
+function _zabRowBtnsHTML(pid,opts){
+  opts=opts||{}; const sp=opts.sp||'';
+  if(sp){ const lb=esc(opts.label||'this');
+    return '<span class="zrb" role="group" aria-label="Buttons for '+lb+'" data-zrb="" data-zsp="'+esc(sp)+'">'
+      +'<button type="button" class="zrb-b zrb-open" data-zrb-a="open" title="Open '+lb+'" aria-label="Open '+lb+'">▶</button>'
+      +'<button type="button" class="zrb-b zrb-in" data-zrb-a="in" disabled aria-label="Zabs inside (none here)" title="Nothing can be inside this">▾</button>'
+      +'<button type="button" class="zrb-b zrb-mn" data-zrb-a="menu" disabled aria-label="Menu (none here)" title="No menu for this">⋯</button></span>'; }
+  const p=_jebPocket(pid); if(!p) return '';
+  const nm=esc(p.name), n=jebChildren(pid).length, open=_zabUnfold.has(pid);
+  return '<span class="zrb" role="group" aria-label="Buttons for '+nm+'" data-zrb="'+esc(pid)+'">'
+    +'<button type="button" class="zrb-b zrb-open" data-zrb-a="open" title="Open '+nm+'" aria-label="Open '+nm+'">▶</button>'
+    +'<button type="button" class="zrb-b zrb-in" data-zrb-a="in" aria-expanded="'+open+'" title="Zabs inside '+nm+'" aria-label="Zabs inside '+nm+(n?' ('+n+')':' (none yet)')+'">▾'+(n?'<span class="zrb-n" aria-hidden="true">'+n+'</span>':'')+'</button>'
+    +'<button type="button" class="zrb-b zrb-mn" data-zrb-a="menu" aria-haspopup="menu" title="Menu for '+nm+'" aria-label="Menu for '+nm+'">⋯</button></span>';
+}
+/* a row of the generic list (the "▸ more" list and the Zabs shown inside a Zab) */
+function _zabRowHTML(pid,depth,suffix){
+  const p=_jebPocket(pid); if(!p) return '';
+  return '<div class="zrw" data-pid="'+esc(pid)+'" style="padding-left:'+(6+Math.min(depth,8)*16)+'px"><button type="button" class="zrw-nm"><span class="zs" style="background:'+esc(p.color)+'" aria-hidden="true">'+esc(p.icon)+'</span><span class="zn">'+esc(p.name)+(suffix?'  ·  '+esc(suffix):'')+'</span></button>'+_zabRowBtnsHTML(pid)+'</div>';
+}
+/* what ▾ shows under a row: the Zabs inside (each again with the three buttons, to any depth; `seen` stops a cycle), or "Nothing inside yet" + ＋ */
+function _zabSubHTML(pid,depth,seen,emptyOnly){
+  if(!_zabUnfold.has(pid)) return '';
+  seen=seen||new Set(); seen.add(pid);
+  const kids=jebChildren(pid).filter(k=>!seen.has(k.id)), pad=6+Math.min(depth,8)*16;
+  if(!kids.length) return '<div class="zrw-none" style="padding-left:'+pad+'px">Nothing inside yet</div><button type="button" class="zrw-new" data-for="'+esc(pid)+'" style="margin-left:'+pad+'px">＋ New Zab inside</button>';
+  if(emptyOnly) return '';
+  return kids.map(k=>_zabRowHTML(k.id,depth)+_zabSubHTML(k.id,depth+1,seen)).join('');
+}
+function _zabRowBtn(e){
+  const t=e.target; if(!t||!t.closest) return false;
+  const b=t.closest('.zrb-b,.zrw-nm,.zrw-new'); if(!b) return false;
+  if(b.disabled) return true;
+  if(Date.now()-_jebLPAt<700) return true;   /* the tap that ended a long-press */
+  let a, pid, sp='';
+  if(b.classList.contains('zrb-b')){ const g=b.closest('.zrb'); a=b.dataset.zrbA; pid=g.dataset.zrb; sp=g.dataset.zsp||''; }
+  else if(b.classList.contains('zrw-nm')){ const r=b.closest('.zrw'); a='open'; pid=r.dataset.pid||''; sp=r.dataset.zsp||''; }
+  else{ a='new'; pid=b.dataset.for; }
+  const inMenu=!!b.closest('#jeb-menu');
+  e.stopPropagation();
+  if(a==='open'){
+    if(sp==='news'){ _jebHideMenu(); _zabClose(); _newsViewOpen(); }
+    else if(sp==='all'){ _jebHideMenu(); _zabClose(); jebToggleAllPanel(); }
+    else{ _jebHideMenu(); if(inMenu) jebTogglePanel(pid); else{ _zabClose(); jebOpenPanel(pid); } }
+  }else if(a==='in'){
+    if(_zabUnfold.has(pid)) _zabUnfold.delete(pid); else _zabUnfold.add(pid);
+    if(inMenu) _jebMoreMenu(_zabMoreAnchor);
+    else if(b.closest('#zab-lay')){ _zabLaySig=''; _zabPaint(); }
+    else{ _jebPanelSig=''; jebRefresh(); }
+  }else if(a==='menu'){
+    if(inMenu){ const r=b.getBoundingClientRect(); _jebPocketMenu(pid,r.left,r.bottom+4); }   /* the list closes under it, so a point, not the button */
+    else _jebPocketMenu(pid,null,null,b);
+  }else if(a==='new'){ _jebHideMenu(); jebNewPocketDialog(pid); }
+  return true;
+}
 function _jebMoreMenu(anchor){
   const bar=_jebEl('jeb-bar'); if(!bar) return;
+  _zabMoreAnchor=anchor;
   const rows=[...bar.querySelectorAll(':scope>.jeb-chip.jx-over')].map(c=>{
-    const ct=c.querySelector('.jeb-main>.jeb-ct');
-    if(c.dataset.news) return {t:'📰 News  ·  '+(ct?ct.textContent:'0'),f:()=>_newsViewOpen()};
-    if(c.dataset.all) return {t:'▤ All Zabs  ·  '+(ct?ct.textContent:'0'),f:()=>jebToggleAllPanel()};
+    const ct=c.querySelector('.jeb-main>.jeb-ct'), n=ct?ct.textContent:'0';
+    const sp=(k,l,t)=>({raw:'<div class="zrw" data-zsp="'+k+'"><button type="button" class="zrw-nm"><span class="zn">'+t+'  ·  '+esc(n)+'</span></button>'+_zabRowBtnsHTML('',{sp:k,label:l})+'</div>',f:()=>{}});
+    if(c.dataset.news) return sp('news','News','📰 News');
+    if(c.dataset.all) return sp('all','All Zabs','▤ All Zabs');
     const p=_jebPocket(c.dataset.pid); if(!p) return null;
-    return {t:p.icon+' '+p.name+'  ·  '+(ct?ct.textContent:'0'),f:()=>jebTogglePanel(p.id)};
+    return {raw:_zabRowHTML(p.id,0,n)+_zabSubHTML(p.id,1,new Set([p.id])),f:()=>{}};
   }).filter(Boolean);
   if(rows.length) _jebShowMenu(rows,anchor);
 }
@@ -29429,6 +29516,7 @@ function _jebMakePanel(){
     if(t.closest('.jeb-gadd')){ _jebNewCard(t.closest('.jeb-gadd').dataset.pid); return; }
     /* v05.16 · N1 — the path, the pockets inside, ＋ Pocket, the pocket menu, a group's fold */
     const pb=t.closest('.jx-path button'); if(pb){ jebOpenPanel(pb.dataset.pid); return; }
+    if(_zabRowBtn(e)) return;   /* v06.16 · J203 */
     const kb=t.closest('.jx-kid'); if(kb){ if(Date.now()-_jebLPAt<700) return; jebOpenPanel(kb.dataset.pid); return; }
     if(t.closest('.jx-new')){ jebNewPocketDialog(_jebOpen); return; }
     const zn=t.closest('[data-zn]'); if(zn){ _zabNoteTap(zn.dataset.zn,t); return; }   /* v05.33 · Z11 */
@@ -29814,7 +29902,7 @@ function _jebPaintPanel(){
     pe.innerHTML=pth.length<2?'':'<nav aria-label="Where this Zab is">'+pth.map((x,k)=>k<pth.length-1?`<button type="button" data-pid="${esc(x.id)}">${esc(x.name)}</button><span aria-hidden="true"> › </span>`:`<b aria-current="true">${esc(x.name)}</b>`).join('')+'</nav>';
     ke.hidden=!kids.length;
     if(kids.length) p.classList.add('jx-has'); else if(p.classList.contains('jx-has')) p.classList.remove('jx-has');   /* v05.23 · Z8 — with pockets inside, the panel scrolls as one */
-    ke.innerHTML=!kids.length?'':kids.map(c=>{ const a=roll.get(c.id)||{n:0,red:false}, sub=(tr.kids.get(c.id)||[]).length>0; return `<button type="button" class="jx-kid" data-pid="${esc(c.id)}" title="${esc(c.name+(sub?_JEB_ROLL_TITLE:''))}"><span class="jeb-sw" style="background:${esc(c.color)}">${esc(c.icon)}</span><span class="jx-nm">${esc(c.name)}</span>${sub?'<span class="jx-in" aria-hidden="true">▸</span>':''}<span class="jeb-ct${a.red?' jt-red':''}">${a.n}</span></button>`; }).join('')+'<button type="button" class="jx-new" title="Make a new Zab inside this one">＋ New Zab inside</button>';
+    ke.innerHTML=!kids.length?'':kids.map(c=>{ const a=roll.get(c.id)||{n:0,red:false}, sub=(tr.kids.get(c.id)||[]).length>0; return `<div class="jx-kid" role="group" data-pid="${esc(c.id)}" title="${esc(c.name+(sub?_JEB_ROLL_TITLE:''))}"><span class="jeb-sw" style="background:${esc(c.color)}">${esc(c.icon)}</span><span class="jx-nm">${esc(c.name)}</span><span class="jeb-ct${a.red?' jt-red':''}">${a.n}</span>${_zabRowBtnsHTML(c.id)}</div>${_zabSubHTML(c.id,1,new Set([c.id]))}`; }).join('')+'<button type="button" class="jx-new" title="Make a new Zab inside this one">＋ New Zab inside</button>';
     const zn=p.querySelector('.zn-area'), zh=_zabNoteHTML(pk);   /* v05.33 · Z11 — the Zab's own note, above its items */
     zn.hidden=!zh; zn.innerHTML=zh;
     p.classList.toggle('zn-has',!!zh);
@@ -30110,8 +30198,10 @@ function _jebEatLift(m){
 function _jebShowMenu(rows,anchor,x,y){
   _jebHideMenu();
   const m=document.createElement('div'); m.id='jeb-menu';
-  m.innerHTML=rows.map((r,i)=>r.h?`<div class="jm-h" role="presentation">${esc(r.h)}</div>`:`<div class="jm${r.off?' off':''}${r.d?' d':''}" data-i="${i}">${esc(r.t)}</div>`).join('');
+  if(rows.some(r=>r.raw)) m.classList.add('zrb-m');
+  m.innerHTML=rows.map((r,i)=>r.h?`<div class="jm-h" role="presentation">${esc(r.h)}</div>`:r.raw?`<div class="jm jm-raw" data-i="${i}">${r.raw}</div>`:`<div class="jm${r.off?' off':''}${r.d?' d':''}" data-i="${i}">${esc(r.t)}</div>`).join('');
   m.addEventListener('click',e=>{
+    if(_zabRowBtn(e)) return;   /* v06.16 · J203 */
     const el=e.target.closest('.jm'); if(!el) return;
     const r=rows[+el.dataset.i]; if(!r.keep) _jebHideMenu();
     r.f();
@@ -40057,7 +40147,7 @@ function _syncDiagnosticsHTML(){
     ['Pictures kept here', _picKeepText()],
     ['Pictures on this device', _picHoldText()],   /* v05.95 · J172 */
     ['Device copy', _dcText()],   /* v05.90 · J162 */
-    ['Device copy read', (()=>{ const x=_idbWhyText(_idbWhy); return x?x.plain+' ['+x.code+']':'no problem'; })()],   /* v06.14 · J201 */
+    ['Device copy read', (()=>{ const x=_idbWhyText(_idbWhy); return x?x.plain+' ['+x.code+']':'no problem'; })()],   /* v06.16 · J201 */
     ['Storage protected', _storeProt.v||'checking…'],
   ];
   let h='<table style="width:100%;font-size:11px;border-collapse:collapse">'
