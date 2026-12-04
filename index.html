@@ -4709,7 +4709,7 @@ function _jobsArmIdle(){
 }
 setTimeout(_jobsArm,20000);
 let _idbOpenPromise=null;
-/* v06.16 · J201 — WHY a read of the device copy failed (diagnosis only: nothing here writes or repairs anything). A why is
+/* v06.14 · J201 — WHY a read of the device copy failed (diagnosis only: nothing here writes or repairs anything). A why is
    {step,i?,of?,name?,msg?,want?,got?,chars?}; names and lengths only, never a piece's text. */
 let _idbOpenWhy=null, _idbWhy=null, _idbWhyAt=0, _idbBootN=0;
 const _idbT0=Date.now();
@@ -4724,7 +4724,7 @@ function _idbOpen(){
     const fail=(w)=>{ _idbOpenWhy=w||{step:'open'}; _idbOpenPromise=null; resolve(null); };
     try{ req=indexedDB.open(IDB_NAME,1); }catch(e){ fail(_whyOf('open',e)); return; }
     req.onupgradeneeded=()=>{ try{ req.result.createObjectStore(IDB_STORE); }catch(e){} };
-    /* v06.16 · J201 — an open that stays pending is only NOTED (nothing changes: it still waits) */
+    /* v06.14 · J201 — an open that stays pending is only NOTED (nothing changes: it still waits) */
     const pend=setTimeout(()=>{ _idbOpenWhy={step:'blocked'}; },8000);
     req.onsuccess=()=>{ clearTimeout(pend); _idbOpenWhy=null; resolve(req.result); };
     req.onerror=()=>{ clearTimeout(pend); fail(_whyOf('open',req.error)); };
@@ -5452,7 +5452,7 @@ function _idbWarn(on){
   document.body.appendChild(el);
   _idbWarnPaint();
 }
-/* v06.16 · J201 — the reason, in plain words first and the technical code after it */
+/* v06.14 · J201 — the reason, in plain words first and the technical code after it */
 function _idbWhyText(w){
   if(!w) return '';
   const n=w.of?(' of '+w.of):'', pc='piece '+((w.i||0)+1)+n, bg=w.want||w.chars||0, big=bg?(' (about '+(bg>=1e6?Math.round(bg/1e6)+' million':bg>=1e3?Math.round(bg/1e3)+' thousand':bg)+' characters)'):'';
@@ -40147,7 +40147,7 @@ function _syncDiagnosticsHTML(){
     ['Pictures kept here', _picKeepText()],
     ['Pictures on this device', _picHoldText()],   /* v05.95 · J172 */
     ['Device copy', _dcText()],   /* v05.90 · J162 */
-    ['Device copy read', (()=>{ const x=_idbWhyText(_idbWhy); return x?x.plain+' ['+x.code+']':'no problem'; })()],   /* v06.16 · J201 */
+    ['Device copy read', (()=>{ const x=_idbWhyText(_idbWhy); return x?x.plain+' ['+x.code+']':'no problem'; })()],   /* v06.14 · J201 */
     ['Storage protected', _storeProt.v||'checking…'],
   ];
   let h='<table style="width:100%;font-size:11px;border-collapse:collapse">'
