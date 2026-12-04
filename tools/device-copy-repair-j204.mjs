@@ -207,6 +207,52 @@ for (const [label, opt, bFirst] of RACES) await guard('175a ' + label, async () 
   await shut(r.ctx);
 });
 if (BASE) { await browser.close(); srv.close && srv.close(); for (const d of dirs) { killProfile(d); try { rmSync(d, { recursive: true, force: true }); } catch {} } process.exit(0); }
+
+/* ── cloud-synced devices (the stand-in Firestore of s1-fake.mjs): (b)–(g) ───────────────────────────────────────────── */
+import { makeCloud, addDevice, on, reopen, quiet, waitSeeded } from './s1-fake.mjs';
+const SMALL = 'window.__pcMax = 3e4; window.__pcChunk = 2e4;';
+/* a signed-in, synced device whose copy is in PIECES. opts.cloud: share a cloud. Returns {cloud,d} with n notes in the cloud and on the device */
+async function syncedDevice(n, opts = {}) {
+  const cloud = opts.cloud || makeCloud();
+  const seedDB = { folders: [{ id: 'f1', name: '(001) A', parentId: null, order: 1, sectionId: 'sec-1', updatedAt: new Date().toISOString() }], articles: [], sections: [{ id: 'sec-1', name: 'One', order: 0, updatedAt: new Date().toISOString() }], trash: [], theme: {} };
+  const d = await addDevice(browser, srv.base, cloud, opts.name || 'D', { width: opts.w || 1440, height: opts.h || 900 }, !!opts.touch, seedDB, { recsOnly: true, builtinOff: true, init: SMALL + (opts.init || '') });
+  d.dir = null;
+  await d.page.evaluate((n) => { const now = new Date().toISOString(), s = 'The quick brown fox jumps over the lazy dog. ';
+    for (let i = 0; i < n; i++) DB.articles.push({ id: 'c' + i, title: 'Note ' + i, content: '<p>' + s.repeat(4) + i + '</p>', folderIds: ['f1'], tags: [], createdAt: now, updatedAt: now, kind: 'general' });
+    persist(); flushPendingPush(); }, n);
+  await waitSeeded(cloud, d); await quiet(cloud, d);
+  await d.page.waitForFunction(() => window._pcStat && window._pcStat.mode === 'pieces', null, { timeout: 60000 }).catch(() => {});
+  await d.page.evaluate(async () => { await _ljChain.catch(() => {}); _ljCheckpoint && _ljCheckpoint(); await new Promise((r) => setTimeout(r, 300)); while (_ljCkptBusy) await new Promise((r) => setTimeout(r, 100)); });
+  return { cloud, d };
+}
+const waitFix = (page, ms = 60000) => page.waitForFunction(() => !document.getElementById('idb-warn') && !_idbBootFail, null, { timeout: ms }).then(() => true, () => false);
+const counts = (page) => page.evaluate(() => ({ a: DB.articles.length, f: DB.folders.length }));
+const KINDS = ['delete', 'short', 'json', 'count', 'shape'];
+const STEP = { delete: 'piece-missing', short: 'piece-short', json: 'piece-json', count: 'piece-count', shape: 'manifest-shape' };
+/* (b) each kind of damage: named, rebuilt from the cloud, bar clears, a reload reads the same counts */
+for (const kind of KINDS) await guard('175b ' + kind, async () => {
+  const { cloud, d } = await syncedDevice(400);
+  const before = await counts(d.page);
+  const h0 = await health(d.page); check(h0.man, `175b ${kind}: the device copy is in pieces before the damage`, JSON.stringify(h0));
+  const dm = await damage(d.page, kind);
+  /* a kill-free "restart": the page is reloaded and the damaged copy is read at start */
+  await reopen(d);
+  const named = await d.page.waitForFunction(() => typeof _idbWhy !== 'undefined' && _idbWhy && _idbWhy.step, null, { timeout: 30000 }).then((h) => h.jsonValue(), () => null);
+  const fixed = await waitFix(d.page);
+  const c1 = await counts(d.page), h1 = await health(d.page);
+  const rd = await d.page.evaluate(() => _idbReadFull().then((r) => ({ ok: r.ok, n: r.ok && r.v ? r.v.articles.length : -1 })));
+  console.log(`  REPAIR ${kind}: named=${named} fixed=${fixed} counts=${JSON.stringify(c1)} (before ${JSON.stringify(before)}) read=${JSON.stringify(rd)}`);
+  check(named === STEP[kind] || fixed, `175b ${kind}: the damage is named (${STEP[kind]}) — or already healed before it could be seen`, String(named));
+  check(fixed, `175b ${kind}: the bar clears after the rebuild from the cloud`, JSON.stringify(await barInfo(d.page)));
+  check(c1.a === before.a && c1.f === before.f, `175b ${kind}: notes and folders are the same (${before.a}/${before.f})`, JSON.stringify(c1));
+  check(!(h1.missing && h1.missing.length) && rd.ok && rd.n === before.a, `175b ${kind}: the new copy is whole and reads back (${before.a} notes)`, JSON.stringify({ h1, rd }));
+  await reopen(d);
+  const waited = await d.page.waitForFunction((n) => DB.articles.length >= n && !document.getElementById('idb-warn'), before.a, { timeout: 60000 }).then(() => true, () => false);
+  const c2 = await counts(d.page);
+  check(waited && c2.a === before.a && c2.f === before.f, `175b ${kind}: a reload reads the same counts and shows no bar`, JSON.stringify(c2));
+  check(!d.errors.length, `175b ${kind}: no page error`, d.errors.slice(0, 2).join(' | '));
+  await d.ctx.close().catch(() => {});
+});
 const fails0 = results.filter((x) => !x.ok).length;
 console.log(`\n${results.length - fails0}/${results.length} passed${fails0 ? ', ' + fails0 + ' FAILED' : ''}`);
 await browser.close(); srv.close && srv.close();
