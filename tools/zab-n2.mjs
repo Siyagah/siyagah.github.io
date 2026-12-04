@@ -173,7 +173,7 @@ try {
         check(shown.n >= 5, `${t} the layout opens from the button and lists the top-level pockets (${shown.n})`, JSON.stringify(shown));
         const geo = await on(d, () => { const l = document.querySelector('#zab-lay > :not(.zl-bd)'), r = l.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), vw: innerWidth, vh: innerHeight }; });
         check(geo.l >= 0 && geo.r <= geo.vw + 1 && geo.t >= 0 && geo.b <= geo.vh + 1, `${t} it sits inside the screen (${JSON.stringify(geo)})`);
-        if (L === 'drawer') check(geo.r - geo.l <= 360 && geo.r - geo.l >= 0.8 * 390 - 4 && geo.r - geo.l <= 0.86 * 390, `${t} the drawer is about 85% of the width, never over 360 px (${geo.r - geo.l}px)`);
+        if (L === 'drawer') check(geo.r - geo.l <= 400 && geo.r - geo.l >= 0.8 * 390 - 4 && geo.r - geo.l <= 0.97 * 390, `${t} the drawer is about 96% of the width, never over 400 px (${geo.r - geo.l}px)`   /* v06.16 · J203, updated in place by the Architect: the drawer grew from 85% / 360 px to 96% / 400 px so a row keeps its name beside the three buttons ▶ ▾ ⋯ */);
         /* to the 4th level */
         if (L === 'rail') {
           await tapEl(d, vp, `.zl-rail .zr-b[data-pid="${T}"] .zr-main`); await d.page.waitForSelector('#jeb-panel.on'); await sleep(350);
