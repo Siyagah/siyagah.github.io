@@ -227,7 +227,7 @@ try {
         await tapEl(d, vp, '#zab-btn'); await sleep(350);
         /* long-press a pocket: its menu; Rename from it */
         await tapEl(d, vp, '#zab-btn'); await d.page.waitForSelector('#zab-lay.on ' + cls); await sleep(350);
-        const lpSel = L === 'rail' ? `.zl-rail .zr-b[data-pid="${T}"] .zr-c` : L === 'drawer' ? `#zab-lay .zd-row[data-pid="${T}"] .zd-nm` : `#zab-lay .zc-row[data-pid]`;
+        const lpSel = L === 'rail' ? `.zl-rail .zr-b[data-pid="${T}"] .zr-c` : L === 'drawer' ? `#zab-lay .zd-row[data-pid="${T}"] .zd-nm` : `#zab-lay .zc-row[data-pid] .zc-nm`;   /* v06.16 · J203: the long-press goes on the row's NAME; its centre can be a button */
         const lpPid = L === 'cols' ? await on(d, () => document.querySelector('#zab-lay .zc-row[data-pid]').dataset.pid) : T;
         await longPress(d, lpSel);
         const mr = await on(d, () => { const m = document.getElementById('jeb-menu'); if (!m) return null; const r = m.getBoundingClientRect(); return { rows: [...m.querySelectorAll('.jm')].map((e) => e.textContent), in: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; });
