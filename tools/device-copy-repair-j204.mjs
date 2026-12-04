@@ -122,7 +122,8 @@ const edit = (page, k, tag) => page.evaluate(({ k, tag }) => { for (let j = 0; j
   DB.articles.push({ id: 'add-' + tag + k, title: 'Added ' + tag, content: '<p>added</p>', folderIds: ['f1'], tags: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), kind: 'general' }); persist(); }, { k, tag });
 const checkpoint = (page) => page.evaluate(async () => { await _ljChain.catch(() => {}); _ljCheckpoint(); await new Promise((r) => setTimeout(r, 50)); while (_ljCkptBusy) await new Promise((r) => setTimeout(r, 100)); return true; });
 const errsAll = [];
-const guard = async (tag, fn) => { try { await fn(); } catch (e) { check(false, `${tag} threw: ${String(e && e.message || e).split('\n')[0]}`); } };
+const ONLY = arg('only', '');   /* --only=c,f runs just those parts (a–g) */
+const guard = async (tag, fn) => { if (ONLY && !ONLY.split(',').includes(tag.split(' ')[0].slice(3))) return; try { await fn(); } catch (e) { check(false, `${tag} threw: ${String(e && e.message || e).split('\n')[0]}`); } };
 
 /* every value of both databases, hashed: "byte for byte unchanged" */
 const HASHALL = `(async () => {
@@ -209,7 +210,7 @@ for (const [label, opt, bFirst] of RACES) await guard('175a ' + label, async () 
 if (BASE) { await browser.close(); srv.close && srv.close(); for (const d of dirs) { killProfile(d); try { rmSync(d, { recursive: true, force: true }); } catch {} } process.exit(0); }
 
 /* ── cloud-synced devices (the stand-in Firestore of s1-fake.mjs): (b)–(g) ───────────────────────────────────────────── */
-import { makeCloud, addDevice, on, reopen, quiet, waitSeeded } from './s1-fake.mjs';
+import { makeCloud, addDevice, on, reopen, quiet, waitSeeded, boot } from './s1-fake.mjs';
 const SMALL = 'window.__pcMax = 3e4; window.__pcChunk = 2e4;';
 /* a signed-in, synced device whose copy is in PIECES. opts.cloud: share a cloud. Returns {cloud,d} with n notes in the cloud and on the device */
 async function syncedDevice(n, opts = {}) {
@@ -227,6 +228,20 @@ async function syncedDevice(n, opts = {}) {
 }
 const waitFix = (page, ms = 60000) => page.waitForFunction(() => !document.getElementById('idb-warn') && !_idbBootFail, null, { timeout: ms }).then(() => true, () => false);
 const counts = (page) => page.evaluate(() => ({ a: DB.articles.length, f: DB.folders.length }));
+
+/* a device whose copy is damaged and whose cloud read can NOT finish: the local replica is removed and the stand-in server fails every read */
+async function heldDamaged(n, opts = {}) {
+  const { cloud, d } = await syncedDevice(n, opts);
+  await damage(d.page, 'delete');
+  await d.page.goto(srv.base + '/manifest.json');
+  await d.page.evaluate(() => new Promise((res) => { const q = indexedDB.deleteDatabase('siyagah-s1-v1'); q.onsuccess = q.onerror = q.onblocked = () => res(); }));
+  d.failReads = true; d.offline = false; d.qsubs.clear();
+  await d.page.goto(srv.base + '/', { waitUntil: 'domcontentloaded' }); await boot(d);
+  await waitBar(d.page);
+  await d.page.waitForFunction(() => typeof _authInstance !== 'undefined' && _authInstance && _authInstance.currentUser && !!_syncFsDb, null, { timeout: 60000 }).catch(() => {});
+  await sleep(3000); await d.page.evaluate(() => _idbWarnPaint());
+  return { cloud, d };
+}
 const KINDS = ['delete', 'short', 'json', 'count', 'shape'];
 const STEP = { delete: 'piece-missing', short: 'piece-short', json: 'piece-json', count: 'piece-count', shape: 'manifest-shape' };
 /* (b) each kind of damage: named, rebuilt from the cloud, bar clears, a reload reads the same counts */
@@ -251,6 +266,100 @@ for (const kind of KINDS) await guard('175b ' + kind, async () => {
   const c2 = await counts(d.page);
   check(waited && c2.a === before.a && c2.f === before.f, `175b ${kind}: a reload reads the same counts and shows no bar`, JSON.stringify(c2));
   check(!d.errors.length, `175b ${kind}: no page error`, d.errors.slice(0, 2).join(' | '));
+  await d.ctx.close().catch(() => {});
+});
+
+/* (c) journal salvage: a newer unsynced journal record survives the rebuild, an older one does not override the cloud's newer copy */
+await guard('175c', async () => {
+  const { cloud, d } = await syncedDevice(1600, { name: 'A' });
+  const jm = await d.page.evaluate(() => !!(typeof _ljOn !== 'undefined' ? _ljOn : true));
+  const B = await addDevice(browser, srv.base, cloud, 'B', { width: 1440, height: 900 }, false, { folders: [], articles: [], sections: [], trash: [], theme: {} }, { recsOnly: true, builtinOff: true, init: SMALL });
+  await B.page.waitForFunction(() => DB.articles.length >= 1600, null, { timeout: 180000 });
+  const t = Date.now();
+  d.offline = true; await sleep(300);
+  await d.page.evaluate((t) => { const a = DB.articles.find((x) => x.id === 'c5'), b = DB.articles.find((x) => x.id === 'c7');
+    a.title = 'LOCAL-NEWER-5'; a.updatedAt = new Date(t + 3600e3).toISOString(); b.title = 'LOCAL-OLDER-7'; b.updatedAt = new Date(t + 600e3).toISOString(); persist(); }, t);
+  await idle(d.page);
+  await B.page.evaluate((t) => { const b = DB.articles.find((x) => x.id === 'c7'); b.title = 'CLOUD-NEWER-7'; b.updatedAt = new Date(t + 1200e3).toISOString(); persist(); flushPendingPush(); }, t);
+  await quiet(cloud, B);
+  const jr = await raw(d.page); note('journal before damage: ' + JSON.stringify(jr.jr) + ' (journal mode ' + jm + ')');
+  await damage(d.page, 'delete');
+  d.offline = false;
+  await reopen(d);
+  const fixed = await waitFix(d.page, 120000);
+  const r = await d.page.evaluate(() => ({ n: DB.articles.length, c5: (DB.articles.find((x) => x.id === 'c5') || {}).title, c7: (DB.articles.find((x) => x.id === 'c7') || {}).title }));
+  check(fixed && r.n === 1600, '175c: rebuilt, all 1,600 notes', JSON.stringify(r));
+  check(r.c5 === 'LOCAL-NEWER-5', '175c: the newer unsynced journal record (note 5) survived', r.c5);
+  check(r.c7 === 'CLOUD-NEWER-7', '175c: the older journal record (note 7) did not override the cloud', r.c7);
+  const rd = await d.page.evaluate(() => _idbReadFull().then((x) => ({ ok: x.ok, why: x.why || null, n: x.ok && x.v && x.v.articles ? x.v.articles.length : -1, t: x.ok && x.v && x.v.articles ? ((x.v.articles.find((y) => y.id === 'c5') || {}).title || null) : null })));
+  check(rd.t === 'LOCAL-NEWER-5', '175c: the new device copy holds the salvaged record', JSON.stringify({ rd, h: await health(d.page) }));
+  await d.ctx.close().catch(() => {}); await B.ctx.close().catch(() => {});
+});
+
+/* (d) a partial notebook never triggers the repair, and the button refuses; the damaged copy is left byte for byte */
+await guard('175d', async () => {
+  const { d } = await heldDamaged(400);
+  const h0 = await hashAll(d.page);
+  const i = await d.page.evaluate(() => ({ ran: _dcRep.ran, busy: _dcRep.busy, fail: _idbBootFail, fix: (document.getElementById('iw-fix') || {}).textContent, n: DB.articles.length }));
+  check(!i.ran && i.fail, '175d: with the cloud read not done, no repair starts and the bar stays', JSON.stringify(i));
+  check(/Rebuilding as soon as the cloud read has finished/.test(i.fix || ''), '175d: the bar says it is waiting for the cloud read', i.fix);
+  /* the notebook in memory is partial: the button refuses, says why, writes nothing */
+  await d.page.evaluate(() => { window._frPartial = () => true; });
+  await d.page.evaluate(() => _dcRebuildNow());
+  const j = await d.page.evaluate(() => ({ ran: _dcRep.ran, msg: _dcRep.msg, fail: _idbBootFail }));
+  check(!j.ran && j.fail && /only part|partial/i.test(j.msg), '175d: with a partial notebook the button refuses, in plain words', JSON.stringify(j));
+  const h1 = await hashAll(d.page);
+  check(JSON.stringify(h0) === JSON.stringify(h1), '175d: the device copy is byte for byte unchanged (nothing written from a partial notebook)', Object.keys(h1).filter((k) => h1[k] !== h0[k]).slice(0, 4).join(','));
+  await d.ctx.close().catch(() => {});
+});
+
+/* (e) no repair for open / blocked / piece-read (a busy browser): the button stays hidden and the copy is left alone */
+await guard('175e', async () => {
+  const { d } = await syncedDevice(300);
+  const h0 = await hashAll(d.page);
+  const rows = await d.page.evaluate(async () => { const out = {};
+    for (const step of ['open', 'blocked', 'piece-read', 'seq-read', 'manifest-read', 'record-read', 'unknown']) {
+      _idbBootFail = true; _idbWhy = { step }; _idbWarn(true); _idbWarnPaint();
+      const bt = document.querySelector('#idb-warn .iw-rebuild');
+      out[step] = { dmg: _dcDamaged(), shown: !!bt && bt.style.display !== 'none' }; _dcAuto(); out[step].ran = _dcRep.ran;
+    }
+    for (const step of ['piece-missing', 'piece-short', 'piece-json', 'piece-count', 'manifest-shape']) { _idbWhy = { step }; _idbWarnPaint(); out[step] = { dmg: _dcDamaged() }; }
+    _idbBootFail = false; _idbWhy = null; _idbWarn(false); return out; });
+  const bad = Object.entries(rows).filter(([k, v]) => (/^(open|blocked|piece-read|seq-read|manifest-read|record-read|unknown)$/.test(k) ? v.dmg || v.shown || v.ran : !v.dmg)).map(([k]) => k);
+  check(!bad.length, '175e: only a read that FOUND damage is repairable (open / blocked / piece-read / seq / manifest / record read / unknown are not)', JSON.stringify(rows));
+  const h1 = await hashAll(d.page);
+  check(JSON.stringify(h0) === JSON.stringify(h1), '175e: the device copy is untouched', '');
+  await d.ctx.close().catch(() => {});
+});
+
+/* (f) the old pieces stay until the new manifest has committed (manifest held open), then go */
+await guard('175f', async () => {
+  const { d } = await syncedDevice(400);
+  const h0 = await health(d.page); const oldGen = h0.gen;
+  await d.page.evaluate(HOLDB);   /* the transaction that puts the manifest waits for __rel() */
+  await d.page.evaluate(() => { window.__f = _idbPutDB(Date.now() + 10).then(() => 'ok', (e) => 'err ' + e); });
+  await d.page.waitForFunction(() => window.__atHold === true, null, { timeout: 60000 });
+  const during = await health(d.page);
+  check(during.man && during.gen === oldGen && !(during.missing && during.missing.length) && during.pieceKeys >= 2 * h0.n, '175f: while the new manifest is not yet committed, the old manifest still names pieces that are all present, beside the new ones', JSON.stringify(during));
+  await d.page.evaluate(() => window.__rel());
+  const res = await d.page.evaluate(() => window.__f); await sleep(800);
+  const h2 = await health(d.page);
+  check(res === 'ok' && h2.gen !== oldGen && !(h2.missing && h2.missing.length), '175f: after the commit the manifest is the new generation and whole', JSON.stringify({ res, h2 }));
+  check(h2.pieceKeys === h2.n, '175f: and only then the old generation is swept', JSON.stringify(h2));
+  await d.ctx.close().catch(() => {});
+});
+
+/* (g) the bar at 360 / 390 / 820 / 1440: no overflow, buttons ≥ 44 px on the phone */
+await guard('175g', async () => {
+  const { d } = await heldDamaged(300);
+  for (const [w, h] of [[360, 740], [390, 844], [820, 1180], [1440, 900]]) {
+    await d.page.setViewportSize({ width: w, height: h }); await sleep(400);
+    const m = await d.page.evaluate(() => { const bar = document.getElementById('idb-warn'); if (!bar) return null; const r = bar.getBoundingClientRect();
+      const bt = [...bar.querySelectorAll('button')].filter((b) => getComputedStyle(b).display !== 'none').map((b) => { const q = b.getBoundingClientRect(); return { t: b.textContent.trim().slice(0, 24), w: Math.round(q.width), h: Math.round(q.height), right: Math.round(q.right) }; });
+      return { barW: Math.round(r.width), scrollW: bar.scrollWidth, clientW: bar.clientWidth, docW: document.documentElement.scrollWidth, vw: innerWidth, bt, reb: bt.some((b) => /Rebuild/.test(b.t)) }; });
+    const ok = !!m && m.scrollW <= m.clientW + 1 && m.docW <= m.vw + 1 && m.bt.every((b) => b.right <= m.vw + 1) && m.reb && (w >= 640 || m.bt.every((b) => b.h >= 44));
+    check(ok, `175g ${w}px: the bar fits (no overflow), the Rebuild button is there${w < 640 ? ', every button ≥ 44 px' : ''}`, JSON.stringify(m));
+  }
   await d.ctx.close().catch(() => {});
 });
 const fails0 = results.filter((x) => !x.ok).length;
