@@ -13427,6 +13427,18 @@ await r.block('174-zab-row-btns-j203', async () => {
   for (const row of rows) r.check(row.ok, '174: ' + row.label, row.detail);
   r.check(out.status === 0, 'the zab-row-btns-j203.mjs check exits cleanly', `exit ${out.status}`);
 });
+/* 175 — v06.17, J204: one device-copy writer at a time, a sweep that deletes only what is older than the committed manifest, a read-back, and the rebuild of a DAMAGED copy from the cloud. tools/device-copy-repair-j204.mjs. */
+await r.block('175-device-copy-repair-j204', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./device-copy-repair-j204.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 1800000, maxBuffer: 1 << 28 });
+  const txt = (out.stdout || '') + (out.stderr || '');
+  const lines = txt.split('\n');
+  const rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 50, 'the device-copy-repair-j204.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, '175: ' + row.label, row.detail);
+  r.check(out.status === 0, 'the device-copy-repair-j204.mjs check exits cleanly', `exit ${out.status}`);
+});
 /* ── run everything registered above, or a --only subset ─────────────────
    v04.49: every r.block() call above this line only REGISTERED a block —
    nothing has actually run yet. With no --only, every registered block runs
