@@ -1431,6 +1431,7 @@ html.jeb-app #jeb-deck{top:var(--jeb-hd)}
 #jeb-menu .jm.jm-raw{display:block;padding:0;min-height:0;cursor:default}
 #jeb-menu .jm.jm-raw:hover{background:none}
 .zr-b[data-pid]{cursor:default}
+.jx-kid,.zd-row[data-pid],.zc-row[data-pid]{user-select:none;-webkit-user-select:none}   /* v06.16 · J203: a mouse drag from a row's name must never select its text (the next press would start a native text drag and cancel the pointer events) */
 .zr-b[data-pid] .zrb{margin:0 2px 0 0}
 .zr-main{display:flex;align-items:center;gap:8px;min-height:48px;border:none;background:transparent;padding:0;font:inherit;cursor:pointer;touch-action:manipulation;-webkit-touch-callout:none}
 .zr-b[data-pid] .zr-lb{max-width:min(62vw,calc(100vw - 48px - 160px - 40px))}
@@ -29269,6 +29270,7 @@ function _zabWireDrag(root,menu){
     const cn=()=>{ off(); if(begun) _zxEnd(false); };
     document.addEventListener('pointermove',mv,true); document.addEventListener('pointerup',up,true); document.addEventListener('pointercancel',cn,true);
   });
+  root.addEventListener('dragstart',e=>{ if(e.target&&e.target.closest&&e.target.closest(_ZX_SEL)) e.preventDefault(); });   /* v06.16: no native drag of a row's text */
   root.addEventListener('touchstart',e=>{
     _zxHoldEnd();
     if(e.target.closest('.zrb')) return;   /* v06.16 · J203 */
