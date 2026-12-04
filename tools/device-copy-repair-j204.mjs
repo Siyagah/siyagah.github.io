@@ -291,6 +291,8 @@ await guard('175c', async () => {
   check(fixed && r.n === 1600, '175c: rebuilt, all 1,600 notes', JSON.stringify(r));
   check(r.c5 === 'LOCAL-NEWER-5', '175c: the newer unsynced journal record (note 5) survived', r.c5);
   check(r.c7 === 'CLOUD-NEWER-7', '175c: the older journal record (note 7) did not override the cloud', r.c7);
+  /* the app's own save after the repair may still be swapping generations (a read that overlaps a sweep sees a piece gone: the boot's 5 tries cover that) — wait for it to settle */
+  await idle(d.page); await sleep(1500); await idle(d.page);
   const rd = await d.page.evaluate(() => _idbReadFull().then((x) => ({ ok: x.ok, why: x.why || null, n: x.ok && x.v && x.v.articles ? x.v.articles.length : -1, t: x.ok && x.v && x.v.articles ? ((x.v.articles.find((y) => y.id === 'c5') || {}).title || null) : null })));
   check(rd.t === 'LOCAL-NEWER-5', '175c: the new device copy holds the salvaged record', JSON.stringify({ rd, h: await health(d.page) }));
   await d.ctx.close().catch(() => {}); await B.ctx.close().catch(() => {});
