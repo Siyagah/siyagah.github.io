@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.15">
+<meta name="app-version" content="06.17">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -1013,6 +1013,8 @@ html{--jeb-h:0px;--jeb-l:0px;--jeb-hd:0px}
 #idb-warn{position:fixed;top:0;left:0;right:0;z-index:9100;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top,0px));background:#FFF4D6;color:#3A2A00;border-bottom:1px solid #C9A227;font-size:13px;line-height:1.35;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 #idb-warn span.iw-t{flex:1 1 220px;min-width:0}
 #idb-warn .iw-why{display:block;margin-top:4px;font-size:12px;overflow-wrap:anywhere}
+#idb-warn .iw-fix{display:none;margin-top:4px;font-size:12px;font-weight:600;overflow-wrap:anywhere}
+#idb-warn.min .iw-rebuild{display:none!important}
 #idb-warn .iw-code{font-size:10.5px;opacity:.75;font-family:monospace}
 #idb-warn button{flex:0 0 auto;min-height:40px;padding:0 12px;border:1px solid #8A6A00;border-radius:8px;background:#fff;color:#3A2A00;font:inherit;font-weight:600;cursor:pointer}
 #idb-warn .iw-show{display:none}
@@ -4481,7 +4483,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.15</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.17</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
@@ -4861,15 +4863,33 @@ function _pcEstimate(){
   walk(DB,0); _pcEstV=n; _pcEstAt=now; return n;
 }
 function _pcTooBig(e){ return !!e&&(e.name==='DataError'||/too large|too big/i.test(String(e.message||e))); }
+/* v06.17 · J204 — ONE writer of the device copy at a time per browser profile. Two pages of the same origin (two tabs, a pop-up window, a stale tab)
+   writing at once let one writer's sweep delete the other's already-written pieces, and the other's manifest then pointed at a piece that was gone
+   ("piece 1 of 25 is missing"). Web Locks span every tab and window of the origin; a lock not granted within _DC_LOCK_MS (a frozen page holding it) is
+   not waited for any longer — the sweep rule below (only what is older than the committed manifest) and the read-back still protect the copy.
+   Without navigator.locks the in-page _pcBusy and those two rules are all there is. */
+const _DC_LOCK='siyagah-device-copy', _DC_LOCK_MS=120000;
+function _dcLocks(){ try{ return !window.__noLocks&&!!navigator.locks&&typeof navigator.locks.request==='function'; }catch(e){ return false; } }
+function _dcLock(fn){
+  if(!_dcLocks()) return Promise.resolve().then(fn);
+  return new Promise((resolve,reject)=>{
+    let got=false, t=0; const ac=typeof AbortController==='function'?new AbortController():null;
+    const ms=typeof window.__dcLockMs==='number'?window.__dcLockMs:_DC_LOCK_MS;
+    if(ac) t=setTimeout(()=>{ if(!got) ac.abort(); },ms);
+    let p; try{ p=navigator.locks.request(_DC_LOCK,ac?{signal:ac.signal}:{},async()=>{ got=true; clearTimeout(t); try{ resolve(await fn()); }catch(e){ reject(e); } }); }catch(e){ p=Promise.reject(e); }
+    p.catch(()=>{ if(!got){ clearTimeout(t); window._pcLockSkip=(window._pcLockSkip||0)+1; Promise.resolve().then(fn).then(resolve,reject); } });
+  });
+}
 /* the single record, as ever; in the same transaction a stale manifest is removed (a newer single record must never lose to it) */
-function _idbPutOne(seq){
+function _idbPutOne(seq){ return _dcLock(()=>_idbPutOneRaw(seq)); }
+function _idbPutOneRaw(seq){
   return _idbOpen().then(db=>new Promise((resolve,reject)=>{
     if(!db){ reject(new Error('IndexedDB unavailable')); return; }
     let tx=null;
     try{
       tx=db.transaction(IDB_STORE,'readwrite'); const st=tx.objectStore(IDB_STORE);
       const had=_pcKnown;
-      tx.oncomplete=()=>{ if(had){ _pcKnown=false; _pcSweep([]).catch(()=>{}); } window._pcStat={mode:'one',n:1,chars:_pcEstV,at:Date.now()}; resolve(true); };
+      tx.oncomplete=()=>{ window._pcStat={mode:'one',n:1,chars:_pcEstV,at:Date.now()}; if(had){ _pcKnown=false; _pcSweep(seq!=null?+seq:Date.now()).catch(()=>{}).then(()=>resolve(true)); } else resolve(true); };
       tx.onerror=()=>reject(tx.error||new Error('IndexedDB write failed'));
       tx.onabort=()=>reject(tx.error||new Error('IndexedDB write aborted'));
       st.put(DB,IDB_KEY); if(seq!=null) st.put(seq,'notebook-seq'); if(had) st.delete(_PC_MANIFEST);
@@ -4906,7 +4926,9 @@ function _pcTx(db,fn){
     }catch(e){ try{ if(tx) tx.abort(); }catch(_){} reject(e); }
   });
 }
-async function _pcWrite(seq){
+let _pcBad=0;
+function _pcWrite(seq){ return _dcLock(()=>_pcWriteRaw(seq,false)); }
+async function _pcWriteRaw(seq,again){
   const db=await _idbOpen(); if(!db) throw new Error('IndexedDB unavailable');
   const chunk=typeof window.__pcChunk==='number'?window.__pcChunk:_PC_CHUNK;
   let built=null;
@@ -4939,13 +4961,33 @@ async function _pcWrite(seq){
   }
   const man={v:1,gen:gen,seq:seq,keys:keys,order:built.order,pcs:built.pcs.map(p=>({c:p.c,n:p.n,l:p.s.length})),chars:built.chars,at:Date.now()};
   await _pcTx(db,st=>{ st.put(man,_PC_MANIFEST); if(window.__ljHoldPiece==='m') _ljHoldOpen(st); });
-  _pcKnown=true; window._pcStat={mode:'pieces',n:keys.length,chars:built.chars,at:man.at};
-  try{ await _pcSweep(keys); }catch(e){}   /* the old generation goes only now that the new manifest has committed */
+  _pcKnown=true; window._pcStat={mode:'pieces',n:keys.length,chars:built.chars,at:man.at,gen:gen,bad:_pcBad};
+  /* J204 — the cheap self-check: the manifest's first and last pieces are read back (keys only). Missing = nothing is swept, it is counted, and the copy is written once more */
+  const ends=await _pcEndsThere(db,[keys[0],keys[keys.length-1]]);
+  if(!ends){ _pcBad++; window._pcStat.bad=_pcBad; if(!again) return _pcWriteRaw(Math.max(+seq+1,Date.now()),true); return; }
+  try{ await _pcSweep(+gen); }catch(e){}   /* the old generation goes only now that the new manifest has committed */
 }
-async function _pcSweep(keep){
+function _pcEndsThere(db,ks){
+  return new Promise(res=>{
+    try{ const tx=db.transaction(IDB_STORE,'readonly'), st=tx.objectStore(IDB_STORE); let n=0;
+      ks.forEach(k=>{ const r=st.count(k); r.onsuccess=()=>{ if(r.result>0) n++; }; });
+      tx.oncomplete=()=>res(n===ks.length); tx.onerror=tx.onabort=()=>res(false); }catch(e){ res(false); }
+  });
+}
+/* J204 — a sweep may delete only what is PROVABLY OLDER than the manifest it sees: one readwrite transaction reads the manifest, then removes
+   nbp:<gen>:* whose gen is a number smaller than the manifest's gen (a timestamp-seq). Never the manifest's own generation, never a newer one,
+   never one it cannot read as a number (an unfinished writer's). With no manifest at all (the single record took over) only gens older than ownGen go. */
+async function _pcSweep(ownGen){
   const db=await _idbOpen(); if(!db) return;
-  const ks=new Set(keep);
-  await _pcTx(db,st=>{ const cr=st.openKeyCursor(IDBKeyRange.bound(_PC_PREFIX,_PC_PREFIX+'￿')); cr.onsuccess=()=>{ const c=cr.result; if(!c) return; if(!ks.has(c.key)) st.delete(c.key); c.continue(); }; });
+  await _pcTx(db,st=>{
+    const mq=st.get(_PC_MANIFEST);
+    mq.onsuccess=()=>{
+      const m=mq.result, lim=(m&&m.gen!=null&&isFinite(+m.gen))?+m.gen:(ownGen!=null&&isFinite(+ownGen)?+ownGen:0);
+      if(!(lim>0)) return;
+      const cr=st.openKeyCursor(IDBKeyRange.bound(_PC_PREFIX,_PC_PREFIX+'￿'));
+      cr.onsuccess=()=>{ const c=cr.result; if(!c) return; const g=String(c.key).slice(_PC_PREFIX.length).split(':')[0]; if(g!==''&&isFinite(+g)&&+g<lim) st.delete(c.key); c.continue(); };
+    };
+  });
 }
 /* the device copy, whichever layout it is in: {ok:true,v} (v undefined = genuinely absent) or {ok:false} */
 async function _idbReadFull(){
@@ -5377,11 +5419,11 @@ function _idbRecoverArm(){
   _idbRecT=setTimeout(_idbRecoverTry,_idbRecN<40?3000:30000);
 }
 async function _idbRecoverTry(){
-  if(!_idbBootFail||_idbRecBusy) return;
+  if(!_idbBootFail||_idbRecBusy||_dcRep.busy) return;
   _idbRecBusy=true; _idbRecN++;
   try{
     const rd=await _idbReadFull().catch(e=>({ok:false,why:_whyOf('unknown',e)}));
-    if(!rd.ok){ _idbWhy=rd.why||{step:'unknown'}; _idbWhyAt=Date.now(); _idbWarnPaint(); return; }
+    if(!rd.ok){ _idbWhy=rd.why||{step:'unknown'}; _idbWhyAt=Date.now(); _idbWarnPaint(); _dcAuto(); return; }
     const idb=rd.v;
     if(idb&&idb.folders){
       try{ await _ljOverlay(idb); }catch(e){ console.error('local journal not applied (the full copy is used):',e); }
@@ -5425,7 +5467,7 @@ function _idbWarn(on){
   if(!on){ if(el) el.remove(); return; }
   if(el) return;
   el=document.createElement('div'); el.id='idb-warn'; el.setAttribute('role','alert');
-  el.innerHTML='<span class="iw-t">⚠ This device\'s copy of your notebook could not be read just now. Nothing is lost: what you add now is kept and joined in as soon as it can be read. Trying again…<small class="iw-why" id="iw-why"></small></span><button type="button" class="iw-try" onclick="_idbRecoverTry()">Try now</button><button type="button" class="iw-copy" onclick="_idbCopyDetails()">Copy details</button><button type="button" class="iw-hide" onclick="_idbWarnMin(true)">Hide</button><button type="button" class="iw-show" onclick="_idbWarnMin(false)" aria-label="Show the notice about this device\'s copy" title="This device\'s copy of your notebook could not be read yet">⚠</button>';
+  el.innerHTML='<span class="iw-t">⚠ This device\'s copy of your notebook could not be read just now. Nothing is lost: what you add now is kept and joined in as soon as it can be read. Trying again…<small class="iw-why" id="iw-why"></small><small class="iw-fix" id="iw-fix"></small></span><button type="button" class="iw-try" onclick="_idbRecoverTry()">Try now</button><button type="button" class="iw-rebuild" onclick="_dcRebuildNow()" style="display:none">Rebuild this device\'s copy now</button><button type="button" class="iw-copy" onclick="_idbCopyDetails()">Copy details</button><button type="button" class="iw-hide" onclick="_idbWarnMin(true)">Hide</button><button type="button" class="iw-show" onclick="_idbWarnMin(false)" aria-label="Show the notice about this device\'s copy" title="This device\'s copy of your notebook could not be read yet">⚠</button>';
   document.body.appendChild(el);
   _idbWarnPaint();
 }
@@ -5452,6 +5494,7 @@ function _idbWhyText(w){
   return {plain:t,code:code};
 }
 function _idbWarnPaint(){
+  try{ _dcPaint(); }catch(e){}
   const el=document.getElementById('iw-why'); if(!el) return;
   const x=_idbWhyText(_idbWhy);
   el.textContent='';
@@ -5480,6 +5523,9 @@ async function _idbDetails(){
   try{ L.push('storage persisted: '+(await navigator.storage.persisted())); }catch(e){ L.push('storage persisted: unknown'); }
   try{ L.push('notebook in memory: '+(DB&&DB.articles?DB.articles.length:0)+' notes, '+(DB&&DB.folders?DB.folders.length:0)+' folders'); }catch(e){}
   try{ L.push('cloud read caught up: '+(typeof _s1RdCaught!=='undefined'?_s1RdCaught:'n/a')); }catch(e){}
+  try{ L.push('navigator.locks: '+(_dcLocks()?'yes':'no')+(window._pcLockSkip?(' (lock wait skipped '+window._pcLockSkip+'x)'):'')); }catch(e){}
+  try{ const ps=window._pcStat||{}; L.push('last write: '+(ps.mode||'none')+(ps.gen?(', gen '+ps.gen):'')+(ps.n?(', pieces '+ps.n):'')+', self-check failures '+(_pcBad||0)); }catch(e){}
+  try{ L.push('repair: '+(_dcRep.ran?('ran, '+(_dcRep.result||'running')):'not run')+(_dcRep.at?(' at '+new Date(_dcRep.at).toISOString()):'')); }catch(e){}
   return L.join('\n');
 }
 async function _idbCopyDetails(){
@@ -5487,6 +5533,120 @@ async function _idbCopyDetails(){
   try{ await navigator.clipboard.writeText(t); toast('Copied ✓ — paste it into the chat'); return t; }catch(e){}
   try{ const ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:absolute;left:-9999px;top:0'; document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); ta.remove(); toast(ok?'Copied ✓ — paste it into the chat':'Could not copy'); }catch(e){ toast('Could not copy'); }
   return t;
+}
+/* ── v06.17 · J204 — a DAMAGED device copy is rebuilt from the cloud ─────────────────────────────────────────────────────────
+   Damaged = a read that worked but found a manifest whose piece is gone, short, not JSON, the wrong count, or an index of the wrong
+   shape. (A browser that is merely busy — open, blocked, piece-read, seq-read, manifest-read, record-read — keeps retrying as before.)
+   Only when the whole notebook is read and merged from the cloud (never a partial one) is a FRESH copy written, the journal's own records
+   salvaged into it first (mergeDB: updatedAt decides). Nothing is deleted before the new manifest has committed and been read back. */
+const _DC_DAMAGED=['piece-missing','piece-short','piece-json','piece-count','manifest-shape'];
+const _dcRep={ran:false,busy:false,result:'',at:0,msg:''};
+function _dcDamaged(){ return !!(_idbBootFail&&_idbWhy&&_DC_DAMAGED.indexOf(_idbWhy.step)>=0); }
+function _dcCloudCounts(){ let a=0,f=0; try{ if(_s1Rep&&_s1Rep.map) _s1Rep.map.forEach((e,k)=>{ if(e&&e.gone) return; if(k.startsWith('articles~')) a++; else if(k.startsWith('folders~')) f++; }); }catch(e){} return {a,f}; }
+/* {ok} / {hold:'…'} (waiting for the cloud read: it will be done by itself) / {say:'…'} (cannot, plain sentence) */
+function _dcGate(){
+  try{
+    if(!/^https?:$/.test(location.protocol)) return {say:'This page was opened from a file, so it cannot be rebuilt from the cloud.'};
+    if(_idbLost) return {say:'This device\'s copy was lost, not damaged: it is brought back from the cloud by itself.'};
+    const cfg=getSyncConfig();
+    if(!cfg||!_syncFsDb||typeof _authInstance==='undefined'||!_authInstance||!_authInstance.currentUser) return {say:'Cloud Sync is not signed in on this device, so there is nothing to rebuild the copy from.'};
+    if(navigator.onLine===false) return {say:'This device is offline, so the copy cannot be rebuilt from the cloud yet.'};
+    if(_frPartial()) return {say:'Siyagah is still reading your notebook from the cloud — only part of it is here. The copy is not rebuilt from a partial notebook.',partial:true,hold:'reading'};
+    const pg=_s1Stat.rd&&_s1Stat.rd.paging;
+    if((pg&&!pg.complete)||!_s1Rep||!_s1WriteGate()) return {hold:'reading'};
+    const cc=_dcCloudCounts(), na=(DB.articles||[]).length, nf=(DB.folders||[]).length;
+    if(na<cc.a||nf<cc.f) return {hold:'merging'};
+    return {ok:true,notes:na,folders:nf};
+  }catch(e){ return {say:'Could not check the cloud read.'}; }
+}
+function _dcWaitText(){
+  const cc=_dcCloudCounts(), M=(typeof _bg!=='undefined'&&_bg&&_bg.cn)||0;
+  return 'Rebuilding as soon as the cloud read has finished ('+cc.a.toLocaleString('en')+(M>cc.a?' of about '+M.toLocaleString('en'):'')+' notes so far).';
+}
+function _dcPaint(){
+  const fx=document.getElementById('iw-fix'), bt=document.querySelector('#idb-warn .iw-rebuild'); if(!fx||!bt) return;
+  const dmg=_dcDamaged(); bt.style.display=dmg?'':'none'; bt.disabled=!!_dcRep.busy;
+  let t='';
+  if(dmg){
+    if(_dcRep.busy) t='Rebuilding this device\'s copy from the cloud…';
+    else if(_dcRep.msg) t=_dcRep.msg;
+    else { const g=_dcGate(); if(g.hold) t=_dcWaitText(); else if(g.say) t=g.say; else if(g.ok&&!_dcRep.ran) t='Rebuilding this device\'s copy from the cloud now…'; }
+  }
+  fx.textContent=t; fx.style.display=t?'block':'none';
+}
+/* the journal's own records, read without touching the journal's state (nothing here switches the journal on) */
+async function _dcSalvage(){
+  const ldb=await _ljOpen(); if(!ldb) return null;
+  const all=await new Promise(res=>{ try{ const tx=ldb.transaction(_LJ_STORE,'readonly'), st=tx.objectStore(_LJ_STORE), ks=st.getAllKeys(), vs=st.getAll(); tx.oncomplete=()=>res([ks.result,vs.result]); tx.onerror=tx.onabort=()=>res(null); }catch(e){ res(null); } });
+  if(!all) return null;
+  const jr={}; _LJ_COLLS.forEach(c=>{ jr[c]=[]; }); let maxS=0, n=0;
+  all[0].forEach((k,i)=>{
+    const v=all[1][i]; if(typeof k!=='string'||!v) return;
+    if(v.s>maxS) maxS=v.s;
+    try{
+      if(k.startsWith('r:')){ if(v.g||v.j==null) return; const key=k.slice(2), c=key.slice(0,key.indexOf('~')); if(!Array.isArray(jr[c])) jr[c]=[]; jr[c].push(JSON.parse(v.j)); n++; }
+      else if(k==='h'&&v.j!=null){ const h=JSON.parse(v.j); Object.keys(h).forEach(x=>{ if(x!=='__odd'&&x!=='__has'&&!Array.isArray(h[x])&&!(x in jr)) jr[x]=h[x]; }); }
+    }catch(e){}
+  });
+  return n||maxS?{jr,maxS,n}:null;
+}
+async function _dcRepair(manual){
+  if(_dcRep.busy) return false;
+  const g=_dcGate(); if(!g.ok){ _dcRep.msg=''; _dcPaint(); return false; }
+  _dcRep.busy=true; _dcRep.ran=true; _dcRep.at=Date.now(); _dcRep.msg=''; _dcRep.result=''; clearTimeout(_idbRecT);
+  _dcPaint();
+  try{
+    while(_idbRecBusy) await new Promise(r=>setTimeout(r,100));
+    /* (i) salvage first: the journal's records join the cloud's notebook by the usual rules */
+    const sv=await _dcSalvage().catch(()=>null);
+    if(sv){
+      _flushAllEditors(); _stampRecordTouches();
+      const old=_recSnap; DB=mergeDB(DB,sv.jr); _seedThemeSnap(); _seedRecSnap(true); _s1DirtyFromDiff(old,_recSnap);
+    }
+    const g2=_dcGate(); if(!g2.ok) throw new Error('the cloud read changed while salvaging');
+    /* (ii) a fresh copy: new generation, manifest last, safe sweep */
+    const ns=+(await _idbGet('notebook-seq').catch(()=>0))||0;
+    const seq=Math.max(Date.now(),_ljSeq+1,ns+1,sv?sv.maxS+1:0);
+    await _idbPutDB(seq); _ljFullSeq=seq;
+    /* (iii) only after the new manifest committed and a read-back works */
+    const cc=_dcCloudCounts(), rb=await _idbReadFull();
+    if(!rb.ok||!rb.v||!Array.isArray(rb.v.articles)||!Array.isArray(rb.v.folders)||rb.v.articles.length<cc.a||rb.v.folders.length<cc.f) throw new Error('the new copy did not read back');
+    const n=rb.v.articles.length; rb.v=null;
+    _idbBootFail=false; _idbReady=true; _idbWhy=null; _hadSet();
+    _dcRep.result='repaired ('+n+' notes)'; _dcRep.msg='';
+    _save(); snapshotState(); _idbWarn(false);
+    try{ _renderPreserveEdit(); }catch(e){ render(); }
+    toast('✅ Repaired — this device\'s copy was rebuilt from the cloud ('+n.toLocaleString('en')+' notes)');
+    return true;
+  }catch(e){
+    console.error('device copy repair:',e);
+    _dcRep.result='failed: '+String(e&&e.message||e).slice(0,120);
+    _dcRep.msg='The rebuild did not finish ('+String(e&&e.message||e).slice(0,100)+'). Nothing was changed; it can be tried again with the button.';
+    return false;
+  }finally{ _dcRep.busy=false; try{ _idbWarnPaint(); }catch(e){} if(_idbBootFail) _idbRecoverArm(); }
+}
+function _dcAuto(){
+  try{ if(_dcRep.ran||_dcRep.busy||!_dcDamaged()) return; const g=_dcGate(); if(g.ok) _dcRepair(false); }catch(e){}
+}
+/* the button: asks for the cloud read first, refuses while the notebook in memory is partial */
+async function _dcRebuildNow(){
+  if(_dcRep.busy||!_dcDamaged()) return;
+  _dcRep.msg='';
+  let g=_dcGate();
+  if(g.partial||g.say){ _dcRep.msg=g.say; _dcPaint(); try{ toast(g.say); }catch(e){} return; }
+  _dcRep.ran=false; _dcRep.msg='Asking the cloud for your whole notebook first…'; _dcPaint();
+  try{ _s1ReRead(); }catch(e){}
+  const t0=Date.now();
+  for(;;){
+    await new Promise(r=>setTimeout(r,500));
+    g=_dcGate();
+    if(g.ok||g.say) break;
+    _dcRep.msg=_dcWaitText(); _dcPaint();
+    if(Date.now()-t0>(window.__dcWaitMs||300000)){ _dcRep.msg='The cloud read is taking long. It will rebuild by itself as soon as it has finished.'; _dcPaint(); return; }
+  }
+  _dcRep.msg='';
+  if(g.say){ _dcRep.msg=g.say; _dcPaint(); return; }
+  await _dcRepair(true);
 }
 /* Hide shrinks the line to a small ⚠ in the top-right corner (it sits over the header's buttons); ⚠ brings it back */
 function _idbWarnMin(on){ const el=document.getElementById('idb-warn'); if(el) el.classList.toggle('min',!!on); }
