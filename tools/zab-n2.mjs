@@ -179,7 +179,8 @@ try {
           await tapEl(d, vp, `.zl-rail .zr-b[data-pid="${T}"] .zr-main`); await d.page.waitForSelector('#jeb-panel.on'); await sleep(350);
           for (const k of [L1, L2, L3]) { await tapEl(d, vp, `#jeb-panel .jx-kid[data-pid="${k}"]`); await sleep(350); }
         } else if (L === 'drawer') {
-          for (const k of [T, L1, L2]) await tapEl(d, vp, `#zab-lay .zd-row[data-pid="${k}"] .zd-fold`);
+          /* v06.16 · J203, updated in place by the Architect: the Drawer's ▸ fold arrow (.zd-fold) is gone; the ▾ Inside button (.zrb-in) of the same row unfolds the Zabs inside (the same per-session state, _zabUnfold) */
+          for (const k of [T, L1, L2]) await tapEl(d, vp, `#zab-lay .zd-row[data-pid="${k}"] .zrb-in`);
           const ind = await on(d, (ids) => ids.map((i) => parseInt(document.querySelector(`#zab-lay .zd-row[data-pid="${i}"]`).style.paddingLeft, 10)), [T, L1, L2, L3]);
           check(ind[0] < ind[1] && ind[1] < ind[2] && ind[2] < ind[3], `${t} unfolding ▸ shows the pockets inside, indented by depth (${ind.join(' < ')})`);
           await tapEl(d, vp, `#zab-lay .zd-row[data-pid="${L3}"] .zd-nm`); await d.page.waitForSelector('#jeb-panel.on'); await sleep(350);
@@ -510,7 +511,7 @@ try {
       const presets = ['forest', 'ocean', 'amber', 'indigo', 'rose'];
       const sets = [
         ['rail', '#zab-btn > span, #zab-btn .zb-n, .zr-lb, .zr-c, .zr-c .zb-n', 12],
-        ['drawer', '.zd-act, .zd-nm .zn, .zd-nm .zs, .zd-ct, .zd-fold', 8],
+        ['drawer', '.zd-act, .zd-nm .zn, .zd-nm .zs, .zd-ct, .zrb-b', 8],
         ['cols', '.zc-hd button, .zc-nm .zn, .zc-nm .zs, .zd-ct, .zd-act', 8],
       ];
       for (const [L, sel, min] of sets) {
