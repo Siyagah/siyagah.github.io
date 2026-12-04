@@ -46,6 +46,7 @@ const mkP = (d, name, par, ty) => on(d, ([n, p, t]) => { const id = jebAddPocket
 const addItems = (d, pid, n, extra = {}) => on(d, ([p, k, x]) => { for (let i = 0; i < k; i++) jebEditItem(jebAddItem(p, 'item ' + i), x); jebRefresh(); }, [pid, n, extra]);
 const setLayout = (d, k) => on(d, (v) => { DB.theme.zabPhoneLayout = v; jebRefresh(); }, k);
 const layout = (d) => on(d, () => (DB.theme && DB.theme.zabPhoneLayout) || null);
+/* v06.16 · J203, updated in place by the Architect: a Rail bubble now ends in the three buttons; a tap that must OPEN the Zab goes on its name part (.zr-main), the centre of the bubble can be a button */
 const panelName = (d) => on(d, () => { const b = document.querySelector('#jeb-panel.on .jeb-pt b'); return b ? b.textContent : ''; });
 const pathText = (d) => on(d, () => { const e = document.querySelector('#jeb-panel .jx-path'); return !e || e.hidden ? '' : e.textContent.replace(/\s+/g, ' ').trim(); });
 const kidsText = (d) => on(d, () => { const e = document.querySelector('#jeb-panel .jx-kids'); return !e || e.hidden ? [] : [...e.querySelectorAll('.jx-kid')].map((k) => k.querySelector('.jx-nm').textContent + ' ' + k.querySelector('.jeb-ct').textContent); });
@@ -175,7 +176,7 @@ try {
         if (L === 'drawer') check(geo.r - geo.l <= 360 && geo.r - geo.l >= 0.8 * 390 - 4 && geo.r - geo.l <= 0.86 * 390, `${t} the drawer is about 85% of the width, never over 360 px (${geo.r - geo.l}px)`);
         /* to the 4th level */
         if (L === 'rail') {
-          await tapEl(d, vp, `.zl-rail .zr-b[data-pid="${T}"]`); await d.page.waitForSelector('#jeb-panel.on'); await sleep(350);
+          await tapEl(d, vp, `.zl-rail .zr-b[data-pid="${T}"] .zr-main`); await d.page.waitForSelector('#jeb-panel.on'); await sleep(350);
           for (const k of [L1, L2, L3]) { await tapEl(d, vp, `#jeb-panel .jx-kid[data-pid="${k}"]`); await sleep(350); }
         } else if (L === 'drawer') {
           for (const k of [T, L1, L2]) await tapEl(d, vp, `#zab-lay .zd-row[data-pid="${k}"] .zd-fold`);
@@ -200,7 +201,7 @@ try {
         await tapEl(d, vp, '#zab-btn'); await d.page.waitForSelector('#zab-lay.on ' + cls); await sleep(350);
         if (L === 'rail') {
           const n1 = await on(d, (p) => document.querySelector(`.zl-rail .zr-b[data-pid="${p}"] .zb-n`).textContent, T);
-          await tapEl(d, vp, `.zl-rail .zr-b[data-pid="${T}"]`); await sleep(350);
+          await tapEl(d, vp, `.zl-rail .zr-b[data-pid="${T}"] .zr-main`); await sleep(350);
           const chain = [await kidsText(d)];
           for (const k of [L1, L2]) { await tapEl(d, vp, `#jeb-panel .jx-kid[data-pid="${k}"]`); await sleep(350); chain.push(await kidsText(d)); }
           await tapEl(d, vp, `#jeb-panel .jx-kid[data-pid="${L3}"]`); await sleep(350);
