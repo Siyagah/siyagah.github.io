@@ -11803,6 +11803,10 @@ Diagnosis only. The owner's bar "This device's copy of your notebook could not b
 - Not done: the repair — it waits for the owner's real reason.
 - Check: block 173, `tools/device-copy-why-j201.mjs` (each failure made for real: piece deleted / cut short / not JSON / wrong count / bad manifest / failing request / refused open; no bar when healthy; copy has no SECRET-TITLE; device copy hashed before/after; fits at 360/390/820/1440). The day-budget key `s1big` is left out of the byte comparison (app bookkeeping).
 
+## v06.18 — J203: three buttons on every Zab row (3 Dec 2026)
+
+Built by the builder, issue #358. Owner: "I want each Zab show 3 buttons: direct opening link, brings the Category under each Zab, a menu button". Every list of Zabs (the bar's "▸ more" list, Rail, Drawer, Columns, the in-panel Zabs inside) now has ▶ Open · ▾ Inside · ⋯ Menu on each row. One builder `_zabRowBtnsHTML`, one handler `_zabRowBtn`. Not changed: the bar chips; no buttons while ☑ Choose is on. The Drawer's old ▸ fold button was replaced by ▾. Check: block 174, `tools/zab-row-btns-j203.mjs`.
+
 ## v06.17 — 4 Dec 2026 — J204 (J201 round 2): one device-copy writer at a time, a safe sweep, a read-back, and the rebuild of a damaged copy
 
 The owner's yellow bar (J201) named the cause: "piece 1 of 25 is missing". Two pages of the same browser (two tabs, a pop-up window, a stale tab) wrote the pieces copy at once, and one writer's sweep deleted the other's already-written pieces; the other's manifest then named a piece that was gone.

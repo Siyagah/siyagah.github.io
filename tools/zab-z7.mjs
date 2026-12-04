@@ -82,6 +82,7 @@ const drag = (d, vp, from, to, o) => (vp.touch ? fdrag(d, from, to, o) : mdrag(d
 const tapAt = async (d, x, y) => { d.tcdp = d.tcdp || await d.ctx.newCDPSession(d.page); await d.tcdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(60); await d.tcdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(400); };
 const leftOf = (c, o = 0) => ({ x: c.b.x + 3, y: c.y });   /* the left edge of a chip: before its middle */
 const rightOf = (c) => ({ x: c.b.x + c.b.width - 3, y: c.y });   /* the right edge: past its middle */
+/* v06.16 · J203, updated in place by the Architect: a Zab row now ends in the three buttons ▶ ▾ ⋯ (not drag handles), so every drag here grabs and drops on the row's NAME part (.jx-nm / .zr-main / .zd-nm / .zc-nm), as a finger on the name would; the centre of a row can be a button */
 const noDrag = (d) => on(d, () => !document.querySelector('.zx-lift,.zx-o,.zx-b,.zx-a,.zx-box') && [...document.querySelectorAll('#jeb-bar .jeb-chip, .jx-kid, .zr-b, .zd-row, .zc-row')].every((e) => !e.style.transform));
 
 try {
@@ -218,8 +219,9 @@ try {
       const kids = () => on(d, () => [...document.querySelectorAll('#jeb-panel .jx-kid')].map((k) => k.dataset.pid));
       const parents = () => on(d, () => JSON.stringify(DB.jebPockets.map((p) => [p.id, p.parentId || null])));
       const par0 = await parents(), top0 = await dbOrder(d);
-      const k = (id) => ctr(d, `#jeb-panel .jx-kid[data-pid="${id}"]`);
-      const k1 = await k('K1');
+      const k = (id) => ctr(d, `#jeb-panel .jx-kid[data-pid="${id}"] .jx-nm`);
+      const kRow = (id) => ctr(d, `#jeb-panel .jx-kid[data-pid="${id}"]`);   /* v06.16 · J203: drop places are measured on the whole ROW (its edges); only the grab goes on the name */
+      const k1 = await kRow('K1');
       await drag(d, vp, await k('K3'), { x: k1.x, y: k1.b.y + 3 });   /* v05.23 Z8: vertical list, "before K1" is its top edge */
       check(same(await kids(), ['K3', 'K1', 'K2', 'K4']) && same(await on(d, () => jebChildren('P').map((p) => p.id)), ['K3', 'K1', 'K2', 'K4']), `${t} a pocket inside dragged to the first place among its siblings: K3 K1 K2 K4 on screen and in DB`, (await kids()).join(' '));
       check((await parents()) === par0 && same(await dbOrder(d), top0), `${t} no parentId changed and the top level did not move`);
@@ -229,7 +231,7 @@ try {
       await drag(d, vp, await k('K2'), await ctr(d, (await zabVisible(d.page, chip('R'))) ? chip('R') : '#jeb-bar .jeb-more'));
       check((await snap(d)) === snapK && (await parents()) === par0, `${t} a drop on another pocket's capsule changes nothing: a drop is never "into" (parentIds identical)`);
       /* v05.23 Z8: the list is vertical now, so "past the last" is below the last line, not to its right */
-      const k4 = await k('K4');
+      const k4 = await kRow('K4');
       await drag(d, vp, await k('K3'), { x: k4.x, y: k4.b.y + k4.b.height - 3 });
       check(same(await kids(), ['K1', 'K2', 'K4', 'K3']) && (await parents()) === par0, `${t} past the last: K1 K2 K4 K3`, (await kids()).join(' '));
       noErr(d, t);
@@ -248,7 +250,7 @@ try {
         const shown = () => on(d, () => [...document.querySelectorAll('#zab-lay .zr-b[data-pid]')].map((e) => e.dataset.pid));
         const s = await shown();
         check(s.length === 4, `${t} the rail shows the four top-level pockets (${s.join(' ')})`);
-        const A = await ctr(d, '#zab-lay .zr-b[data-pid="A"]'), C = await ctr(d, '#zab-lay .zr-b[data-pid="C"]');
+        const A = await ctr(d, '#zab-lay .zr-b[data-pid="A"] .zr-main'), C = await ctr(d, '#zab-lay .zr-b[data-pid="C"] .zr-main');
         let ind = null;
         await fdrag(d, A, { x: C.x, y: C.y - 10 }, { hold: async () => { ind = await on(d, () => !!document.querySelector('#zab-lay .zx-b,#zab-lay .zx-a')); } });
         check(ind === true, `${t} while dragging a row shows where it will land`);
@@ -262,7 +264,7 @@ try {
         await sleep(900);
         await on(d, () => { _zabUnfold = new Set(['A']); });
         await act(d, vp, '#zab-btn'); await d.page.waitForSelector('#zab-lay.on .zd-row', { timeout: 4000 }); await sleep(500);
-        const r = (id) => ctr(d, `#zab-lay .zd-row[data-pid="${id}"]`);
+        const r = (id) => ctr(d, `#zab-lay .zd-row[data-pid="${id}"] .zd-nm`);
         const par0 = await on(d, () => JSON.stringify(DB.jebPockets.map((p) => [p.id, p.parentId || null])));
         await fdrag(d, await r('K3'), { x: (await r('K1')).x, y: (await r('K1')).y - 12 });
         check(same(await on(d, () => jebChildren('A').map((p) => p.id)), ['K3', 'K1', 'K2']), `${t} a pocket inside, dragged up in the list: K3 K1 K2 among its siblings`, (await on(d, () => jebChildren('A').map((p) => p.id))).join(' '));
@@ -279,7 +281,7 @@ try {
       try {
         await sleep(900);
         await act(d, vp, '#zab-btn'); await d.page.waitForSelector('#zab-lay.on .zc-row', { timeout: 4000 }); await sleep(500);
-        const r = (id) => ctr(d, `#zab-lay .zc-row[data-pid="${id}"]`);
+        const r = (id) => ctr(d, `#zab-lay .zc-row[data-pid="${id}"] .zc-nm`);
         await fdrag(d, await r('B'), { x: (await r('D')).x, y: (await r('D')).y + 14 });
         check(same(await dbOrder(d), ['A', 'C', 'D', 'B']), `${t} a row dragged down within its column: A C D B`, (await dbOrder(d)).join(' '));
         noErr(d, t);

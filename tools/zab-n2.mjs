@@ -46,6 +46,7 @@ const mkP = (d, name, par, ty) => on(d, ([n, p, t]) => { const id = jebAddPocket
 const addItems = (d, pid, n, extra = {}) => on(d, ([p, k, x]) => { for (let i = 0; i < k; i++) jebEditItem(jebAddItem(p, 'item ' + i), x); jebRefresh(); }, [pid, n, extra]);
 const setLayout = (d, k) => on(d, (v) => { DB.theme.zabPhoneLayout = v; jebRefresh(); }, k);
 const layout = (d) => on(d, () => (DB.theme && DB.theme.zabPhoneLayout) || null);
+/* v06.16 · J203, updated in place by the Architect: a Rail bubble now ends in the three buttons; a tap that must OPEN the Zab goes on its name part (.zr-main), the centre of the bubble can be a button */
 const panelName = (d) => on(d, () => { const b = document.querySelector('#jeb-panel.on .jeb-pt b'); return b ? b.textContent : ''; });
 const pathText = (d) => on(d, () => { const e = document.querySelector('#jeb-panel .jx-path'); return !e || e.hidden ? '' : e.textContent.replace(/\s+/g, ' ').trim(); });
 const kidsText = (d) => on(d, () => { const e = document.querySelector('#jeb-panel .jx-kids'); return !e || e.hidden ? [] : [...e.querySelectorAll('.jx-kid')].map((k) => k.querySelector('.jx-nm').textContent + ' ' + k.querySelector('.jeb-ct').textContent); });
@@ -172,13 +173,14 @@ try {
         check(shown.n >= 5, `${t} the layout opens from the button and lists the top-level pockets (${shown.n})`, JSON.stringify(shown));
         const geo = await on(d, () => { const l = document.querySelector('#zab-lay > :not(.zl-bd)'), r = l.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), vw: innerWidth, vh: innerHeight }; });
         check(geo.l >= 0 && geo.r <= geo.vw + 1 && geo.t >= 0 && geo.b <= geo.vh + 1, `${t} it sits inside the screen (${JSON.stringify(geo)})`);
-        if (L === 'drawer') check(geo.r - geo.l <= 360 && geo.r - geo.l >= 0.8 * 390 - 4 && geo.r - geo.l <= 0.86 * 390, `${t} the drawer is about 85% of the width, never over 360 px (${geo.r - geo.l}px)`);
+        if (L === 'drawer') check(geo.r - geo.l <= 400 && geo.r - geo.l >= 0.8 * 390 - 4 && geo.r - geo.l <= 0.97 * 390, `${t} the drawer is about 96% of the width, never over 400 px (${geo.r - geo.l}px)`   /* v06.16 · J203, updated in place by the Architect: the drawer grew from 85% / 360 px to 96% / 400 px so a row keeps its name beside the three buttons ▶ ▾ ⋯ */);
         /* to the 4th level */
         if (L === 'rail') {
-          await tapEl(d, vp, `.zl-rail .zr-b[data-pid="${T}"]`); await d.page.waitForSelector('#jeb-panel.on'); await sleep(350);
+          await tapEl(d, vp, `.zl-rail .zr-b[data-pid="${T}"] .zr-main`); await d.page.waitForSelector('#jeb-panel.on'); await sleep(350);
           for (const k of [L1, L2, L3]) { await tapEl(d, vp, `#jeb-panel .jx-kid[data-pid="${k}"]`); await sleep(350); }
         } else if (L === 'drawer') {
-          for (const k of [T, L1, L2]) await tapEl(d, vp, `#zab-lay .zd-row[data-pid="${k}"] .zd-fold`);
+          /* v06.16 · J203, updated in place by the Architect: the Drawer's ▸ fold arrow (.zd-fold) is gone; the ▾ Inside button (.zrb-in) of the same row unfolds the Zabs inside (the same per-session state, _zabUnfold) */
+          for (const k of [T, L1, L2]) await tapEl(d, vp, `#zab-lay .zd-row[data-pid="${k}"] .zrb-in`);
           const ind = await on(d, (ids) => ids.map((i) => parseInt(document.querySelector(`#zab-lay .zd-row[data-pid="${i}"]`).style.paddingLeft, 10)), [T, L1, L2, L3]);
           check(ind[0] < ind[1] && ind[1] < ind[2] && ind[2] < ind[3], `${t} unfolding ▸ shows the pockets inside, indented by depth (${ind.join(' < ')})`);
           await tapEl(d, vp, `#zab-lay .zd-row[data-pid="${L3}"] .zd-nm`); await d.page.waitForSelector('#jeb-panel.on'); await sleep(350);
@@ -200,7 +202,7 @@ try {
         await tapEl(d, vp, '#zab-btn'); await d.page.waitForSelector('#zab-lay.on ' + cls); await sleep(350);
         if (L === 'rail') {
           const n1 = await on(d, (p) => document.querySelector(`.zl-rail .zr-b[data-pid="${p}"] .zb-n`).textContent, T);
-          await tapEl(d, vp, `.zl-rail .zr-b[data-pid="${T}"]`); await sleep(350);
+          await tapEl(d, vp, `.zl-rail .zr-b[data-pid="${T}"] .zr-main`); await sleep(350);
           const chain = [await kidsText(d)];
           for (const k of [L1, L2]) { await tapEl(d, vp, `#jeb-panel .jx-kid[data-pid="${k}"]`); await sleep(350); chain.push(await kidsText(d)); }
           await tapEl(d, vp, `#jeb-panel .jx-kid[data-pid="${L3}"]`); await sleep(350);
@@ -225,7 +227,7 @@ try {
         await tapEl(d, vp, '#zab-btn'); await sleep(350);
         /* long-press a pocket: its menu; Rename from it */
         await tapEl(d, vp, '#zab-btn'); await d.page.waitForSelector('#zab-lay.on ' + cls); await sleep(350);
-        const lpSel = L === 'rail' ? `.zl-rail .zr-b[data-pid="${T}"] .zr-c` : L === 'drawer' ? `#zab-lay .zd-row[data-pid="${T}"] .zd-nm` : `#zab-lay .zc-row[data-pid]`;
+        const lpSel = L === 'rail' ? `.zl-rail .zr-b[data-pid="${T}"] .zr-c` : L === 'drawer' ? `#zab-lay .zd-row[data-pid="${T}"] .zd-nm` : `#zab-lay .zc-row[data-pid] .zc-nm`;   /* v06.16 · J203: the long-press goes on the row's NAME; its centre can be a button */
         const lpPid = L === 'cols' ? await on(d, () => document.querySelector('#zab-lay .zc-row[data-pid]').dataset.pid) : T;
         await longPress(d, lpSel);
         const mr = await on(d, () => { const m = document.getElementById('jeb-menu'); if (!m) return null; const r = m.getBoundingClientRect(); return { rows: [...m.querySelectorAll('.jm')].map((e) => e.textContent), in: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; });
@@ -509,7 +511,7 @@ try {
       const presets = ['forest', 'ocean', 'amber', 'indigo', 'rose'];
       const sets = [
         ['rail', '#zab-btn > span, #zab-btn .zb-n, .zr-lb, .zr-c, .zr-c .zb-n', 12],
-        ['drawer', '.zd-act, .zd-nm .zn, .zd-nm .zs, .zd-ct, .zd-fold', 8],
+        ['drawer', '.zd-act, .zd-nm .zn, .zd-nm .zs, .zd-ct, .zrb-b', 8],
         ['cols', '.zc-hd button, .zc-nm .zn, .zc-nm .zs, .zd-ct, .zd-act', 8],
       ];
       for (const [L, sel, min] of sets) {
