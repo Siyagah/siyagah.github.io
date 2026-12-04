@@ -78,7 +78,7 @@ const geo = (d) => on(d, () => {
   return {
     cw, scrollW: p.scrollWidth, clientW: p.clientWidth,
     path: path && !path.hidden ? R(path) : null, pathText: path && !path.hidden ? [...path.querySelectorAll('button,b')].map((x) => x.textContent).join('>') : '',
-    lines: [...document.querySelectorAll('#jeb-panel .jx-kid')].map((k) => ({ id: k.dataset.pid, ...R(k), ct: k.querySelector('.jeb-ct').textContent.trim(), sub: !!k.querySelector('.jx-in') })),
+    lines: [...document.querySelectorAll('#jeb-panel .jx-kid')].map((k) => ({ id: k.dataset.pid, ...R(k), ct: k.querySelector('.jeb-ct').textContent.trim(), sub: !!k.querySelector('.zrb-in .zrb-n') })),   /* v06.16 · J203, updated in place: the old ▸ marker (.jx-in) is replaced by the ▾ Inside button's badge, which shows the number of Zabs inside and only on a Zab that has some */
     nw: R(document.querySelector('#jeb-panel .jx-new')), item: R(document.querySelector('#jeb-panel .jeb-list .jeb-it')),
   };
 });
