@@ -11815,3 +11815,21 @@ The owner's yellow bar (J201) named the cause: "piece 1 of 25 is missing". Two p
 - **Rebuild:** only for damage a read FOUND (`piece-missing`, `piece-short`, `piece-json`, `piece-count`, `manifest-shape`) — never `open`/`blocked`/`piece-read`/other. `_dcGate` needs an http(s) page, a signed-in sync, online, the whole cloud read done and merged (never partial). `_dcSalvage` reads the journal's own records first and `mergeDB` joins them (newest `updatedAt` wins); then a fresh generation, read back, and only then the bar clears. Automatic (`_dcAuto`) and by the bar's new button "Rebuild this device's copy now"; plain-words line `#iw-fix`; Copy details gains locks, last write, self-check failures, repair.
 - Not changed: the single-record layout, the journal, the cloud formats, what J201 reports.
 - Check: block 175, `tools/device-copy-repair-j204.mjs`: (a) the two-writer race (`--base=origin/main` reproduces the damaged manifest on the old build; with the fix whole, locks on and off), (b) five kinds of damage rebuilt and a reload reads the same counts, (c) journal salvage, (d) partial notebook refused, (e) no repair for busy reads, (f) old pieces kept until the manifest commits, (g) the bar at 360/390/820/1440.
+
+## v06.19 — 12 Dec 2026 — sync review: the device-copy manifest can no longer point at a missing piece (J201 follow-up)
+
+Found by reading the J204 code after the owner asked for a review of syncing (no new owner report; J201's reload is still pending).
+J204 made device-copy writers take turns with a Web Lock, but a writer that waits more than `_DC_LOCK_MS` (2 min: a frozen
+background tab holding the lock) goes ahead without it. Two writers could then still race: the newer one sweeps the older one's
+pieces, and the older one's unconditional `st.put(man)` then lays its manifest over the newer one, naming pieces that are gone —
+the owner's "piece 1 of 25 is missing" again. The first/last-piece read-back caught most of it, but only after the bad manifest
+had committed, and a second failure left it in place.
+
+- `_pcCommit(db,man)`: ONE readwrite transaction reads the manifest, counts every piece the new manifest names (and the pieces of
+  any NEWER manifest there), and only then puts: `'put'`, `'missing'` (a named piece is gone: nothing put, written once more with a
+  new number), or `'newer'` (a newer manifest is there and whole: nothing put, our older pieces swept). A newer manifest that is
+  NOT whole is overwritten, so a damaged copy is never kept because its number is bigger. A sweep cannot run between the count and
+  the put (same store, readwrite transactions run one at a time).
+- `_pcStat.skipNewer` counts the skipped commits. No visible change; nothing new for the owner to do.
+- Check: `tools/pc-commit-unit.mjs` (no browser; fake-indexeddb) 16/16, cases 7 and 8 are the race. Browser checks were NOT run
+  in this session (no browser available): block 175 (and 148, 52) must be run before merging.

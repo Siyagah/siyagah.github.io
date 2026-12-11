@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.18">
+<meta name="app-version" content="06.19">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4507,7 +4507,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.18</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.19</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
@@ -4984,12 +4984,39 @@ async function _pcWriteRaw(seq,again){
     i=j; bi++; await _yieldTask();
   }
   const man={v:1,gen:gen,seq:seq,keys:keys,order:built.order,pcs:built.pcs.map(p=>({c:p.c,n:p.n,l:p.s.length})),chars:built.chars,at:Date.now()};
-  await _pcTx(db,st=>{ st.put(man,_PC_MANIFEST); if(window.__ljHoldPiece==='m') _ljHoldOpen(st); });
+  /* sync review (Dec 2026) — the manifest is put only after a check in the SAME transaction (no sweep can run in between):
+     (1) every piece it names is there, and (2) no NEWER whole manifest has committed meanwhile. Web Locks keep writers one at a time,
+     but a lock is given up after _DC_LOCK_MS (a frozen background tab holding it); a writer that then went ahead could sweep this one's
+     pieces, or this older one could overwrite its newer manifest — the J201 damage again. A newer manifest that is itself NOT whole is
+     overwritten (this copy is whole), so a damaged copy is never kept just because its number is bigger. */
+  const cmt=await _pcCommit(db,man);
+  if(cmt==='newer'){ _pcKnown=true; _pcSkip++; window._pcStat=Object.assign({},window._pcStat,{skipNewer:_pcSkip}); try{ await _pcSweep(+gen); }catch(e){} return; }
+  if(cmt!=='put'){ _pcBad++; window._pcStat=Object.assign({},window._pcStat,{bad:_pcBad}); if(!again) return _pcWriteRaw(Math.max(+seq+1,Date.now()),true); return; }
   _pcKnown=true; window._pcStat={mode:'pieces',n:keys.length,chars:built.chars,at:man.at,gen:gen,bad:_pcBad};
   /* J204 — the cheap self-check: the manifest's first and last pieces are read back (keys only). Missing = nothing is swept, it is counted, and the copy is written once more */
   const ends=await _pcEndsThere(db,[keys[0],keys[keys.length-1]]);
   if(!ends){ _pcBad++; window._pcStat.bad=_pcBad; if(!again) return _pcWriteRaw(Math.max(+seq+1,Date.now()),true); return; }
   try{ await _pcSweep(+gen); }catch(e){}   /* the old generation goes only now that the new manifest has committed */
+}
+let _pcSkip=0;
+/* 'put' (the manifest committed) / 'missing' (a piece it names is gone: nothing put) / 'newer' (a newer WHOLE manifest is there: nothing put) */
+function _pcCommit(db,man){
+  let res='missing';
+  return _pcTx(db,st=>{
+    const cq=st.get(_PC_MANIFEST);
+    cq.onsuccess=()=>{
+      const m=cq.result, mg=(m&&m.gen!=null&&isFinite(+m.gen))?+m.gen:-Infinity;
+      const cur=(m&&mg>+man.gen&&Array.isArray(m.keys)&&Array.isArray(m.pcs)&&m.pcs.length===m.keys.length&&m.keys.length)?m.keys:[];
+      const all=man.keys.concat(cur); let own=0, old=0, left=all.length;
+      const decide=()=>{
+        if(cur.length&&old===cur.length){ res='newer'; return; }
+        if(own!==man.keys.length) return;
+        st.put(man,_PC_MANIFEST); res='put';
+        if(window.__ljHoldPiece==='m') _ljHoldOpen(st);
+      };
+      all.forEach((k,i)=>{ const r=st.count(k); r.onsuccess=()=>{ if(r.result>0){ if(i<man.keys.length) own++; else old++; } if(--left===0) decide(); }; });
+    };
+  }).then(()=>res);
 }
 function _pcEndsThere(db,ks){
   return new Promise(res=>{
