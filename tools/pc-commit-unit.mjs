@@ -1,12 +1,12 @@
 /* tools/pc-commit-unit.mjs — sync review (Dec 2026): the device-copy manifest commit (_pcCommit) and sweep (_pcSweep) cut out of index.html and run
    against fake-indexeddb, no browser. Cases 7 and 8 are the J201 race when a Web Lock was given up (a frozen tab held it).
    Run: (cd /tmp && npm i --no-save fake-indexeddb@6) then link /tmp/node_modules next to a copy of this file, or run it from a folder that has it:
-   node tools/pc-commit-unit.mjs index.html   → "16/16 passed" */
+   node tools/pc-commit-unit.mjs index.html   → "all passed" */
 import 'fake-indexeddb/auto';
 import fs from 'node:fs'; import vm from 'node:vm';
 const src = fs.readFileSync(process.argv[2], 'utf8');
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error('marker ' + a); return src.slice(i, j); };
-const code = cut('function _pcTx(db,fn){', 'let _pcBad=0;') + cut('let _pcSkip=0;', 'function _pcEndsThere(') + cut('async function _pcSweep(ownGen){', '/* the device copy, whichever layout');
+const code = cut('function _pcTx(db,fn){', 'let _pcBad=0;') + cut("/* 'put' (every piece named", 'function _pcEndsThere(') + cut('async function _pcSweep(ownGen){', '/* the device copy, whichever layout');
 const ctx = { window: {}, indexedDB, IDBKeyRange, _PC_MANIFEST: 'notebook-pieces', _PC_PREFIX: 'nbp:', IDB_STORE: 's', _ljHoldOpen() {}, isFinite, Promise, Error, Array, console };
 vm.createContext(ctx);
 vm.runInContext(code + '\nthis._pcCommit=_pcCommit; this._pcSweep=_pcSweep;', ctx);
@@ -25,33 +25,24 @@ ctx._idbOpen = null;
 { const db = await open(); const old = mk(50); await writePieces(db, old); await tx(db, s => s.put(old, 'notebook-pieces'));
   const m = mk(100); await writePieces(db, m); await tx(db, s => s.delete(m.keys[0])); const r = await ctx._pcCommit(db, m);
   ok(r === 'missing', '2 missing'); ok((await get(db, 'notebook-pieces')).gen === '50', '2 old whole manifest kept'); }
-// 3 newer whole manifest present
-{ const db = await open(); const nw = mk(200); await writePieces(db, nw); await tx(db, s => s.put(nw, 'notebook-pieces'));
-  const m = mk(100); await writePieces(db, m); const r = await ctx._pcCommit(db, m);
-  ok(r === 'newer', '3 newer'); ok((await get(db, 'notebook-pieces')).gen === '200', '3 newer manifest kept');
-  ctx._idbOpen = async () => db; await ctx._pcSweep(100); const ks = await keysOf(db);
-  ok(!ks.some(k => String(k).startsWith('nbp:100:')) && nw.keys.every(k => ks.includes(k)), '3 sweep removed our older pieces, kept the newer'); }
-// 4 newer manifest that is damaged
-{ const db = await open(); const nw = mk(200); await writePieces(db, nw); await tx(db, s => { s.put(nw, 'notebook-pieces'); s.delete(nw.keys[0]); });
-  const m = mk(100); await writePieces(db, m); const r = await ctx._pcCommit(db, m);
-  ok(r === 'put', '4 put over a damaged newer manifest'); ok((await get(db, 'notebook-pieces')).gen === '100', '4 ours'); }
-// 5 newer manifest of the wrong shape
-{ const db = await open(); await tx(db, s => s.put({ gen: '300', keys: ['nbp:300:0'] }, 'notebook-pieces'));
-  const m = mk(100); await writePieces(db, m); ok(await ctx._pcCommit(db, m) === 'put', '5 put over a newer manifest of the wrong shape'); }
-// 6 older whole manifest
-{ const db = await open(); const o = mk(50); await writePieces(db, o); await tx(db, s => s.put(o, 'notebook-pieces'));
-  const m = mk(100); await writePieces(db, m); ok(await ctx._pcCommit(db, m) === 'put', '6 put over an older manifest'); }
-// 7 the race: A (gen 100) wrote pieces; B (gen 200, lock given up) writes, commits, sweeps; A then commits
+// 3 an older whole manifest: ours goes over it, the sweep then removes the older pieces
+{ const db = await open(); ctx._idbOpen = async () => db; const o = mk(50); await writePieces(db, o); await tx(db, s => s.put(o, 'notebook-pieces'));
+  const m = mk(100); await writePieces(db, m); ok(await ctx._pcCommit(db, m) === 'put', '3 put over an older manifest');
+  await ctx._pcSweep(100); const ks = await keysOf(db); ok(!ks.some(k => String(k).startsWith('nbp:50:')) && m.keys.every(k => ks.includes(k)), '3 sweep kept ours, removed the older'); }
+// 4 every piece missing (all swept)
+{ const db = await open(); const m = mk(100); ok(await ctx._pcCommit(db, m) === 'missing', '4 nothing there: missing'); ok((await get(db, 'notebook-pieces')) === undefined, '4 nothing put'); }
+// 5 the race: A (gen 100) wrote 2 of 4 pieces; B (gen 200, lock given up) writes, commits, sweeps; A writes the rest and tries to commit
 { const db = await open(); ctx._idbOpen = async () => db; const A = mk(100, 4), B = mk(200, 4);
   await writePieces(db, { keys: A.keys.slice(0, 2) });
-  await writePieces(db, B); ok(await ctx._pcCommit(db, B) === 'put', '7 B commits'); await ctx._pcSweep(200);
+  await writePieces(db, B); ok(await ctx._pcCommit(db, B) === 'put', '5 B commits'); await ctx._pcSweep(200);
   await writePieces(db, { keys: A.keys.slice(2) });
-  const r = await ctx._pcCommit(db, A); ok(r === 'newer', '7 A sees the newer whole manifest and does not overwrite it (' + r + ')');
+  ok(await ctx._pcCommit(db, A) === 'missing', '5 A finds its first pieces gone and puts nothing');
   const m = await get(db, 'notebook-pieces'); const ks = await keysOf(db);
-  ok(m.gen === '200' && m.keys.every(k => ks.includes(k)), '7 the copy is whole afterwards'); }
-// 8 the race the other way: A commits first with B's pieces swept... B (older) after A newer swept B
-{ const db = await open(); ctx._idbOpen = async () => db; const A = mk(300, 3), B = mk(200, 3);
-  await writePieces(db, { keys: B.keys.slice(0, 1) }); await writePieces(db, A); await ctx._pcCommit(db, A); await ctx._pcSweep(300);
-  await writePieces(db, { keys: B.keys.slice(1) });
-  ok(await ctx._pcCommit(db, B) === 'newer', '8 older writer B leaves the newer whole manifest alone'); const m = await get(db, 'notebook-pieces'); ok(m.gen === '300', '8 manifest is A'); }
+  ok(m.gen === '200' && m.keys.every(k => ks.includes(k)), '5 the copy is whole afterwards (B)');
+  // A then writes once more with a newer number (what _pcWriteRaw does) and commits
+  const A2 = mk(300, 4); await writePieces(db, A2); ok(await ctx._pcCommit(db, A2) === 'put', '5 A again with a newer number commits'); await ctx._pcSweep(300);
+  const m2 = await get(db, 'notebook-pieces'), ks2 = await keysOf(db); ok(m2.gen === '300' && m2.keys.every(k => ks2.includes(k)) && !ks2.some(k => /^nbp:(100|200):/.test(String(k))), '5 whole, older generations swept'); }
+// 6 the race when nothing was swept: A older than B but its pieces intact — A's whole copy is put (no damage), B's pieces left for the next sweep
+{ const db = await open(); const A = mk(100, 3), B = mk(200, 3); await writePieces(db, B); await tx(db, s => s.put(B, 'notebook-pieces')); await writePieces(db, A);
+  ok(await ctx._pcCommit(db, A) === 'put', '6 A whole: put'); const m = await get(db, 'notebook-pieces'), ks = await keysOf(db); ok(m.keys.every(k => ks.includes(k)), '6 the copy is whole'); }
 console.log(`${pass}/${pass + fail} passed`); process.exit(fail ? 1 : 0);

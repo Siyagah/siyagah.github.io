@@ -11825,11 +11825,12 @@ pieces, and the older one's unconditional `st.put(man)` then lays its manifest o
 the owner's "piece 1 of 25 is missing" again. The first/last-piece read-back caught most of it, but only after the bad manifest
 had committed, and a second failure left it in place.
 
-- `_pcCommit(db,man)`: ONE readwrite transaction reads the manifest, counts every piece the new manifest names (and the pieces of
-  any NEWER manifest there), and only then puts: `'put'`, `'missing'` (a named piece is gone: nothing put, written once more with a
-  new number), or `'newer'` (a newer manifest is there and whole: nothing put, our older pieces swept). A newer manifest that is
-  NOT whole is overwritten, so a damaged copy is never kept because its number is bigger. A sweep cannot run between the count and
-  the put (same store, readwrite transactions run one at a time).
-- `_pcStat.skipNewer` counts the skipped commits. No visible change; nothing new for the owner to do.
-- Check: `tools/pc-commit-unit.mjs` (no browser; fake-indexeddb) 16/16, cases 7 and 8 are the race. Browser checks were NOT run
-  in this session (no browser available): block 175 (and 148, 52) must be run before merging.
+- `_pcCommit(db,man)`: ONE readwrite transaction counts every piece the new manifest names and puts the manifest only when all are
+  there (`'put'`); otherwise nothing is put (`'missing'`), the existing manifest stays, and the copy is written once more with a newer
+  number (the J204 retry). A sweep cannot run between the count and the put (same store; readwrite transactions run one at a time).
+  An older writer whose pieces are all there may still put its manifest over a newer one (the copy is whole; the newer pieces wait for
+  the next sweep). Skipping "older" manifests was tried and dropped: a tab's number is picked before it waits for the lock, so it would
+  have thrown away a later write when locks work normally.
+- No visible change; nothing new for the owner to do.
+- Check: `tools/pc-commit-unit.mjs` (no browser; fake-indexeddb) 15/15, case 5 is the race. Browser blocks 148, 160, 162, 173, 175
+  ran on GitHub's runner (a temporary workflow, removed before merge).
