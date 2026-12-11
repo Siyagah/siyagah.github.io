@@ -1,0 +1,26 @@
+# TEMPORARY branch only (never merged): the whole app-check for PR #362 and, beside it, for main, on GitHub's runner.
+name: Full app-check (PR 362, temporary)
+on:
+  push:
+    branches: [ci/full-check-362]
+permissions:
+  contents: read
+jobs:
+  app-check:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [claude/sync-review-20261212, main]
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+      - run: git fetch --no-tags origin main:refs/remotes/origin/main || true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm i -g playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tools/app-check.mjs
