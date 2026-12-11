@@ -20,8 +20,8 @@ For the Siyagah Architect. Written by the siyagah-building thread, which the own
   J204 read-back path): the caller can't tell this write didn't land; the other writer's whole copy stays.
 
 ## Not done (please)
-- Browser blocks 148, 160, 162, 173, 175 were run on GitHub's runner by a temporary workflow (removed again); see the PR for the result.
-  The full app-check (D8) is still yours before merging.
+- Browser blocks ran on GitHub's runner by a temporary workflow (removed again): 148, 160, 162, 173 passed; 175 58/58 after
+  `tools/device-copy-repair-j204.mjs`'s stand-in store got `count()`. The full app-check (D8) is still yours before merging.
 - CLAUDE.md "five most recent rounds" line and the PCF record are left to you.
 - Seen, not changed: if the journal salvage in `_dcRepair` holds a deletion the cloud has not got yet, the gate re-check after the
   salvage fails ("the cloud read changed while salvaging") and the automatic repair does not try again; the button works once the

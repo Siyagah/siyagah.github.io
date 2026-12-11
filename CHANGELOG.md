@@ -11832,5 +11832,6 @@ had committed, and a second failure left it in place.
   the next sweep). Skipping "older" manifests was tried and dropped: a tab's number is picked before it waits for the lock, so it would
   have thrown away a later write when locks work normally.
 - No visible change; nothing new for the owner to do.
-- Check: `tools/pc-commit-unit.mjs` (no browser; fake-indexeddb) 15/15, case 5 is the race. Browser blocks 148, 160, 162, 173, 175
-  ran on GitHub's runner (a temporary workflow, removed before merge).
+- Check: `tools/pc-commit-unit.mjs` (no browser; fake-indexeddb) 15/15, case 5 is the race. Browser blocks ran on GitHub's runner by a
+  temporary workflow (removed again): 148, 160, 162, 173 passed on 812498b; block 175 58/58 on 2984180, after its two-writer probe's
+  stand-in store learned `count()` (175a/175f had timed out because `_pcCommit` counts the pieces before the put). Full app-check not run.
