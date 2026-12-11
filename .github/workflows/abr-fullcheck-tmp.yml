@@ -1,0 +1,30 @@
+# TEMPORARY (ABR, PR #362): the full app-check (D8) on the exact PR commit, and on main for comparison. Branch deleted after the run.
+name: ABR full check (temporary)
+on:
+  push:
+    branches: [abr/fullcheck-362]
+permissions:
+  contents: read
+jobs:
+  full:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [61ad1f9547080f761f25858613e5cc14c21a8a43, main]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+      - run: git fetch --no-tags origin main:refs/remotes/origin/main || true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm i -g playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: git rev-parse HEAD
+      - run: node tools/ship-check.mjs
+        continue-on-error: true
+      - run: node tools/app-check.mjs 2>&1 | tee /tmp/app-check.log; exit ${PIPESTATUS[0]}
+        shell: bash
