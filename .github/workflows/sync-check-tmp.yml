@@ -1,0 +1,24 @@
+# TEMPORARY (PR #362 only, removed before merge): the device-copy browser checks on GitHub's runner, because the session that built
+# the PR has no browser. Free (public repo), no Claude, writes nothing.
+name: Sync check (temporary)
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  device-copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch --no-tags origin main:refs/remotes/origin/main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm i -g playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tools/ship-check.mjs
+      - run: mkdir -p /tmp/u && cd /tmp/u && npm i --no-save fake-indexeddb@6 && cp $GITHUB_WORKSPACE/tools/pc-commit-unit.mjs /tmp/u/ && node /tmp/u/pc-commit-unit.mjs $GITHUB_WORKSPACE/index.html
+      - run: node tools/app-check.mjs --only 148,160,162,173,175
