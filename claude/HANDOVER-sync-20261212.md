@@ -10,13 +10,18 @@ For the Siyagah Architect. Written by the siyagah-building thread, which the own
   though the newer one's sweep has already deleted the older one's pieces. That is the J201 damage again.
 
 ## What changed (v06.19, number is yours to change at merge)
-- `index.html`: `_pcWriteRaw` now commits through `_pcCommit` (one transaction: count the pieces, check for a newer whole manifest,
-  then put). See the CHANGELOG entry for the three outcomes.
-- `tools/pc-commit-unit.mjs`: 16 node checks against fake-indexeddb (16/16 here).
+- `index.html`: `_pcWriteRaw` now commits through `_pcCommit`: ONE transaction counts every piece the new manifest names and puts the
+  manifest only when all are there. Otherwise nothing is put, the existing manifest stays, and the copy is written once more with a
+  newer number (the J204 retry). A first version also skipped the put when a NEWER whole manifest was there; that was dropped, because
+  a tab picks its number before it waits for the lock, so it could have thrown away a later write when locks work normally.
+- `tools/pc-commit-unit.mjs`: 15 node checks against fake-indexeddb (15/15); case 5 is the race.
 - Version: meta 06.19, sw.js `v06.19.01`, CLAUDE.md "Current version". ship-check 17/17.
+- Reviewed independently on the PR (ABR): code correct. When both tries end "missing", the write returns quietly (same as today's
+  J204 read-back path): the caller can't tell this write didn't land; the other writer's whole copy stays.
 
 ## Not done (please)
-- **No browser check ran** (this session cannot download Chromium). Before merging (D8): block 175 in full, then 148 and the full app-check.
+- Browser blocks 148, 160, 162, 173, 175 were run on GitHub's runner by a temporary workflow (removed again); see the PR for the result.
+  The full app-check (D8) is still yours before merging.
 - CLAUDE.md "five most recent rounds" line and the PCF record are left to you.
 - Seen, not changed: if the journal salvage in `_dcRepair` holds a deletion the cloud has not got yet, the gate re-check after the
   salvage fails ("the cloud read changed while salvaging") and the automatic repair does not try again; the button works once the

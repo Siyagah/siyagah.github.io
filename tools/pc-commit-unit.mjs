@@ -1,5 +1,5 @@
-/* tools/pc-commit-unit.mjs — sync review (Dec 2026): the device-copy manifest commit (_pcCommit) and sweep (_pcSweep) cut out of index.html and run
-   against fake-indexeddb, no browser. Cases 7 and 8 are the J201 race when a Web Lock was given up (a frozen tab held it).
+/* tools/pc-commit-unit.mjs — sync review (Dec 2026): the device-copy manifest commit (_pcCommit: put only when every named piece is there) and sweep (_pcSweep) cut out of index.html and run
+   against fake-indexeddb, no browser. Case 5 is the J201 race when a Web Lock was given up (a frozen tab held it).
    Run: (cd /tmp && npm i --no-save fake-indexeddb@6) then link /tmp/node_modules next to a copy of this file, or run it from a folder that has it:
    node tools/pc-commit-unit.mjs index.html   → "all passed" */
 import 'fake-indexeddb/auto';

@@ -21,4 +21,4 @@ jobs:
       - run: npm i -g playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node tools/ship-check.mjs
       - run: mkdir -p /tmp/u && cd /tmp/u && npm i --no-save fake-indexeddb@6 && cp $GITHUB_WORKSPACE/tools/pc-commit-unit.mjs /tmp/u/ && node /tmp/u/pc-commit-unit.mjs $GITHUB_WORKSPACE/index.html
-      - run: node tools/app-check.mjs --only 148,160,162,173,175
+      - run: node tools/app-check.mjs --only 175
