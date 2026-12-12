@@ -162,9 +162,10 @@ const waitBar = (page) => page.waitForFunction(() => { const y = document.getEle
 
 
 /* ── (a) the two-writer race ─────────────────────────────────────────────────────────────────────────────────────────── */
-/* page B: the transaction that puts the manifest waits for window.__rel() — "held between its pieces and its manifest" (probe the callback with a stand-in store) */
+/* page B: the transaction that puts the manifest waits for window.__rel() — "held between its pieces and its manifest" (probe the callback with a stand-in store;
+   v06.19: its count() answers "there" at once, because _pcCommit puts the manifest only after counting the pieces) */
 const HOLDB = `(() => { const O = window._pcTx; window.__atHold = false; window.__hold = new Promise((r) => { window.__rel = r; });
-  window._pcTx = function (db, fn) { let man = false; try { fn({ put: (v, k) => { if (k === 'notebook-pieces') man = true; }, get: () => ({}), delete() {}, openKeyCursor: () => ({}) }); } catch (e) {}
+  window._pcTx = function (db, fn) { let man = false; try { fn({ put: (v, k) => { if (k === 'notebook-pieces') man = true; }, get: () => ({}), delete() {}, openKeyCursor: () => ({}), count: () => { const q = { result: 1 }; Object.defineProperty(q, 'onsuccess', { set(f) { f(); } }); return q; } }); } catch (e) {}
     if (man && window.__hold) { window.__atHold = true; const h = window.__hold; window.__hold = null; return h.then(() => O(db, fn)); } return O(db, fn); }; })()`;
 /* does the copy hold every piece its manifest names? and does a real read work? */
 const HEALTH = `(async () => { const o = (n) => new Promise((res, rej) => { const r = indexedDB.open(n); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
