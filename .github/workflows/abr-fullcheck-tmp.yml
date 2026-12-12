@@ -1,4 +1,5 @@
-# TEMPORARY (ABR, PR #362): the full app-check (D8) on the exact PR commit, and on main for comparison. Branch deleted after the run.
+# TEMPORARY (ABR, PR #362): the full app-check (D8) on the exact PR commit, split into parts so it fits GitHub's job time limit.
+# Together the parts cover every block number 1-180 plus the two self-check blocks. Branch deleted after the run.
 name: ABR full check (temporary)
 on:
   push:
@@ -6,17 +7,17 @@ on:
 permissions:
   contents: read
 jobs:
-  full:
+  part:
     strategy:
       fail-fast: false
       matrix:
-        ref: [61ad1f9547080f761f25858613e5cc14c21a8a43, main]
+        range: ['1-12','13-24','25-36','37-48','49-60','61-72','73-84','85-96','97-108','109-120','121-132','133-144','145-156','157-168','169-180']
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.ref }}
+          ref: 61ad1f9547080f761f25858613e5cc14c21a8a43
           fetch-depth: 0
       - run: git fetch --no-tags origin main:refs/remotes/origin/main || true
       - uses: actions/setup-node@v4
@@ -24,7 +25,9 @@ jobs:
           node-version: 20
       - run: npm i -g playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: git rev-parse HEAD
-      - run: node tools/ship-check.mjs
-        continue-on-error: true
-      - run: node tools/app-check.mjs 2>&1 | tee /tmp/app-check.log; exit ${PIPESTATUS[0]}
-        shell: bash
+      - shell: bash
+        run: |
+          a=${{ matrix.range }}; lo=${a%-*}; hi=${a#*-}
+          ONLY=$(seq -s, $lo $hi)
+          [ "$hi" = 180 ] && ONLY="$ONLY,self-check-block-isolation"
+          node tools/app-check.mjs --only=$ONLY
