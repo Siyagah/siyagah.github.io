@@ -23,4 +23,4 @@ jobs:
           node-version: 20
       - run: npm i -g playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: git rev-parse HEAD
-      - run: node tools/app-check.mjs --only=44,45,104,157
+      - run: node tools/app-check.mjs --only=60,78,93,94
