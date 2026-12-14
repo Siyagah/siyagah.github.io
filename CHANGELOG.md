@@ -11859,3 +11859,5 @@ with ‹ › on the keyboard bar, and asked for full-screen reading when not typ
 - Check: `ship-check` 17/17; every inline script parses. No Chromium in this session, so app-check (blocks 20, 37, 172) and a phone
   look were not run here.
 
+
+Review fixes (ABR, PR #363): the typing layout now turns on only after a real tap in the title or text, or when the keyboard is really up, never on the focus a pop-up gives its editor on opening. Full-screen reading sits above every other pop-up window. The keyboard bar follows the visible screen on an iPhone. ⤡ is always there in full screen, Escape leaves it, and the focus moves between ⛶ and ⤡. ‹ › on the keyboard bar keep the caret in the next note. The bar's buttons have spoken names.
