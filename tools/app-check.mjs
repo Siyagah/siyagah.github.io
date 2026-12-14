@@ -10638,7 +10638,14 @@ await r.block(`44d-save-edit-in-the-bar-${vp.name}`, async () => {
   r.check(sv === want && !fmtSave, `${vp.name} single: 💾 Save is in ${want} and no longer in the formatting row`, JSON.stringify({ sv, fmtSave }));
   await page.locator('#ed').click();
   await page.keyboard.type(' typed44');
-  await tap37(page, vp, vis44(page, `${S.root} [data-pf="save"]`));
+  /* v06.20 (the owner's pick, PR #363): on a phone, a real tap in the text
+     turns on the typing layout, where 💾 rides on the keyboard bar and the
+     title row's buttons step aside; elsewhere 💾 stays in the title row */
+  if (vp.width < 640) {
+    const typing = await page.evaluate(() => !!document.querySelector('#p3.pk-typing'));
+    r.check(typing, `${vp.name} single: a real tap in the text turns on the typing layout (phone)`, String(typing));
+  }
+  await tap37(page, vp, vis44(page, vp.width < 640 ? '#p3 .pk-bar .pk-save' : `${S.root} [data-pf="save"]`));
   await page.waitForTimeout(600);
   const r1 = await page.evaluate(() => ({ editing: ST.editing, saved: /typed44/.test(DB.articles.find((a) => a.id === 'a1').content) }));
   const ed = await place('edit');
