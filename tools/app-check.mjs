@@ -10642,8 +10642,11 @@ await r.block(`44d-save-edit-in-the-bar-${vp.name}`, async () => {
      turns on the typing layout, where 💾 rides on the keyboard bar and the
      title row's buttons step aside; elsewhere 💾 stays in the title row */
   if (vp.width < 640) {
-    const typing = await page.evaluate(() => !!document.querySelector('#p3.pk-typing'));
-    r.check(typing, `${vp.name} single: a real tap in the text turns on the typing layout (phone)`, String(typing));
+    await page.waitForTimeout(100);
+    const tp = await page.evaluate(() => { const a = document.activeElement;
+      return { on: !!document.querySelector('#p3.pk-typing'), cls: document.getElementById('p3').className,
+        act: a ? (a.id || a.className || a.tagName) : null, tapAgo: Date.now() - _pkTapAt, cur: !!_pkCur }; });
+    r.check(tp.on, `${vp.name} single: a real tap in the text turns on the typing layout (phone)`, JSON.stringify(tp));
   }
   await tap37(page, vp, vis44(page, vp.width < 640 ? '#p3 .pk-bar .pk-save' : `${S.root} [data-pf="save"]`));
   await page.waitForTimeout(600);
