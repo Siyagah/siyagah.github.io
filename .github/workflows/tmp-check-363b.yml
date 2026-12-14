@@ -12,13 +12,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 3199686ad5a9147cfe5f04518f3cd38a7e104ab0
+          ref: d1c80f50927b44796a323adcbbd141a79fc342d5
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: npm i -g playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: git fetch --no-tags origin main:refs/remotes/origin/main && (node tools/ship-check.mjs || true)
-      - run: node tools/app-check.mjs --only=44 2>&1 | tee out.txt
+      - run: node tools/app-check.mjs --only=44d 2>&1 | tee out.txt
       - if: always()
         run: grep -E "✗|FAIL|passed|failed" out.txt | tail -80 || true
