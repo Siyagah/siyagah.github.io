@@ -11835,3 +11835,29 @@ had committed, and a second failure left it in place.
 - Check: `tools/pc-commit-unit.mjs` (no browser; fake-indexeddb) 15/15, case 5 is the race. Browser blocks ran on GitHub's runner by a
   temporary workflow (removed again): 148, 160, 162, 173 passed on 812498b; block 175 58/58 on 2984180, after its two-writer probe's
   stand-in store learned `count()` (175a/175f had timed out because `_pcCommit` counts the pieces before the put). Full app-check not run.
+
+## v06.20 (14 Dec 2026) — writing room on the phone
+
+The owner's phone screenshot of a new note with the keyboard open: seven rows above the text (window bar, title row, Type/Attach,
+tags, folder, Versioning + date, format row) and the window switcher under it left one line to write in. Four two-bar layouts were
+shown on a demo page; the owner picked a combo of C (title and Details line inside the note) and D (bars step aside while typing),
+with ‹ › on the keyboard bar, and asked for full-screen reading when not typing.
+
+- Phone only (<640px), both pop-ups (Single `#p3.modal-mode`, Multi `.float-win`); tablet and computer unchanged.
+- Typing = the focus is in `#ed`, `.fw-ed`, `#ti` or `.fw-ti`: `.pk-typing` on the pop-up (`_pkCheck`, on at once, off 300 ms after
+  the focus leaves, like `_jebKbCheck`). Hidden: `.fw-hd`, the title row's ‹ › and ✚/💾, `.pop-ver-row`, the open Details strip's
+  rows after the first. CSS `order` shows the Details line, then the title as a 22px first line, then the text (Multi:
+  `.fw-body{display:contents}` while typing). `#fw-switch` and `#fw-closeall` hide; a Multi sheet reaches the bottom.
+- The keyboard bar: `_pkBarHTML(idAttr,mode)` in the title row, `position:fixed` at the pop-up's bottom (`--pk-b/--pk-l/--pk-r` from
+  `_pkPlace()`; the viewport meta's `interactive-widget=resizes-content` already lifts the pop-up above the keyboard): ‹ › (`_popNav`),
+  💾 (`_fwSave`/`saveArt`), ⌃ (`_pkDone`: blur, bars back). Every button keeps the focus (`onmousedown` preventDefault). The format
+  tools are the real ones: `.pdl-fmt` (Details closed) or the separate `.pop-fmt-row` (Details open), fixed between ‹ › and 💾,
+  sideways-scrolling if they overflow.
+- Full-screen reading: ⛶ `.pk-full-btn` in the window bar (phone) → `.pk-full`: the pop-up edge to edge, only the title and the note;
+  ⤡ `.pk-exit` (fixed, top right) leaves. Typing inside it shows the typing layout. `_popFrameRemove` clears both classes from `#p3`.
+- No `data-pf` on the new buttons, so the frame/title-row control lists the checks read are unchanged.
+- Check: `ship-check` 17/17; every inline script parses. No Chromium in this session, so app-check (blocks 20, 37, 172) and a phone
+  look were not run here.
+
+
+Review fixes (ABR, PR #363): the typing layout now turns on only after a real tap in the title or text, or when the keyboard is really up, never on the focus a pop-up gives its editor on opening. Full-screen reading sits above every other pop-up window. The keyboard bar follows the visible screen on an iPhone. ⤡ is always there in full screen, Escape leaves it, and the focus moves between ⛶ and ⤡. ‹ › on the keyboard bar keep the caret in the next note. The bar's buttons have spoken names.

@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.19">
+<meta name="app-version" content="06.20">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -3462,6 +3462,60 @@ sup.ann-sup:hover{text-decoration:underline}
 #fw-switch .fw-sw-x{flex:0 0 auto;margin-left:auto;color:var(--red,#b91c1c);
   border-color:var(--border2);font-weight:600}
 
+/* ══ v06.20 — phone writing room: typing bar + full-screen reading (see _pkBarHTML) ══ */
+.pk-bar,.pk-exit,.pk-full-btn{display:none}
+@media(max-width:639.98px){
+  .fw-hd .pk-full-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;
+    min-width:40px;height:40px;margin-right:4px;border:1px solid var(--border2);border-radius:8px;
+    background:var(--white);color:var(--t1);font-size:18px;cursor:pointer}
+  /* typing */
+  #p3.modal-mode.pk-typing,.float-win.pk-typing{padding-bottom:54px!important}
+  body.fw-sheets .float-win.pk-typing{bottom:6px!important}
+  body:has(.pk-typing) #fw-switch,body:has(.pk-typing) #fw-closeall{display:none!important}
+  .pk-typing>.fw-hd,.pk-typing .pop-ver-row,
+  .pk-typing .pop-details-open>.pop-row:not(.pop-kind-row),
+  .pk-typing>.pf-title-row>.fw-nav,.pk-typing>.pf-title-row>.pf-acts{display:none!important}
+  #p3.modal-mode.pk-typing>*{order:3}
+  #p3.modal-mode.pk-typing>#p3h{order:1}
+  #p3.modal-mode.pk-typing>.pf-title-row{order:2}
+  .float-win.pk-typing .fw-body{display:contents}
+  .float-win.pk-typing>*,.float-win.pk-typing .fw-body>*{order:3}
+  .float-win.pk-typing .fw-body>.pop-meta-strip{order:1}
+  .float-win.pk-typing>.pf-title-row{order:2}
+  .pk-typing>.pf-title-row{border-bottom:0;background:var(--white);padding:4px 14px 0}
+  :is(.pk-typing,.pk-full)>.pf-title-row :is(.pf-ti,.fw-title-disp){border:0!important;box-shadow:none!important;
+    background:transparent!important;padding:2px 0!important;font-family:var(--body)!important;
+    font-size:22px!important;font-weight:600!important;line-height:1.25!important;color:var(--t1)}
+  .pk-typing .pk-bar{display:flex;align-items:center;gap:4px;position:fixed;z-index:30;
+    left:var(--pk-l,0px);right:var(--pk-r,0px);bottom:var(--pk-b,0px);height:52px;padding:0 6px;
+    background:var(--white);border-top:1px solid var(--border2);box-shadow:0 -2px 10px rgba(0,0,0,.08)}
+  .pk-bar .pk-gap{flex:1}
+  .pk-b{flex:none;min-width:40px;height:40px;padding:0 6px;border:1px solid var(--border2);border-radius:8px;
+    background:var(--white);color:var(--t1);font-size:17px;font-weight:600;display:inline-flex;
+    align-items:center;justify-content:center;cursor:pointer}
+  .pk-b.pk-nav{min-width:32px;border-color:transparent;background:transparent;font-size:22px}
+  .pk-b.pk-save{background:var(--green);border-color:var(--green);color:var(--on-accent)}
+  /* the real format tools ride in the bar's middle (Details closed: .pdl-fmt; open: the row itself) */
+  .pk-typing .pdl-fmt,.pk-typing .pop-fmt-row:not(.pdl-fmt .pop-fmt-row){position:fixed!important;z-index:31;
+    left:calc(var(--pk-l,0px) + 80px);right:calc(var(--pk-r,0px) + 100px);bottom:calc(var(--pk-b,0px) + 6px);
+    height:40px;margin:0!important;padding:0!important;border:0!important;background:transparent!important;
+    display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:4px;
+    overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .pk-typing .pdl-fmt .pop-fmt-row{display:flex!important;flex-wrap:nowrap!important;margin:0!important;
+    padding:0!important;border:0!important;background:transparent!important;gap:4px}
+  /* full-screen reading */
+  #p3.modal-mode.pk-full,.float-win.pk-full,body.fw-sheets .float-win.pk-full{left:0!important;top:0!important;
+    right:0!important;bottom:0!important;border-radius:0!important;z-index:var(--pk-z,6000)!important}
+  body:has(.pk-full) #fw-switch,body:has(.pk-full) #fw-closeall{display:none!important}
+  .pk-full:not(.pk-typing)>.fw-hd,.pk-full:not(.pk-typing)>#p3h,.pk-full:not(.pk-typing) .pop-meta-strip,
+  .pk-full:not(.pk-typing) .pop-ver-row,.pk-full:not(.pk-typing) .pop-fmt-row,
+  .pk-full:not(.pk-typing)>.pf-title-row>.fw-nav,.pk-full:not(.pk-typing)>.pf-title-row>.pf-acts{display:none!important}
+  .pk-full:not(.pk-typing)>.pf-title-row{border-bottom:0;background:var(--white);padding:12px 60px 0 16px}
+  .pk-full:not(.pk-typing) .pk-exit{display:inline-flex;align-items:center;justify-content:center;position:fixed;
+    z-index:32;top:10px;right:10px;width:42px;height:42px;border-radius:50%;border:1px solid var(--border2);
+    background:var(--white);color:var(--t1);font-size:18px;opacity:.9;cursor:pointer}
+}
+
 /* ══ Mobile Edit Bar Groups ═════════════════════════════════════════════════ */
 .eb-mob{justify-content:space-around!important;overflow-x:hidden!important}
 .eb-grp-btn{flex:1;text-align:center;font-weight:700;font-size:13px;
@@ -4507,7 +4561,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.19</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.20</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
@@ -17777,7 +17831,7 @@ function _popTitleRowHTML(aid,mode,elId){
     +'<button class="fw-nav" data-pf="prev" onclick="_popNav(\''+idAttr+'\',-1,\''+mode+'\')" title="Previous note in this folder">‹</button>'
     +'<button class="fw-nav" data-pf="next" onclick="_popNav(\''+idAttr+'\',1,\''+mode+'\')" title="Next note in this folder">›</button>'
     +_popTitleHTML(aid,mode,a,esc((a&&a.title)||'Untitled'))
-    +_popActsHTML(aid,mode,'pf-acts-row')+'</div>';
+    +_popActsHTML(aid,mode,'pf-acts-row')+_pkBarHTML(idAttr,mode)+'</div>';
 }
 function _popFrameHTML(aid,mode,elId){
   const a=DB.articles.find(x=>x.id===aid);
@@ -17812,6 +17866,7 @@ function _popFrameHTML(aid,mode,elId){
        drops its own ✏️ Edit / ✚ / ‹ › (CSS, #p3.modal-mode). Words on the
        window tier; the phone sheet keeps the glyphs (a bar may be terse). */
     +_popActsHTML(aid,mode,'pf-acts-bar')
+    +'<button type="button" class="pk-full-btn" onclick="_pkFull(this)" title="Read full screen" aria-label="Read full screen">⛶</button>'   /* v06.20 · phone full-screen reading */
     +'<button class="pf-switch '+ok.cls+'" data-pf="switch" onclick="openNotePopup(\''+idAttr+'\',\''+otherMode+'\')" title="Switch to '+esc(ok.name)+'">'
     +_popIcoHTML(otherMode)+switchLbl+'</button>'
     +'<button class="fw-close" data-pf="close" onclick="'+closeCall+'" title="Close">✕'+closeLbl+'</button>'
@@ -17880,7 +17935,126 @@ function _popTabBarHome(){
   const tb=document.getElementById('tab-bar'),p3=document.getElementById('p3'),p3h=document.getElementById('p3h');
   if(tb&&p3&&p3h&&tb.parentElement!==p3)p3.insertBefore(tb,p3h);
 }
+/* ══ v06.20 — PHONE WRITING ROOM (the owner's pick "C + D" on the demo page, 14 Dec 2026) ══
+   On a phone (<640px), while the note's text or title has the focus ("typing"),
+   the pop-up's window bar, the title row's buttons, the version row and the
+   open Details rows step aside: the note starts with the one Details line,
+   then the title as a big first line, then the text. One bar rides on top of
+   the keyboard: ‹ › · the format buttons (the real .pop-fmt-row, fixed there
+   by CSS, so nothing is duplicated) · 💾 · ⌃ (done typing: closes the
+   keyboard and brings the bars back). Not typing = the pop-up as before,
+   plus ⛶ in the window bar for full-screen reading (⤡ leaves it).
+   Classes only (.pk-typing / .pk-full on #p3.modal-mode or .float-win); no
+   data-pf on the new buttons, so the frame's checked control lists hold. */
+function _pkBarHTML(idAttr,mode){
+  /* ⤡ is always built (CSS shows it only in full-screen reading on a phone),
+     so a window rendered wide and then narrowed can still leave ⛶ (ABR #363) */
+  const exit='<button type="button" class="pk-exit" onclick="_pkFull(this,false)" title="Leave full-screen reading" aria-label="Leave full-screen reading">⤡</button>';
+  if(!_p3OneBar())return exit;
+  const md="onmousedown=\"event.preventDefault()\"";
+  const save=mode==='float'?"_fwSave('"+idAttr+"')":'saveArt()';
+  const b=(cls,click,lbl,txt)=>'<button type="button" class="pk-b '+cls+'" '+md+' onclick="'+click+'" title="'+lbl+'" aria-label="'+lbl+'">'+txt+'</button>';
+  return '<span class="pk-bar">'
+    +b('pk-nav',"_pkNav('"+idAttr+"',-1,'"+mode+"')",'Previous note in this folder','‹')
+    +b('pk-nav',"_pkNav('"+idAttr+"',1,'"+mode+"')",'Next note in this folder','›')
+    +'<span class="pk-gap"></span>'
+    +b('pk-save',save,'Save this note','💾')
+    +b('pk-up','_pkDone()','Done typing, close the keyboard and show the bars','⌃')
+    +'</span>'+exit;
+}
+const _pkRoot=el=>el&&el.closest?el.closest('#p3.modal-mode,.float-win'):null;
+const _PK_ED='#ed,.fw-ed,#ti,.fw-ti';
+let _pkCur=null,_pkT=0,_pkTapAt=0,_pkTapRoot=null,_pkMaxH=0,_pkMaxW=0;
+/* Is the on-screen keyboard really up? iPhone (Safari ignores
+   interactive-widget): the visual viewport is shorter than the layout one.
+   Android Chrome (resizes-content): the layout viewport itself shrinks, so
+   compare with the tallest height seen at this width. */
+function _pkKbUp(){
+  const vv=window.visualViewport,h=window.innerHeight,w=window.innerWidth;
+  if(w!==_pkMaxW){_pkMaxW=w;_pkMaxH=h;}else if(h>_pkMaxH)_pkMaxH=h;
+  if(vv&&h-vv.height>120)return true;
+  return _pkMaxH-h>150;
+}
+/* The typing layout turns on only after a real tap in the title or text,
+   or when the keyboard is really up — never because a pop-up put the focus
+   in its editor on opening (ABR #363: that hid ✕, the tabs, ✚ and 💾). */
+function _pkTypingRoot(){
+  const a=document.activeElement;
+  if(window.innerWidth>=640||!a||!a.matches||!a.matches(_PK_ED))return null;
+  const r=_pkRoot(a);if(!r)return null;
+  if(_pkCur===r||(_pkTapRoot===r&&Date.now()-_pkTapAt<1500)||_pkKbUp())return r;
+  return null;
+}
+function _pkPlace(){
+  const r=_pkCur;if(!r||!r.isConnected)return;
+  const b=r.getBoundingClientRect(),vv=window.visualViewport,h=window.innerHeight;
+  const kb=vv?Math.max(0,h-(vv.offsetTop+vv.height)):0;
+  r.style.setProperty('--pk-b',Math.max(0,Math.round(h-b.bottom),Math.round(kb))+'px');
+  r.style.setProperty('--pk-l',Math.max(0,Math.round(b.left))+'px');
+  r.style.setProperty('--pk-r',Math.max(0,Math.round(window.innerWidth-b.right))+'px');
+}
+function _pkSet(r,on){
+  if(!r)return;
+  r.classList.toggle('pk-typing',!!on);
+  if(on){_pkCur=r;_pkPlace();}else if(_pkCur===r)_pkCur=null;
+}
+/* on at once; off only 300 ms after the focus left (as _jebKbCheck), so a tap
+   that blurs the editor never lifts the layout under the finger */
+function _pkCheck(){
+  clearTimeout(_pkT);
+  const r=_pkTypingRoot();
+  if(r){if(_pkCur&&_pkCur!==r)_pkSet(_pkCur,false);_pkSet(r,true);}
+  else if(_pkCur)_pkT=setTimeout(()=>{if(!_pkTypingRoot()&&_pkCur)_pkSet(_pkCur,false);},300);
+}
+function _pkDone(){
+  const a=document.activeElement;if(a&&a.blur)a.blur();
+  clearTimeout(_pkT);_pkTapRoot=null;if(_pkCur)_pkSet(_pkCur,false);
+}
+/* ‹ › from the keyboard bar: move, then put the caret back in the new note
+   so the keyboard stays up (Single rebuilds #ed and nothing refocuses it) */
+function _pkNav(aid,dir,mode){
+  const was=_pkCur;
+  _popNav(aid,dir,mode);
+  if(!was)return;
+  setTimeout(()=>{
+    const r=mode==='panel'?document.getElementById('p3'):(was.isConnected?was:document.querySelector('.float-win.pk-typing')||document.querySelector('.float-win:last-of-type'));
+    const ed=r&&r.querySelector('#ed,.fw-ed');
+    if(ed){_pkTapRoot=r;_pkTapAt=Date.now();try{ed.focus();}catch(e){}_pkCheck();}
+  },0);
+}
+function _pkFull(btn,on){
+  const r=_pkRoot(btn);if(!r)return;
+  if(on===undefined)on=!r.classList.contains('pk-full');
+  if(on){
+    /* on top of every other pop-up (Multi windows start at 6001) */
+    r.style.setProperty('--pk-z',String(++_fwZTop));
+    _pkDone();
+  }
+  r.classList.toggle('pk-full',!!on);
+  requestAnimationFrame(()=>{const f=r.querySelector(on?'.pk-exit':'.pk-full-btn');if(f)try{f.focus();}catch(e){}});
+}
+document.addEventListener('pointerdown',e=>{
+  if(window.innerWidth>=640)return;
+  const t=e.target&&e.target.closest?e.target.closest(_PK_ED):null;
+  const r=t&&_pkRoot(t);if(!r)return;
+  _pkTapRoot=r;_pkTapAt=Date.now();
+  setTimeout(_pkCheck,0);
+},true);
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  const r=document.querySelector('.pk-full:not(.pk-typing)');if(!r)return;
+  e.preventDefault();e.stopPropagation();_pkFull(r.querySelector('.pk-exit')||r,false);
+},true);
+document.addEventListener('focusin',_pkCheck);
+document.addEventListener('focusout',()=>setTimeout(_pkCheck,0));
+{
+  _pkKbUp();   /* note the full height at start */
+  const onVp=()=>{_pkKbUp();_pkCheck();if(_pkCur)_pkPlace();};
+  window.addEventListener('resize',onVp);
+  if(window.visualViewport){visualViewport.addEventListener('resize',onVp);visualViewport.addEventListener('scroll',()=>{if(_pkCur)_pkPlace();});}
+}
 function _popFrameRemove(){
+  {const p3=document.getElementById('p3');if(p3){p3.classList.remove('pk-full','pk-typing');if(_pkCur===p3)_pkCur=null;}}   /* v06.20 */
   _popTabBarHome();
   document.getElementById('p3-title-modal')?.remove();
   document.getElementById('p3-frame-modal')?.remove();
