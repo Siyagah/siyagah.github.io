@@ -122,10 +122,30 @@ try {
     await openPanel(d, vp, 'Quick tasks'); await d.page.keyboard.press('Escape'); await sleep(250);
     check(!(await on(d, () => document.getElementById('jeb-panel').classList.contains('on'))), `${t} Escape closes it`);
     await openPanel(d, vp, 'Quick tasks');
-    const out = vp.w < 640 ? { x: 200, y: 80 } : { x: 120, y: 300 };
+    /* v06.21 · J205, updated in place: the fixed point (200,80) touch-snapped to 🔍 after v06.12 moved the header buttons.
+       The "outside" point is now found at run time: outside #jeb-panel, ≥ 24 px from any button/link/input/[onclick]. */
+    const out = await on(d, () => {
+      const sel = 'button,a,input,textarea,select,summary,[onclick],[role=button],[tabindex]';
+      const els = [...document.querySelectorAll(sel)].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }).map((e) => e.getBoundingClientRect());
+      const pn = document.getElementById('jeb-panel').getBoundingClientRect();
+      const dist = (x, y, r) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+      const W = innerWidth, H = innerHeight, pref = W < 640 ? 80 : 300, best = [];
+      for (let y = 20; y < H - 20; y += 12) for (let x = 20; x < W - 20; x += 12) {
+        if (x >= pn.left && x <= pn.right && y >= pn.top && y <= pn.bottom) continue;
+        const el = document.elementFromPoint(x, y); if (!el || el.closest('#jeb-panel,#jeb-bar,#zab-tk')) continue;
+        const m = Math.min(...els.map((r) => dist(x, y, r)), 1e9);
+        if (m >= 24) best.push({ x, y, s: Math.abs(y - pref) + Math.abs(x - 120) * 0.1 });
+      }
+      best.sort((a, b) => a.s - b.s); return best[0] || null;
+    });
+    check(!!out, `${t} found a point outside the panel, ≥ 24 px from any control`);
+    if (!out) return;
     if (vp.touch) await d.page.touchscreen.tap(out.x, out.y); else await d.page.mouse.click(out.x, out.y);
     await sleep(250);
     check(!(await on(d, () => document.getElementById('jeb-panel').classList.contains('on'))), `${t} a tap outside closes it`);
+    /* no other surface may have opened (a tap that hit a control is reported here, not as a later "▸ more" error) */
+    const other = await on(d, () => { const g = document.getElementById('gs-overlay'); const shown = (e) => e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; return [g && shown(g) ? 'gs-overlay' : '', ...[...document.querySelectorAll('.modal-bk.on,.modal.on,.ctx.on,#sites-menu,#ctx')].filter(shown).map((e) => e.id || e.className)].filter(Boolean).join(','); });
+    check(other === '', `${t} the outside tap opened nothing else`, other + ' at ' + JSON.stringify(out));
     /* the tap may have landed on a field (a phone then hides the bar for the keyboard, by design — 60h) */
     await on(d, () => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }); await sleep(250);
     /* add */

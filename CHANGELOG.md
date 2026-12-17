@@ -11861,3 +11861,7 @@ with ‹ › on the keyboard bar, and asked for full-screen reading when not typ
 
 
 Review fixes (ABR, PR #363): the typing layout now turns on only after a real tap in the title or text, or when the keyboard is really up, never on the focus a pop-up gives its editor on opening. Full-screen reading sits above every other pop-up window. The keyboard bar follows the visible screen on an iPhone. ⤡ is always there in full screen, Escape leaves it, and the focus moves between ⛶ and ⤡. ‹ › on the keyboard bar keep the caret in the next note. The bar's buttons have spoken names.
+
+## v06.21 — J205 (issue #365): block 60 repaired, no app change
+
+60c "a tap outside closes it": the phone's fixed point (200,80) touch-snapped to 🔍 after v06.12 (J198) moved the header buttons, so global search opened and covered the Zab bar. The point is now found at run time (outside `#jeb-panel`, ≥ 24 px from any control), and the check asserts no other surface opened. `--only=60`: 206/206 at 390 / 820 / 1440; 60d–60l pass unchanged.
