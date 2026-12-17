@@ -21,4 +21,4 @@ Read the repo `CLAUDE.md` first, then the Project Control File section `p/siy`.
 
 ## What the new Architect did with it (15 Dec 2026)
 - v06.19 line added to `CLAUDE.md`'s five most recent rounds (v06.20 was already there).
-- Job (1), block 60: see the PCF job opened for it and its GitHub issue.
+- Job (1), block 60: PCF job J205, issue #365; built by the builder and merged as v06.21 (PR #366, 17 Dec 2026).
