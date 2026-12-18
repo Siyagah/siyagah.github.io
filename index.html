@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.21">
+<meta name="app-version" content="06.22">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4561,7 +4561,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.21</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.22</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
@@ -33382,7 +33382,16 @@ function _swTryNow(){
     if(_fbRetryFns.length)_fbRetryNow();
     else{ const sc=getSyncConfig(); if(sc&&sc.firebaseConfig&&!_syncFsDb)initSync(sc); else if(_syncFsDb&&typeof syncNow==='function')syncNow(); }
   }catch(e){ console.warn('retry',e); }
+  try{ const r=_s1Stat.rd, c=getSyncConfig(); if(r&&!r.on&&c&&_syncFsDb) _s1ReadStart(c); }catch(e){}   /* v06.22 · J206 — and the reader, if it is off */
   const t=document.querySelector('#sw-banner .sw-tx'); if(t)t.textContent='⟳ Trying…';
+}
+var _s1RecvBad=0;
+function _s1RecvWhy(){
+  const sc=getSyncConfig(), r=_s1Stat&&_s1Stat.rd;
+  if(!(sc&&sc.firebaseConfig)||!_syncFsDb||!_dbLoaded||!r||!_s1Eligible()) return '';
+  if(r.on) return (_s1RdCaught||_s1PagingText())?'':'it has not caught up with the cloud yet';
+  if(r.reason==='permission-denied') return '';   /* the refusal has its own words (the dot, the Cloud Sync window) */
+  return 'its cloud reader is off ('+(r.reason||'not started')+')';
 }
 function _swTick(){
   try{
@@ -33390,6 +33399,10 @@ function _swTick(){
     const lim=typeof window.__swMs==='number'?window.__swMs:180000;
     const hw=_s1HeldText();   /* v05.96 · J175 — a held write is named at once, not after 3 minutes */
     if(hw&&navigator.onLine!==false&&sc&&sc.firebaseConfig){ if(!_swDismissed)_swShow(true,'☁ '+hw); return; }
+    /* v06.22 · J206 — a device that SENDS but does not RECEIVE (its per-note reader off, or never caught up) used to look "Live": the dot follows the
+       pushes. Named after the same 3 minutes, with what is wrong; ⟳ Try now starts the reader again. */
+    const rw=_s1RecvWhy(); if(rw){ if(!_s1RecvBad) _s1RecvBad=Date.now(); } else _s1RecvBad=0;
+    if(rw&&navigator.onLine!==false&&document.visibilityState==='visible'&&Date.now()-_s1RecvBad>=lim){ if(!_swDismissed)_swShow(true,'☁ This device has not received changes from your other devices since '+_swHm(_s1RecvBad)+' — '+rw); return; }
     const ok=!!(sc&&sc.firebaseConfig)&&_dbLoaded&&navigator.onLine!==false&&document.visibilityState==='visible'&&_swState!=='live'&&_swState!=='busy';
     if(!ok||Date.now()-_swLive<lim){
       /* not stuck (or not countable right now): nothing shown; an open episode stays open until Live */
@@ -34751,6 +34764,24 @@ async function _s1RepSave(nb, puts, cursor){
     });
   }
 }
+/* v06.22 · J206 — save a batch with everything an earlier failed save left behind; on failure keep it all in memory (the reader goes on). */
+var _s1RepUnsaved=new Map(), _s1RepUnsavedNb=null, _s1RepFailAt=0;
+async function _s1RepSaveOrHold(nb, puts, cursor, st){
+  if(_s1RepUnsavedNb!==nb){ _s1RepUnsaved=new Map(); _s1RepUnsavedNb=nb; }
+  if(_s1RepUnsaved.size&&Date.now()-_s1RepFailAt<(window.__s1RepRetryMs!=null?window.__s1RepRetryMs:60000)){ puts.forEach(([k,e])=>_s1RepUnsaved.set(k,e)); return false; }
+  let all=puts;
+  if(_s1RepUnsaved.size){ const mm=new Map(_s1RepUnsaved); puts.forEach(([k,e])=>mm.set(k,e)); all=[...mm]; }
+  try{
+    await _s1RepSave(nb, all, cursor);
+    _s1RepUnsaved.clear(); if(st) st.mem=null;
+    return true;
+  }catch(e){
+    puts.forEach(([k,e2])=>_s1RepUnsaved.set(k,e2)); _s1RepFailAt=Date.now();
+    if(st){ st.mem={since:(st.mem&&st.mem.since)||Date.now(), n:_s1RepUnsaved.size, why:String((e&&(e.name||e.message))||e).slice(0,80)}; }
+    console.warn('S1 read: the replica could not be saved; carrying on in memory',e);
+    return false;
+  }
+}
 /* The remote DB, assembled from the WHOLE replica. Each array sorted by
    (o, key); a rec with no `o` (v04.88) sorts after those with one, by key.
    `gone` recs are left out; the head supplies every non-array key and its
@@ -35268,6 +35299,8 @@ function _s1RdOff(st, reason, e){
   if(e) st.err={code:(e&&e.code)||'error', at:Date.now(), message:String((e&&e.message)||e).slice(0,200)};
   console.warn('S1 read off:',reason,e||'');
   if(reason==='permission-denied') _s1DenySchedule();
+  /* v06.22 · J206 — a start that failed, or a device copy that could not be opened, is tried again (it used to stay off for the page) */
+  if(reason==='start-failed'||reason==='no-indexeddb'){ clearTimeout(_s1RdTimer); _s1RdTimer=setTimeout(()=>{ const c=getSyncConfig(); if(c&&_syncFsDb&&!(_s1Stat.rd&&_s1Stat.rd.on)) _s1ReadStart(c); },window.__s1OffRetryMs||60000); }
   /* v04.90 — a reader that is off for good can no longer stand in for the blob:
      main docs this device skipped (see _s1CanSkipBlob) are read after all. */
   if(st.perm){ _lastAppliedVer=0; setTimeout(()=>{ try{ if(_syncDocRef&&_syncLastMd) _pullRemote(_syncDocRef,_syncLastMd); }catch(x){} },0); }
@@ -35404,8 +35437,11 @@ async function _s1OnSnap(gen, snap, nbRef, paging){   /* paging (v05.97 · J176)
   let hold=skipMin; _s1RdPending.forEach(a=>{ if(a<hold) hold=a; });
   const base=Math.max(rep.cursor, maxAt?Math.min(maxAt-_S1_OVERLAP_MS, hold-1):0);
   if(!puts.length&&base===rep.cursor&&hold===Infinity){ if(!paging) _s1RdCaught=true; return; }
-  try{ await _s1RepSave(nb, puts, base); }
-  catch(e){ _s1ReadStop(); _s1RdOff(st,'replica-not-writable',e); return; }
+  /* v06.22 · J206 — a replica that cannot be SAVED (the device's storage full, a moment's failure) no longer switches the reader off for the
+     page: that left a device sending (the old way) but never receiving again, with nothing on screen ("Quick Links" differed on three devices).
+     The reader carries on in memory; what could not be saved is kept in _s1RepUnsaved and saved with the next batch (at most one try a minute
+     while it fails). The cursor on disk moves only with a save that holds every record before it, so a reload reads again what was missed. */
+  await _s1RepSaveOrHold(nb, puts, base, st);
   if(gen!==_s1RdGen) return;
   rep.cursor=base; st.cursor=base;
   const m=_s1Map&&_s1MapNb===nb?_s1Map:await _s1MapLoad(nb).catch(()=>null);
@@ -35521,7 +35557,7 @@ function _s1DiagText(){
   }
   { const pt=_s1PagingText(); if(pt) return 'on · '+pt+' · '+r.records.toLocaleString('en-US')+' records held'+(_s1Stat.rdHeld?' · '+_s1Stat.rdHeld.why:''); }   /* v05.97 · J176 */
   return 'on · '+r.records.toLocaleString('en-US')+' records · last received '+_syncAgo(r.lastRecv)+(r.err?(' · last error: '+r.err.code):'')+(_s1Plan()==='recs'?' · whole-notebook copy: off':' · whole-notebook copy: on')
-    +(_s1Stat.rdHeld?' · '+_s1Stat.rdHeld.why:'')+(r.reread?(' · reading everything again since '+_syncAgo(r.reread.at)+(r.reread.auto?' (automatic: this device held '+r.reread.was+')':'')+(_s1RdCaught?' — done':' — in progress')):'');
+    +(_s1Stat.rdHeld?' · '+_s1Stat.rdHeld.why:'')+(r.mem?' · the cloud copy on this device could not be saved ('+r.mem.why+'): '+r.mem.n+' records held in memory, receiving goes on':'')+(r.reread?(' · reading everything again since '+_syncAgo(r.reread.at)+(r.reread.auto?' (automatic: this device held '+r.reread.was+')':'')+(_s1RdCaught?' — done':' — in progress')):'');
 }
 
 /* ── Push scheduling ──────────────────────────────────────────────────────
