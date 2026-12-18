@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.21">
+<meta name="app-version" content="06.22">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4561,7 +4561,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.21</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.22</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
@@ -33382,7 +33382,16 @@ function _swTryNow(){
     if(_fbRetryFns.length)_fbRetryNow();
     else{ const sc=getSyncConfig(); if(sc&&sc.firebaseConfig&&!_syncFsDb)initSync(sc); else if(_syncFsDb&&typeof syncNow==='function')syncNow(); }
   }catch(e){ console.warn('retry',e); }
+  try{ const r=_s1Stat.rd, c=getSyncConfig(); if(r&&!r.on&&c&&_syncFsDb) _s1ReadStart(c); }catch(e){}   /* v06.22 · J206 — and the reader, if it is off */
   const t=document.querySelector('#sw-banner .sw-tx'); if(t)t.textContent='⟳ Trying…';
+}
+var _s1RecvBad=0;
+function _s1RecvWhy(){
+  const sc=getSyncConfig(), r=_s1Stat&&_s1Stat.rd;
+  if(!(sc&&sc.firebaseConfig)||!_syncFsDb||!_dbLoaded||!r||!_s1Eligible()) return '';
+  if(r.on) return (_s1RdCaught||_s1PagingText())?'':'it has not caught up with the cloud yet';
+  if(r.reason==='permission-denied') return '';   /* the refusal has its own words (the dot, the Cloud Sync window) */
+  return 'its cloud reader is off ('+(r.reason||'not started')+')';
 }
 function _swTick(){
   try{
@@ -33390,6 +33399,10 @@ function _swTick(){
     const lim=typeof window.__swMs==='number'?window.__swMs:180000;
     const hw=_s1HeldText();   /* v05.96 · J175 — a held write is named at once, not after 3 minutes */
     if(hw&&navigator.onLine!==false&&sc&&sc.firebaseConfig){ if(!_swDismissed)_swShow(true,'☁ '+hw); return; }
+    /* v06.22 · J206 — a device that SENDS but does not RECEIVE (its per-note reader off, or never caught up) used to look "Live": the dot follows the
+       pushes. Named after the same 3 minutes, with what is wrong; ⟳ Try now starts the reader again. */
+    const rw=_s1RecvWhy(); if(rw){ if(!_s1RecvBad) _s1RecvBad=Date.now(); } else _s1RecvBad=0;
+    if(rw&&navigator.onLine!==false&&document.visibilityState==='visible'&&Date.now()-_s1RecvBad>=lim){ if(!_swDismissed)_swShow(true,'☁ This device has not received changes from your other devices since '+_swHm(_s1RecvBad)+' — '+rw); return; }
     const ok=!!(sc&&sc.firebaseConfig)&&_dbLoaded&&navigator.onLine!==false&&document.visibilityState==='visible'&&_swState!=='live'&&_swState!=='busy';
     if(!ok||Date.now()-_swLive<lim){
       /* not stuck (or not countable right now): nothing shown; an open episode stays open until Live */
@@ -34527,26 +34540,44 @@ async function _s1Exec(nbId, snap, xo){
   const mk='s1:'+nbId;
   const m=await _s1MapLoad(nbId);
   if(!m){ _s1Redirty(snap); _s1Disable(window.indexedDB?'map-not-persistable':'no-indexeddb'); return {ineligible:true}; }
+  let held=null;   /* v06.23 — unknown keys the server has not been asked about yet (today's reads ran out): never written unchecked */
   const nb=_syncFsDb.collection('notebooks').doc(nbId);
   const recsC=nb.collection('recs'), partsC=nb.collection('recparts');
   /* v05.96 · J175 (C) — a big unknown set (this device's sig map lacks > _S1_BIGUNKNOWN of the snapshot's keys) is checked against the SERVER before it is written,
      once per page load, same code as ☁ Send everything (no confirm). Only the keys the cloud already holds with the same sig are marked known; the rest is written as today. */
   if(!xo.noCheck&&_s1ChkNb!==nbId&&!(m.chkAt&&Date.now()-m.chkAt<_S1_CHK_AGAIN_MS)){   /* checked in the last 12 h: what is still unknown is what the cloud lacked; a reload must not read the whole cloud again (about 28,000 reads, the free limit is ~50,000 a day) */
-    let unk=0; snap.forEach((r,key)=>{ if(m.s[key]===undefined) unk++; });
+    if(_s1CheckedNb!==nbId){ _s1CheckedNb=nbId; _s1Checked=new Set(); }
+    const unkKeys=[]; snap.forEach((r,key)=>{ if(m.s[key]===undefined&&!_s1Checked.has(key)) unkKeys.push(key); });
+    const unk=unkKeys.length;
     if(unk>(window.__s1BigUnknown!=null?window.__s1BigUnknown:_S1_BIGUNKNOWN)){
-      let cloud;
-      try{ cloud=await _s1CloudCheck(nbId,snap.size,'auto',unk); }
-      catch(err){ if(err&&err.budget){ _bgPause('r','check'); _s1Redirty(snap); return {gated:true}; } throw err; }   /* v05.97 · J176 — the daily share is used: wait for the reset rather than write it all unchecked */
-      _s1ApplyCheck(m,snap,cloud,false); _s1ChkNb=nbId; m.chkAt=Date.now();
+      /* v06.23 · J206 round 2 — the owner's tablet: "reads 30,000 of 30,000 · Paused", Zabs "last sent —", last sync 31 days ago. A budget refusal here used to
+         write NOTHING (not even the head, where the Zabs ride), on every push, all day; and a cloud bigger than one day's reads could never be checked at all.
+         Now: when the whole cloud does not fit today's reads (or most keys are known), only the UNKNOWN keys are asked for, one by one, and what was asked
+         stays asked for this page load (_s1Checked), so the check moves forward across days; a key not asked yet is HELD (not written unchecked), and
+         everything else — the head, every key this device's map already knows — is written as usual. */
+      await _bgLoad();
+      const cl=(_bg&&_bg.cn)||snap.size, whole=unk*2>cl&&_bgRoom('r')>=cl+300;
+      let cloud=null, checked=null, all=true;
+      try{
+        if(whole){ cloud=await _s1CloudCheck(nbId,snap.size,'auto',unk); }
+        else { const k=await _s1KeyCheck(nbId,unkKeys); cloud=k.cloud; checked=k.checked; all=k.all; }
+      }
+      catch(err){ if(!(err&&err.budget)) throw err; all=false; cloud=null; }
+      if(cloud) _s1ApplyCheck(m,snap,cloud,false);
+      if(checked) checked.forEach(k=>_s1Checked.add(k));
+      if(all){ _s1ChkNb=nbId; m.chkAt=Date.now(); _s1Checked=new Set(); }   /* a finished check is in the map now; the "asked" list is only for a check still moving forward */
+      else { _bgPause('r','check'); held=new Set(); unkKeys.forEach(k=>{ if(m.s[k]===undefined&&!_s1Checked.has(k)) held.add(k); }); _s1HeldNew(held); _s1Chk.held=held.size; }
       try{ await _idbPut(mk,m); }catch(err){ err.s1disable=true; throw err; }
       if(!_s1Eligible()||!_s1WriteGate()){ _s1Redirty(snap); _s1KickSoon(); return {gated:true}; }
       if(snap.seq!==_s1MergeSeq){ try{ _stampRecordTouches(); }catch(e){} _s1Redirty(snap); snap=_s1TakeSnap(); }
     }
   }
+  if(!held) _s1Chk.held=0;
   const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
   const utf8=s=>new TextEncoder().encode(s).length;
   const work=[];
-  snap.forEach((r,key)=>{ if(m.s[key]!==r.sig) work.push([key,r]); });
+  snap.forEach((r,key)=>{ if(m.s[key]!==r.sig&&!(held&&held.has(key))) work.push([key,r]); });
+  if(held&&held.size&&snap.partial) held.forEach(k=>{ if(snap.has(k)) _s1Dirty.keys.add(k); });   /* still to be checked: kept for the next run (a full snapshot holds them anyway) */
   if(snap.partial){
     /* named by the sweep (a record that left one of the watched arrays) … */
     snap.goneKeys.forEach(key=>{ if(!snap.has(key)&&m.s[key]!==undefined&&m.s[key]!=='gone') work.push([key,null]); });
@@ -34751,6 +34782,24 @@ async function _s1RepSave(nb, puts, cursor){
     });
   }
 }
+/* v06.22 · J206 — save a batch with everything an earlier failed save left behind; on failure keep it all in memory (the reader goes on). */
+var _s1RepUnsaved=new Map(), _s1RepUnsavedNb=null, _s1RepFailAt=0;
+async function _s1RepSaveOrHold(nb, puts, cursor, st){
+  if(_s1RepUnsavedNb!==nb){ _s1RepUnsaved=new Map(); _s1RepUnsavedNb=nb; }
+  if(_s1RepUnsaved.size&&Date.now()-_s1RepFailAt<(window.__s1RepRetryMs!=null?window.__s1RepRetryMs:60000)){ puts.forEach(([k,e])=>_s1RepUnsaved.set(k,e)); return false; }
+  let all=puts;
+  if(_s1RepUnsaved.size){ const mm=new Map(_s1RepUnsaved); puts.forEach(([k,e])=>mm.set(k,e)); all=[...mm]; }
+  try{
+    await _s1RepSave(nb, all, cursor);
+    _s1RepUnsaved.clear(); if(st) st.mem=null;
+    return true;
+  }catch(e){
+    puts.forEach(([k,e2])=>_s1RepUnsaved.set(k,e2)); _s1RepFailAt=Date.now();
+    if(st){ st.mem={since:(st.mem&&st.mem.since)||Date.now(), n:_s1RepUnsaved.size, why:String((e&&(e.name||e.message))||e).slice(0,80)}; }
+    console.warn('S1 read: the replica could not be saved; carrying on in memory',e);
+    return false;
+  }
+}
 /* The remote DB, assembled from the WHOLE replica. Each array sorted by
    (o, key); a rec with no `o` (v04.88) sorts after those with one, by key.
    `gone` recs are left out; the head supplies every non-array key and its
@@ -34885,7 +34934,44 @@ async function _s1ResendAll(auto){
    B/C: `_s1CloudCheck` pages recs from the server (300 a page, id order, a yield between pages); `_s1ApplyCheck` marks as known (m.s) ONLY a key whose server sig
    equals the snapshot's, and (resend) forgets the rest. A record in pieces is compared by its head doc's sig; the pieces are not read. Nothing is ever deleted. */
 const _S1_STALL_MS=45000, _S1_BIGUNKNOWN=500, _S1_CHK_AGAIN_MS=12*3600000;   /* _S1_CHK_AGAIN_MS — review: the automatic check runs at most once in 12 h per device (m.chkAt in the sig map) */
-let _s1ChkNb=null;
+let _s1ChkNb=null, _s1Checked=new Set(), _s1CheckedNb=null;
+const _s1PageT0=Date.now();
+/* v06.23 — a record created or changed on this device since the page opened (a new note, a Trash entry, a deletion mark) is never held: it is this
+   device's own news, and the other devices need it now. Only older records the map does not know wait for the check. */
+function _s1RecT(x){ let t=0; ['updatedAt','deletedAt','createdAt'].forEach(f=>{ const v=x[f]; const n=typeof v==='number'?v:(typeof v==='string'?Date.parse(v):0); if(n>t) t=n; }); return t; }
+function _s1HeldNew(held){
+  const T0=_s1PageT0-60000, idx={};
+  held.forEach(k=>{
+    const i=k.indexOf('~'); if(i<0) return; const c=k.slice(0,i), arr=DB[c]; if(!Array.isArray(arr)) return;
+    let mp=idx[c]; if(!mp){ mp=idx[c]=new Map(); arr.forEach(x=>{ if(x&&x.id!=null) mp.set(String(x.id),x); }); }
+    let id; try{ id=decodeURIComponent(k.slice(i+1)); }catch(e){ return; }
+    const x=mp.get(id); if(x&&_s1RecT(x)>=T0) held.delete(k);
+  });
+}
+/* v06.23 · J206 round 2 — asks the server for named keys only (one read each, 20 at a time), within today's share of reads. Returns {cloud, checked, all}:
+   `checked` = every key the server answered for (present or not), `all` = every key was asked. Stops quietly (all:false) when the share runs out. */
+async function _s1KeyCheck(nb,keys){
+  const C=_s1Chk; C.active=true; C.done=0; C.total=keys.length; C.mode='auto'; C.unk=keys.length; C.err=null; C.at=Date.now();
+  const cloud=new Map(), checked=new Set(); let all=true;
+  try{
+    const recsC=_syncFsDb.collection('notebooks').doc(nb).collection('recs');
+    await _bgLoad();
+    for(let i=0;i<keys.length;i+=20){
+      const part=keys.slice(i,i+20);
+      if(_bgRoom('r')<part.length){ all=false; break; }
+      const got=await Promise.all(part.map(k=>recsC.doc(k).get({source:'server'})));
+      _s1ReadOkNote(); _bgAdd('r',part.length);
+      got.forEach((d,j)=>{ checked.add(part[j]); if(d.exists){ const x=d.data()||{}; cloud.set(part[j],{sig:x.sig,gone:!!x.gone,g:x.g,n:x.n}); } });
+      C.done+=part.length;
+      await _yieldTask();
+    }
+  }catch(e){
+    _s1ReadFailNote(e);
+    C.err=String((e&&(e.message||e.code))||e).slice(0,160); throw new Error('the cloud could not be read ('+C.err+')');
+  }
+  finally{ C.active=false; }
+  return {cloud:cloud, checked:checked, all:all};
+}
 const _s1Chk={active:false,done:0,total:0,mode:'',unk:0,err:null,at:0};
 function _s1ResetTime(now){
   now=now||Date.now();
@@ -35070,13 +35156,33 @@ async function _s1PagedRead(cfg, gen, nbRef, recsC, st){
      remove a note this device holds whose live rec is in a later page. A fresh device has nothing to lose, and shows what has arrived so far. */
   let mk0=null; try{ mk0=await _idbGet('s1page:'+nb); }catch(e){}
   const fresh=(mk0&&typeof mk0==='object'&&'fresh' in mk0)?!!mk0.fresh:_s1OwnCount()===0;
-  pg.fresh=fresh; pg.pages=0; pg.hist=[[Date.now(),0]]; pg.mergeAt=Date.now(); pg.mergePg=0; _frKeepCheck(pg); _frPaint();
-  try{ await _idbPut('s1page:'+nb,{at:Date.now(),fresh:fresh}); }catch(e){}
+  const rr=(mk0&&typeof mk0==='object'&&'rr' in mk0)?!!mk0.rr:rep.map.size>0;   /* v06.23 — a RE-read: this device's copy already held records when the read began (kept across a reload) */
+  pg.fresh=fresh; pg.rr=rr; pg.pages=0; pg.hist=[[Date.now(),0]]; pg.mergeAt=Date.now(); pg.mergePg=0; _frKeepCheck(pg); _frPaint();
+  try{ await _idbPut('s1page:'+nb,{at:Date.now(),fresh:fresh,rr:rr}); }catch(e){}
   let last=null, fails=0; const PN=window.__s1Page>0?(window.__s1Page|0):_S1_PAGE;   /* v06.04 · J188 — test hook for the page size */
   const fin=(whole)=>{ if(!whole&&!fresh) return; if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true; };
   for(;;){
     if(gen!==_s1RdGen){ pg.active=false; return false; }
-    if(_bgRoom('r')<=0){ pg.active=false; _bgPause('r','page'); fin(); _frPaint(); return false; }
+    if(_bgRoom('r')<=0){
+      pg.active=false; _bgPause('r',(!fresh&&rr&&rep.map.size)?'reread':'page');   /* 'reread': not the "reading your notebook" card — this device has its notebook */
+      /* v06.23 · J206 round 2 — a device that already HOLDS its notebook (not `fresh`) and is reading the cloud AGAIN (`rr`: its copy held records when this read began; a first read keeps waiting) (an automatic check, or a replica found
+         short) used to stop here and stay "not caught up" until the reset: nothing written, nothing received, every day (the owner's tablet, 31 days). Now the
+         re-read is put aside: the cursor goes back to where this device's copy already reached (the newest record it holds), the whole replica is merged as
+         before the re-read began, and the ordinary listener carries on from there. The re-read only ever ADDED records, so nothing is lost by stopping it. */
+      if(!fresh&&rr&&rep.map.size){
+        let hw=0; rep.map.forEach(e=>{ if(e&&e.at>hw) hw=e.at; });
+        const c2=Math.max(rep.cursor, hw-_S1_OVERLAP_MS);
+        await _s1RepSaveOrHold(nb,[],c2,st);
+        if(gen!==_s1RdGen) return false;
+        rep.cursor=c2; st.cursor=c2; pg.cut=Date.now();
+        try{ await _idbPut('s1page:'+nb,null); }catch(e){}
+        if(_s1Auto.state==='reading'){ _s1Auto.state='paused'; st.pass=null; }
+        if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true;
+        _frPaint();
+        return true;
+      }
+      fin(); _frPaint(); return false;
+    }
     const c=rep.cursor, s=Math.floor(c/1000);
     let q=recsC.where('at','>',new firebase.firestore.Timestamp(s, Math.max(0,Math.round((c-s*1000)*1e6)))).orderBy('at').limit(PN);
     if(last) q=q.startAfter(last);
@@ -35150,6 +35256,7 @@ function _s1ChkText(){
   const C=_s1Chk;
   if(C.active) return C.mode==='auto'?('Checking the cloud before sending '+C.unk.toLocaleString('en-US')+' records ('+Math.min(C.done,C.total).toLocaleString('en-US')+' of '+C.total.toLocaleString('en-US')+')'):('Checking '+Math.min(C.done,C.total).toLocaleString('en-US')+' of '+C.total.toLocaleString('en-US')+' in the cloud');
   if(C.err) return 'could not read the cloud ('+C.err+')';
+  if(C.held) return C.held.toLocaleString('en-US')+' records this device holds are not checked against the cloud yet (today’s share of reads is used); they are checked and sent after '+_s1ResetTime(_bgNow())+' — everything else is sent as usual';   /* v06.23 */
   return C.at?'done '+_syncAgo(C.at):'not needed yet';
 }
 function _s1WritesText(){ const h=_s1Stat.held; return h?(h.why+' (since '+_swHm(h.since)+')'):'accepted'; }
@@ -35219,6 +35326,7 @@ async function _s1AutoCheck(){
     if(miss*3<pick.length){ A.state='ok'; return; }
     /* v05.97 · J176 (B) — the whole cloud is re-read at most once in _S1_CHK_AGAIN_MS per device (m.chkAt, which a re-read sets too); inside it the verdict is only written down */
     if(m&&m.chkAt&&Date.now()-m.chkAt<_S1_CHK_AGAIN_MS){ A.state='skipped'; A.skipAt=m.chkAt; return; }
+    await _bgLoad(); if(_bgRoom('r')<Math.max(own,(_bg&&_bg.cn)||0)+300){ A.state='budget'; return; }   /* v06.23 — a count that cannot finish today is not started: it would spend the reads the sending check needs */
     if(m){ m.chkAt=Date.now(); try{ await _idbPut('s1:'+nb,m); }catch(e){} }
     A.state='reading'; rd.pass={live:new Set(),snaps:0};
     _s1ReReadDone.add(nb); rd.reread={at:Date.now(), was:rd.records||0, auto:true, why:'checking what the cloud holds'};
@@ -35229,7 +35337,7 @@ async function _s1AutoCheck(){
 function _s1AutoText(){
   const A=_s1Auto;
   if(!A.state||A.state==='idle') return 'not yet';
-  const m={small:'not needed (a small notebook)',probing:'checking…',reading:'reading the cloud once to count (the cloud lacked some)',sending:'sending what the cloud lacked',sent:'the cloud lacked records; sent',paused:(_s1Stat.big?_s1Stat.big.why:'paused'),skipped:'the spot check found records missing in the cloud; not read again (checked '+_syncAgo(A.skipAt)+'; the next full check is allowed 12 hours after the last)',ok:'the cloud holds enough','send-failed':'could not send','gave-up':'could not check'};
+  const m={small:'not needed (a small notebook)',probing:'checking…',reading:'reading the cloud once to count (the cloud lacked some)',sending:'sending what the cloud lacked',budget:'the spot check found records missing in the cloud; not counted today (not enough of today’s reads left) — the missing ones are checked and sent one by one',sent:'the cloud lacked records; sent',paused:(_s1Stat.big?_s1Stat.big.why:'paused'),skipped:'the spot check found records missing in the cloud; not read again (checked '+_syncAgo(A.skipAt)+'; the next full check is allowed 12 hours after the last)',ok:'the cloud holds enough','send-failed':'could not send','gave-up':'could not check'};
   return (m[A.state]||A.state)+(A.cloud!=null&&A.own!=null?' — cloud '+A.cloud.toLocaleString('en-US')+' of '+A.own.toLocaleString('en-US')+' notes+folders':'')+(A.how?' ['+A.how+']':'');
 }
 /* why may this device not write yet? '' when it may. Plain words for Diagnostics and the dot. */
@@ -35268,6 +35376,8 @@ function _s1RdOff(st, reason, e){
   if(e) st.err={code:(e&&e.code)||'error', at:Date.now(), message:String((e&&e.message)||e).slice(0,200)};
   console.warn('S1 read off:',reason,e||'');
   if(reason==='permission-denied') _s1DenySchedule();
+  /* v06.22 · J206 — a start that failed, or a device copy that could not be opened, is tried again (it used to stay off for the page) */
+  if(reason==='start-failed'||reason==='no-indexeddb'){ clearTimeout(_s1RdTimer); _s1RdTimer=setTimeout(()=>{ const c=getSyncConfig(); if(c&&_syncFsDb&&!(_s1Stat.rd&&_s1Stat.rd.on)) _s1ReadStart(c); },window.__s1OffRetryMs||60000); }
   /* v04.90 — a reader that is off for good can no longer stand in for the blob:
      main docs this device skipped (see _s1CanSkipBlob) are read after all. */
   if(st.perm){ _lastAppliedVer=0; setTimeout(()=>{ try{ if(_syncDocRef&&_syncLastMd) _pullRemote(_syncDocRef,_syncLastMd); }catch(x){} },0); }
@@ -35404,8 +35514,11 @@ async function _s1OnSnap(gen, snap, nbRef, paging){   /* paging (v05.97 · J176)
   let hold=skipMin; _s1RdPending.forEach(a=>{ if(a<hold) hold=a; });
   const base=Math.max(rep.cursor, maxAt?Math.min(maxAt-_S1_OVERLAP_MS, hold-1):0);
   if(!puts.length&&base===rep.cursor&&hold===Infinity){ if(!paging) _s1RdCaught=true; return; }
-  try{ await _s1RepSave(nb, puts, base); }
-  catch(e){ _s1ReadStop(); _s1RdOff(st,'replica-not-writable',e); return; }
+  /* v06.22 · J206 — a replica that cannot be SAVED (the device's storage full, a moment's failure) no longer switches the reader off for the
+     page: that left a device sending (the old way) but never receiving again, with nothing on screen ("Quick Links" differed on three devices).
+     The reader carries on in memory; what could not be saved is kept in _s1RepUnsaved and saved with the next batch (at most one try a minute
+     while it fails). The cursor on disk moves only with a save that holds every record before it, so a reload reads again what was missed. */
+  await _s1RepSaveOrHold(nb, puts, base, st);
   if(gen!==_s1RdGen) return;
   rep.cursor=base; st.cursor=base;
   const m=_s1Map&&_s1MapNb===nb?_s1Map:await _s1MapLoad(nb).catch(()=>null);
@@ -35521,7 +35634,7 @@ function _s1DiagText(){
   }
   { const pt=_s1PagingText(); if(pt) return 'on · '+pt+' · '+r.records.toLocaleString('en-US')+' records held'+(_s1Stat.rdHeld?' · '+_s1Stat.rdHeld.why:''); }   /* v05.97 · J176 */
   return 'on · '+r.records.toLocaleString('en-US')+' records · last received '+_syncAgo(r.lastRecv)+(r.err?(' · last error: '+r.err.code):'')+(_s1Plan()==='recs'?' · whole-notebook copy: off':' · whole-notebook copy: on')
-    +(_s1Stat.rdHeld?' · '+_s1Stat.rdHeld.why:'')+(r.reread?(' · reading everything again since '+_syncAgo(r.reread.at)+(r.reread.auto?' (automatic: this device held '+r.reread.was+')':'')+(_s1RdCaught?' — done':' — in progress')):'');
+    +(_s1Stat.rdHeld?' · '+_s1Stat.rdHeld.why:'')+(r.mem?' · the cloud copy on this device could not be saved ('+r.mem.why+'): '+r.mem.n+' records held in memory, receiving goes on':'')+(r.reread?(' · reading everything again since '+_syncAgo(r.reread.at)+(r.reread.auto?' (automatic: this device held '+r.reread.was+')':'')+(_s1RdCaught?' — done':' — in progress')):'');
 }
 
 /* ── Push scheduling ──────────────────────────────────────────────────────

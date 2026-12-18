@@ -11865,3 +11865,32 @@ Review fixes (ABR, PR #363): the typing layout now turns on only after a real ta
 ## v06.21 — J205 (issue #365): block 60 repaired, no app change
 
 60c "a tap outside closes it": the phone's fixed point (200,80) touch-snapped to 🔍 after v06.12 (J198) moved the header buttons, so global search opened and covered the Zab bar. The point is now found at run time (outside `#jeb-panel`, ≥ 24 px from any control), and the check asserts no other surface opened. `--only=60`: 206/206 at 390 / 820 / 1440; 60d–60l pass unchanged.
+
+## v06.22 — J206: a device that stopped receiving now keeps receiving, and says so (18 Dec 2026, built by the Architect)
+
+The owner's three screenshots (phone, tablet, computer) showed three different "Quick Links" Zabs: on the tablet "Quick LINKS/ RESOURCES · 71" with 12 Zabs inside and "Shopping/ BUY/ Bazar · 8"; on the phone and the computer "Quick Links · 30" with 6 inside and Shopping / Buy as two Zabs. All three said they were synced.
+
+**What was measured.** A new three-device check (`tools/zab-sync-j206.mjs`) has the tablet rename Quick Links, move Zabs into it, add Zabs and items, and merge Shopping and Buy (items moved, one Zab deleted, the other renamed), while the phone and the computer edit at the same time, all pushes automatic. With every device's per-note reader running, all three agree, including when the tablet's page is closed straight after, and with a head over 700 KB (`--pad=900000`). The head and merge logic (`_zhHeadBehind`, `mergeDB`, the Zab writers' stamps) are correct.
+
+**What was wrong.** A device whose per-note reader stopped went on SENDING but never RECEIVED again for the rest of the page, and looked "Live", because the dot follows the pushes:
+- `_s1OnSnap`: a replica batch that could not be SAVED (a full device, a moment's failure) called `_s1RdOff('replica-not-writable')`, a "permanent" off: the device then wrote only the whole-notebook blob, and the other devices write only per-note records, so nothing of theirs reached it.
+- `_s1RdOff('start-failed')` / `'no-indexeddb'` were never retried.
+- Nothing on screen said so.
+
+**The fix.**
+- The reader goes on in memory when a save fails (`_s1RepSaveOrHold`): what could not be saved is kept in `_s1RepUnsaved` and saved with a later batch (one try a minute while it fails, `__s1RepRetryMs`). The cursor on disk moves only with a save that holds every record before it, so a reload reads again what was missed. 🩺 "Per-note copy" says "… could not be saved (reason): N records held in memory, receiving goes on".
+- A reader off after a failed start, or a device copy that could not be opened, starts again after 60 s (`__s1OffRetryMs`); ⟳ Try now on the sync bar also starts it.
+- The sync bar (`_swTick`) names a device that sends but does not receive, after the same 3 minutes: "☁ This device has not received changes from your other devices since h:mm — its cloud reader is off (reason)" / "it has not caught up with the cloud yet" (`_s1RecvWhy`; a paged first read in progress and a refused read already have their own words).
+
+**Not done, and why.** It is not yet proved that this is what the owner's devices hit: the 🩺 Diagnostics rows "Zabs", "Per-note copy" and "Cloud reads" from each device will say. If one shows a reader that is on and caught up and still differs, that is a new finding and a new round. Zabs still ride in the head doc (`_head~0`), not as one record each (backlog).
+
+**Round 2 (same version, before release), from the owner's tablet Diagnostics ("Big jobs today: reads 30,000 of 30,000 · Paused"; "Zabs: here 49 Zabs, 114 items · last sent —"; "Per-note copy: on · 32,657 records · last received never"; last successful sync 31 days ago).** The tablet was the stuck device, with two locks, both from v05.96/v05.97 (J175/J176):
+- `_s1Exec`: when this device's map did not know more than 500 of its records, every push first read the WHOLE cloud (~30,000 reads); when today's share of reads was used, the push wrote NOTHING, not even the head (`_head~0`, where the Zabs ride), on every push, all day. And a cloud bigger than one day's share (30,000) could never be checked at all, so it never ended.
+- `_s1PagedRead`: a device that already holds its notebook, re-reading the cloud (the automatic check, or a replica found short), that ran out of reads half-way stayed "not caught up" (`_s1RdCaught` false): the write gate shut, nothing received, until the reset; and the next day's re-read used the share again.
+
+**The fix.**
+- `_s1Exec`: the whole cloud is read only when it fits today's reads and most keys are unknown; otherwise only the UNKNOWN keys are asked, one read each, 20 at a time (`_s1KeyCheck`), and what was asked stays asked for the page load (`_s1Checked`), so the check moves forward across days. A key not asked yet is HELD (never written unchecked); everything else goes out as usual: the head, every key the map knows, and every record created or changed since the page opened (`_s1HeldNew`: `updatedAt`/`deletedAt`/`createdAt` ≥ page start − 1 min, so a new note, a Trash entry and a deletion mark are never held). 🩺 "Checking the cloud" says "N records … are not checked against the cloud yet (today's share of reads is used) …".
+- `_s1PagedRead`: on running out, a device that is not `fresh` puts the re-read aside: the cursor goes back to the newest record its copy holds (− the 2 s overlap), the marker `s1page:<nb>` is cleared, the whole replica is merged as before, and the ordinary listener carries on. The pause is `'reread'`, not `'page'`, so no "Reading your notebook" card. A `fresh` device (nothing of its own) still waits, as before: a partial notebook must never reach the cloud.
+- `_s1AutoCheck`: the counting re-read is not started when today's reads cannot cover it (state `budget`).
+
+Check: block 176, `tools/zab-sync-j206.mjs` (22 rows; 176d = no reads left, unknown notes: the Zabs and a deletion still reach the other devices, the unknown notes are held and checked once reads are allowed; 176e = a re-read cut short: the reader is caught up, receives and sends. On v06.21 176b, 176d and 176e fail).
