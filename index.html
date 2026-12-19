@@ -34683,6 +34683,88 @@ function _s1WriteGate(){
    (the reader has not caught up: nothing written, the snapshot goes back into the
    dirty set) or {written:n}. Errors propagate: _s1Run() swallows them, the awaited
    _s1Write() does not. */
+/* ── v07.00 · J208 R1 — the per-note cloud copy in PACKS (OFF by default; `_pkOn()` is the ONE switch) ────────────────────────────────────────────
+   Since v04.88 every record is one Firestore doc, so a whole read costs one read per record (~33,000 of the ~50,000 free reads a day) and an import of N notes
+   costs N writes here and N reads on every other device. A pack is `notebooks/{nb}/packs/{p}`, p = 'h' (the head, `_head~0`) or '0'…'255' = `_pkOf(key)`; its body is
+   {z: Bytes(gzip(JSON {<key>: <rec body>})) | j: JSON string (no CompressionStream), n: records, at: server time, b: build, v: 1}. A <rec body> is EXACTLY what a `recs`
+   doc holds ({c,id,sig,o,j|n+g,gone,ver,b}), so _s1OnSnap's rules apply per record unchanged. The cost then depends on the number of packs, not of notes.
+   Writer: one transaction per touched pack. Reader: a `packs` listener + a paged first read, a cursor of its own (`pcursor|<nb>`), the SAME replica and merge as `recs`.
+   `recs` and the blob are never deleted. A new writer of a pack goes through `_pkWriteAll`; never put a record in a pack without its `sig`. */
+const _PK_N=256, _PK_MAX=900000, _PK_PAGE=50;
+let _s1Cnt={rr:0,rp:0,wr:0,wp:0,since:Date.now()};   /* cloud reads / writes the sync made this session: recs vs packs (🩺) */
+function _pkOn(){ return !!window.__pkOn; }
+function _pkOf(key){
+  if(key==='_head~0') return 'h';
+  let h=0x811c9dc5; const s=String(key);
+  for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; }   /* FNV-1a over UTF-16 units: stable on every device and every load */
+  return String(h%_PK_N);
+}
+async function _pkStream(u8,kind){
+  const cs=new (kind==='z'?CompressionStream:DecompressionStream)('gzip'), w=cs.writable.getWriter();
+  w.write(u8); w.close();
+  return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+}
+async function _pkEnc(recs){
+  const json=JSON.stringify(recs), n=Object.keys(recs).length;
+  if(window.__pkNoCS||typeof CompressionStream==='undefined') return {j:json, n:n};
+  const z=await _pkStream(new TextEncoder().encode(json),'z');
+  return {z:firebase.firestore.Blob.fromUint8Array(z), n:n};
+}
+async function _pkDec(d){
+  if(d.j!=null) return JSON.parse(d.j);
+  const u8=(d.z&&typeof d.z.toUint8Array==='function')?d.z.toUint8Array():null;
+  if(!u8) throw new Error('pack has no body');
+  if(window.__pkNoCS||typeof DecompressionStream==='undefined') throw new Error('this browser cannot unpack a compressed pack');
+  return JSON.parse(new TextDecoder().decode(await _pkStream(u8,'d')));
+}
+function _pkSize(e){ return e.j!=null?new TextEncoder().encode(e.j).length:(e.z?e.z.toUint8Array().length:0); }
+/* Write every changed key of `work` ([key, rec|null]) into its packs, one transaction per pack. Returns {written, done:[{key,sig,parts?}]} progressively through `after`. */
+async function _pkWriteAll(nbId, work, xo, after){
+  const nb=_syncFsDb.collection('notebooks').doc(nbId), packsC=nb.collection('packs'), partsC=nb.collection('recparts');
+  const by=new Map(); work.forEach(w=>{ const p=_pkOf(w[0]); if(!by.has(p)) by.set(p,[]); by.get(p).push(w); });
+  let written=0, yt0=performance.now();
+  for(const [p,items] of by){
+    if(performance.now()-yt0>=_S1_SLICE_MS){ await _yieldTask(); yt0=performance.now(); }
+    if(xo.progress){ await _bgLoad(); if(_bgRoom('w')<=0) throw _bgErr('w'); }
+    const done=[];
+    const run=_syncFsDb.runTransaction(async tx=>{
+      done.length=0;
+      const ref=packsC.doc(p), s=await tx.get(ref);
+      const recs=s.exists?await _pkDec(s.data()):{};
+      const bodies=new Map();   /* inline JSON of a record, kept only to be able to spill the largest to pieces */
+      for(const [key,r] of items){
+        const ver=_newPushVer();
+        if(!r){ const i=key.indexOf('~'); recs[key]={c:key.slice(0,i), id:decodeURIComponent(key.slice(i+1)), gone:true, sig:'gone', ver:ver, b:_S2_BUILD()}; done.push({key:key,sig:'gone'}); continue; }
+        const body={c:r.c, id:r.id, sig:r.sig, ver:ver, b:_S2_BUILD()}; if(r.o!=null) body.o=r.o;
+        if(new TextEncoder().encode(r.json).length<=_S1_INLINE_MAX){ body.j=r.json; bodies.set(key,r); recs[key]=body; done.push({key:key,sig:r.sig}); }
+        else { const e={key:key,sig:r.sig}; await spill(tx,partsC,key,r,body,e); recs[key]=body; done.push(e); }
+      }
+      let enc=await _pkEnc(recs);
+      /* a pack that would pass the limit puts its largest INLINE records into recparts, as a big record does (never over 1 MiB) */
+      while(_pkSize(enc)>(window.__pkMax||_PK_MAX)){
+        let bk=null, bl=0; Object.keys(recs).forEach(k=>{ const j=recs[k].j; if(j!=null&&j.length>bl){ bl=j.length; bk=k; } });
+        if(!bk) throw new Error('a pack cannot be made small enough');
+        const b2=recs[bk], rr={c:b2.c, id:b2.id, sig:b2.sig, o:b2.o, json:b2.j}, nbody={c:b2.c, id:b2.id, sig:b2.sig, ver:b2.ver, b:b2.b}; if(b2.o!=null) nbody.o=b2.o;
+        const e=done.find(x=>x.key===bk)||{key:bk,sig:b2.sig,other:true};
+        await spill(tx,partsC,bk,rr,nbody,e); recs[bk]=nbody;
+        enc=await _pkEnc(recs);
+      }
+      tx.set(ref,Object.assign({n:enc.n, at:firebase.firestore.FieldValue.serverTimestamp(), b:_S2_BUILD(), v:1}, enc.z?{z:enc.z}:{j:enc.j}));
+    });
+    let tm; const stall=new Promise((_,rej)=>{ tm=setTimeout(()=>rej(Object.assign(new Error('the cloud did not answer'),{code:'unavailable'})),window.__s1StallMs||60000); });
+    try{ await Promise.race([run,stall]); } finally{ clearTimeout(tm); }
+    _s1Cnt.rp++; _s1Cnt.wp++; _bgAdd('r',1); _bgAdd('w',1);
+    written+=items.length;
+    if(xo.progress){ _s1Send.done+=items.length; _s1Send.at=Date.now(); }
+    await after(done);
+  }
+  return written;
+  async function spill(tx,partsC,key,r,body,e){
+    const b64=_b64enc(r.json), g=_syncNewGen(), n=Math.ceil(b64.length/_S1_PART);
+    for(let i=0;i<n;i++) tx.set(partsC.doc(key+'~'+g+'~'+i),{p:b64.slice(i*_S1_PART,(i+1)*_S1_PART), ver:body.ver});
+    delete body.j; body.n=n; body.g=g; e.parts=[g,n];
+  }
+}
 async function _s1Exec(nbId, snap, xo){
   xo=xo||{};   /* v05.89 · J159 — xo.addOnly: write records only, never a `gone`; xo.progress: report "Sending N of M" in _s1Send */
   if(!_s1Eligible()){ _s1Redirty(snap); return {ineligible:true}; }
@@ -34744,7 +34826,7 @@ async function _s1Exec(nbId, snap, xo){
     if(!nOps) return;
     const b=batch, d=done; batch=null; nOps=0; nBytes=0; done=[];
     if(xo.progress){ await _bgLoad(); if(_bgRoom('w')<=0) throw _bgErr('w'); }   /* v05.97 · J176 — Send everything keeps inside its daily share of writes; ordinary pushes are never held */
-    await _s1Commit(b,nbId);
+    await _s1Commit(b,nbId); _s1Cnt.wr+=d.length;
     if(xo.progress) _bgAdd('w',d.length);   /* v05.96 · J175 — a commit that never settles is named, never silent */
     if(xo.progress){ _s1Send.done+=d.length; _s1Send.at=Date.now(); await _yieldTask(); }
     const dels=[];
@@ -34784,6 +34866,14 @@ async function _s1Exec(nbId, snap, xo){
     if(entry) done.push(entry);
   };
   let yt0=performance.now();
+  if(_pkOn()){   /* v07.00 · J208 — packs: one transaction per touched pack; the sig map follows only a pack that committed */
+    const live=work.filter(([key,r])=>!(r&&m.s[key]===r.sig));
+    await _pkWriteAll(nbId,live,xo,async dn=>{
+      dn.forEach(e=>{ m.s[e.key]=e.sig; written++; if(e.parts) m.p[e.key]=e.parts; else delete m.p[e.key]; });
+      try{ await _idbPut(mk,m); }catch(err){ err.s1disable=true; throw err; }
+    });
+    work.length=0;
+  }
   for(const [key,r] of work){
     /* v05.26 — P4: a long list of records is handed to the SDK in slices, a macrotask between them (the rows are already built; nothing here reads DB) */
     if(performance.now()-yt0>=_S1_SLICE_MS){ await _yieldTask(); yt0=performance.now(); }
@@ -34860,7 +34950,7 @@ let _s1RdFails=new Map(), _s1RdGaveUp=new Set();
    Lives across snapshots: the cursor may never pass the oldest of them. */
 let _s1RdPending=new Map();
 let _S1_GRACE_MS=6000;   /* wait for the originating device's recs before writing back */
-let _s1Rep=null, _s1RdUnsub=null, _s1RdChain=Promise.resolve(), _s1RdGen=0, _s1RdTimer=null;
+let _s1Rep=null, _s1RdUnsub=null, _s1RdUnsubP=null, _s1RdChain=Promise.resolve(), _s1RdGen=0, _s1RdTimer=null;
 let _s1RdDbP=null, _s1KickTimer=null, _s1RecsMergeQueued=false, _s1RecsMerged=false;
 function _s1AtMs(t){ return (t&&typeof t.seconds==='number')?t.seconds*1000+(t.nanoseconds||0)/1e6:null; }
 /* v05.51 — J71: an open that never answers (seen as a phone stuck on "Per-note copy: off — starting") gives up after
@@ -34889,7 +34979,7 @@ let _S1_LOAD_STEP=500;
 async function _s1RepLoad(nb, prog){
   prog=prog||{}; prog.step='open'; prog.n=0; prog.since=Date.now(); prog.stepAt=prog.since;
   const db=await _s1RdDb(); if(!db) return db;
-  const hi=nb+'|\uffff', map=new Map(); let lo=nb+'|', open=false, cursor=0, older=0;
+  const hi=nb+'|\uffff', map=new Map(); let lo=nb+'|', open=false, cursor=0, older=0, pcursor=0;
   prog.step='read'; prog.stepAt=Date.now();
   const step=window.__s1LoadStep||_S1_LOAD_STEP;   /* __s1LoadStep: test-only */
   for(;;){
@@ -34898,13 +34988,13 @@ async function _s1RepLoad(nb, prog){
         const range=IDBKeyRange.bound(lo, hi, open, false);
         const tx=db.transaction(['recs','meta'],'readonly'), st=tx.objectStore('recs');
         const rk=st.getAllKeys(range,step), rv=st.getAll(range,step);
-        const rc=cursor?null:tx.objectStore('meta').get('cursor|'+nb), ro=cursor?null:tx.objectStore('meta').get('older|'+nb);
-        tx.oncomplete=()=>resolve({k:rk.result, v:rv.result, c:rc&&rc.result, o:ro&&ro.result});
+        const rc=cursor?null:tx.objectStore('meta').get('cursor|'+nb), ro=cursor?null:tx.objectStore('meta').get('older|'+nb), rp=cursor?null:tx.objectStore('meta').get('pcursor|'+nb);
+        tx.oncomplete=()=>resolve({k:rk.result, v:rv.result, c:rc&&rc.result, o:ro&&ro.result, p:rp&&rp.result});
         tx.onerror=()=>resolve(null); tx.onabort=()=>resolve(null);
       }catch(e){ resolve(null); }
     });
     if(!part){ prog.step='failed'; return null; }
-    if(cursor===0){ cursor=+part.c||0; older=+part.o||0; if(!cursor) cursor=-1; }
+    if(cursor===0){ cursor=+part.c||0; older=+part.o||0; pcursor=+part.p||0; if(!cursor) cursor=-1; }
     part.k.forEach((k,i)=>map.set(String(k).slice(nb.length+1), part.v[i]));
     prog.n=map.size; prog.stepAt=Date.now();
     if(part.k.length<step) break;
@@ -34912,11 +35002,11 @@ async function _s1RepLoad(nb, prog){
     await _yieldTask();
   }
   prog.step='done';
-  return {map:map, cursor:cursor>0?cursor:0, older:older};
+  return {map:map, cursor:cursor>0?cursor:0, older:older, pcursor:pcursor};
 }
 /* Small batches, one put per changed key; the cursor goes with the LAST batch,
    so a cut-off write re-delivers rather than skips. */
-async function _s1RepSave(nb, puts, cursor){
+async function _s1RepSave(nb, puts, cursor, ck){
   const db=await _s1RdDb(); if(!db) throw new Error('replica database unavailable');
   const STEP=200;
   for(let i=0;i<Math.max(puts.length,1);i+=STEP){
@@ -34925,7 +35015,7 @@ async function _s1RepSave(nb, puts, cursor){
       try{
         const tx=db.transaction(['recs','meta'],'readwrite'), st=tx.objectStore('recs');
         part.forEach(([k,e])=>st.put(e,nb+'|'+k));
-        if(last&&cursor!=null) tx.objectStore('meta').put(cursor,'cursor|'+nb);
+        if(last&&cursor!=null) tx.objectStore('meta').put(cursor,(ck||'cursor')+'|'+nb);
         tx.oncomplete=()=>resolve(true);
         tx.onerror=()=>reject(tx.error||new Error('replica write failed'));
         tx.onabort=()=>reject(tx.error||new Error('replica write aborted'));
@@ -34935,13 +35025,13 @@ async function _s1RepSave(nb, puts, cursor){
 }
 /* v06.22 · J206 — save a batch with everything an earlier failed save left behind; on failure keep it all in memory (the reader goes on). */
 var _s1RepUnsaved=new Map(), _s1RepUnsavedNb=null, _s1RepFailAt=0;
-async function _s1RepSaveOrHold(nb, puts, cursor, st){
+async function _s1RepSaveOrHold(nb, puts, cursor, st, ck){
   if(_s1RepUnsavedNb!==nb){ _s1RepUnsaved=new Map(); _s1RepUnsavedNb=nb; }
   if(_s1RepUnsaved.size&&Date.now()-_s1RepFailAt<(window.__s1RepRetryMs!=null?window.__s1RepRetryMs:60000)){ puts.forEach(([k,e])=>_s1RepUnsaved.set(k,e)); return false; }
   let all=puts;
   if(_s1RepUnsaved.size){ const mm=new Map(_s1RepUnsaved); puts.forEach(([k,e])=>mm.set(k,e)); all=[...mm]; }
   try{
-    await _s1RepSave(nb, all, cursor);
+    await _s1RepSave(nb, all, cursor, ck);
     _s1RepUnsaved.clear(); if(st) st.mem=null;
     return true;
   }catch(e){
@@ -35029,7 +35119,7 @@ function _s1ReRead(){
   const st=_s1Stat.rd||{};
   _s1ReReadDone.add(cfg.notebookId);
   st.reread={at:Date.now(), was:st.records||0, auto:false};
-  _s1Rep.cursor=0; _s1ChkStamp(cfg.notebookId);
+  _s1Rep.cursor=0; _s1Rep.pcursor=0; _s1ChkStamp(cfg.notebookId);
   _s1ReadStart(cfg);
   return true;
 }
@@ -35481,7 +35571,7 @@ async function _s1AutoCheck(){
     if(m){ m.chkAt=Date.now(); try{ await _idbPut('s1:'+nb,m); }catch(e){} }
     A.state='reading'; rd.pass={live:new Set(),snaps:0};
     _s1ReReadDone.add(nb); rd.reread={at:Date.now(), was:rd.records||0, auto:true, why:'checking what the cloud holds'};
-    if(_s1Rep) _s1Rep.cursor=0;
+    if(_s1Rep){ _s1Rep.cursor=0; _s1Rep.pcursor=0; }
     _s1ReadStart(cfg);
   }catch(e){ A.state='idle'; A.err=String((e&&e.message)||e).slice(0,160); A.retryAt=Date.now()+300000; if(!A.tries) A.tries=0; if(++A.tries>=3) A.state='gave-up'; }
 }
@@ -35520,6 +35610,7 @@ function _s1ReadStop(){
   _s1RdGen++;
   clearTimeout(_s1RdTimer); _s1RdTimer=null;
   if(_s1RdUnsub){ try{ _s1RdUnsub(); }catch(e){} _s1RdUnsub=null; }
+  if(_s1RdUnsubP){ try{ _s1RdUnsubP(); }catch(e){} _s1RdUnsubP=null; }
 }
 function _s1RdOff(st, reason, e){
   st.on=false; st.reason=reason;
@@ -35557,15 +35648,24 @@ async function _s1ReadStart(cfg){
       /* v05.51 — J71: an open that did not answer is not "no IndexedDB": say so, and try again in a minute */
       if(L===undefined){ _s1RdOff(st,'the device copy did not open; trying again in a minute'); clearTimeout(_s1RdTimer); _s1RdTimer=setTimeout(()=>{ const c=getSyncConfig(); if(c&&_syncFsDb) _s1ReadStart(c); },window.__s1OpenRetryMs||60000); return; }   /* __s1OpenRetryMs: test-only */
       if(!L){ _s1RdOff(st,'no-indexeddb'); return; }
-      _s1Rep={nb:nb, map:L.map, cursor:L.cursor, older:L.older||0};
+      _s1Rep={nb:nb, map:L.map, cursor:L.cursor, older:L.older||0, pcursor:L.pcursor||0};
       _s1RecsMerged=false;
     }
     st.records=0; _s1Rep.map.forEach((e,k)=>{ if(!e.gone&&k!=='_head~0') st.records++; });
+    /* v07.00 · J208 — packs on: the packs are read first (about 257 reads for the whole notebook); when the cloud holds any, the per-record read below is not needed
+       (its listener starts a little before the newest pack, for records an older build wrote after it). No packs yet = the per-record read as before. */
+    let packed=false;
+    if(_pkOn()){
+      const pr=await _s1PagedPacks(cfg,gen,nbRef,st);
+      if(gen!==_s1RdGen) return;
+      if(!pr) return;
+      if(pr.any&&pr.newest){ packed=true; const c0=Math.max(_s1Rep.cursor, pr.newest-120000); if(c0>_s1Rep.cursor){ await _s1RepSaveOrHold(nb,[],c0,st); if(gen!==_s1RdGen) return; _s1Rep.cursor=c0; } }
+    }
     /* v05.43 — R2 (PCF J65): the reader asks only for records written AFTER its cursor, so a replica whose cursor has moved past
        records it never kept could never get them back: the owner's laptop held 16 of 12,500 and showed an empty notebook as "Live".
        A replica that holds almost nothing, or far fewer records than this device's own notebook, is read again from the start once
        per page load. Reading again only adds: a record already held at the same time is skipped, and the merge never removes a note. */
-    if(_s1Rep.cursor>0&&!_s1ReReadDone.has(nb)){
+    if(!packed&&_s1Rep.cursor>0&&!_s1ReReadDone.has(nb)){
       let own=0; ['articles','folders'].forEach(c=>{ (DB&&DB[c]||[]).forEach(x=>{ if(x&&x.id!=null&&!String(x.id).startsWith('kb-')) own++; }); });
       if((own===0&&st.records<_S1_REREAD_MIN)||st.records*2<own){ _s1ReReadDone.add(nb); st.reread={at:Date.now(), was:st.records, own:own, auto:true}; _s1Rep.cursor=0; console.warn('S1 read: reading the whole notebook again',st.records,own); }
     }
@@ -35574,8 +35674,8 @@ async function _s1ReadStart(cfg){
        between its write and the merge): merge it once per page load. */
     if(!_s1RecsMerged&&_s1Rep.map.size){ _s1RecsMerged=true; _pullRecsMerge(); }
     /* v05.97 · J176 (A) — a first read (cursor 0) or an unfinished one (the marker) comes in pages and resumes; then the listener starts from the saved cursor */
-    let unfinished=false; if(_s1Rep.cursor>0){ try{ unfinished=!!(await _idbGet('s1page:'+nb)); }catch(e){} if(gen!==_s1RdGen) return; }
-    if((_s1Rep.cursor===0||unfinished)&&!window.__s1NoPaging){
+    let unfinished=false; if(!packed&&_s1Rep.cursor>0){ try{ unfinished=!!(await _idbGet('s1page:'+nb)); }catch(e){} if(gen!==_s1RdGen) return; }
+    if(!packed&&(_s1Rep.cursor===0||unfinished)&&!window.__s1NoPaging){
       st.on=true; st.reason=null; st.cursor=_s1Rep.cursor;
       const done=await _s1PagedRead(cfg,gen,nbRef,recsC,st);
       if(!done||gen!==_s1RdGen) return;
@@ -35586,6 +35686,12 @@ async function _s1ReadStart(cfg){
     _s1RdUnsub=recsC.where('at','>',ts).orderBy('at').onSnapshot(snap=>{
       _s1RdChain=_s1RdChain.then(()=>_s1OnSnap(gen,snap,nbRef)).catch(e=>{ if(gen===_s1RdGen) _s1RdFail(cfg,e); });
     },err=>{ if(gen===_s1RdGen) _s1RdFail(cfg,err,true); });
+    if(_pkOn()){
+      const pc=_s1Rep.pcursor||0, ps=Math.floor(pc/1000);
+      _s1RdUnsubP=nbRef.collection('packs').where('at','>',new firebase.firestore.Timestamp(ps, Math.max(0,Math.round((pc-ps*1000)*1e6)))).orderBy('at').onSnapshot(snap=>{
+        _s1RdChain=_s1RdChain.then(()=>_s1OnPackSnap(gen,snap,nbRef)).catch(e=>{ if(gen===_s1RdGen) _s1RdFail(cfg,e,true); });
+      },err=>{ if(gen===_s1RdGen) _s1RdFail(cfg,err,true); });
+    }
     st.on=true; st.reason=null;
     _picCloudReady();   /* v04.93 — a picture asked for before sync was up can be fetched now */
   }catch(e){ _s1RdOff(st,'start-failed',e); }
@@ -35615,21 +35721,75 @@ function _zhText(){
   const P=(DB.jebPockets||[]).length, I=(DB.jeb||[]).length;
   return 'here '+P+' Zabs, '+I+' items · last sent '+(_zhSent?_zhSent.p+' Zabs, '+_zhSent.i+' items at '+f(_zhSent.at):'—')+' · last received '+(_zhGot?_zhGot.p+' Zabs, '+_zhGot.i+' items at '+f(_zhGot.at):'—');
 }
+/* v07.00 · J208 — the records inside received packs, handed to _s1OnSnap as if each were a `recs` doc (its `at` = the pack's). */
+async function _s1OnPackSnap(gen, snap, nbRef, paging){
+  const ch=[]; let packAt=0, n=0;
+  for(const c of snap.docChanges()){
+    if(c.type==='removed'||c.doc.metadata.hasPendingWrites) continue;
+    const d=c.doc.data(), at=_s1AtMs(d&&d.at); if(at==null) continue;
+    n++; _s1Cnt.rp++;
+    const recs=await _pkDec(d);
+    if(gen!==_s1RdGen) return;
+    if(at>packAt) packAt=at;
+    Object.keys(recs).forEach(key=>{ const body=recs[key]; ch.push({type:'added', doc:{id:key, metadata:{hasPendingWrites:false}, data:()=>Object.assign({},body,{at:d.at})}}); });
+  }
+  if(!n) return;
+  return _s1OnSnap(gen,{__pk:1, packAt:packAt, size:ch.length, docChanges:()=>ch},nbRef,paging);
+}
+/* The first read of the packs, 50 a page, from this device's own pack cursor; merged once, at the end (the FULL replica). Returns {any,newest} or null (stopped / paused). */
+async function _s1PagedPacks(cfg, gen, nbRef, st){
+  const rep=_s1Rep, nb=rep.nb, packsC=nbRef.collection('packs'); await _bgLoad();
+  const fresh=_s1OwnCount()===0;
+  const pg=st.paging={active:true,done:0,total:0,since:Date.now(),nextAt:0,fresh:fresh,rr:rep.map.size>0,pages:0,hist:[[Date.now(),0]],mergeAt:Date.now(),mergePg:0};
+  _frKeepCheck(pg); _frPaint();
+  let last=null, fails=0, any=false, newest=0; st.on=true; st.reason=null;
+  for(;;){
+    if(gen!==_s1RdGen){ pg.active=false; return null; }
+    if(_bgRoom('r')<=0){ pg.active=false; _bgPause('r','page'); _frPaint(); return null; }
+    const c=rep.pcursor||0, s=Math.floor(c/1000);
+    let q=packsC.where('at','>',new firebase.firestore.Timestamp(s, Math.max(0,Math.round((c-s*1000)*1e6)))).orderBy('at').limit(window.__pkPage>0?(window.__pkPage|0):_PK_PAGE);
+    if(last) q=q.startAfter(last);
+    let sn;
+    try{ sn=await q.get({source:'server'}); }
+    catch(e){
+      if(gen!==_s1RdGen){ pg.active=false; return null; }
+      if(e&&e.code==='permission-denied'){ pg.active=false; _s1ReadStop(); _s1RdOff(st,'permission-denied',e); return null; }
+      _s1ReadFailNote(e);
+      const rt=window.__s1PageRetry||_S1_PAGE_RETRY, wait=rt[Math.min(fails,rt.length-1)]; fails++;
+      pg.nextAt=Date.now()+wait; try{ _s1SendPaint(); }catch(x){} _frPaint();
+      await new Promise(r=>setTimeout(r,wait)); pg.nextAt=0; continue;
+    }
+    fails=0; _s1ReadOkNote(); _bgAdd('r',sn.size); pg.done+=sn.size;
+    sn.docs.forEach(d=>{ const a=_s1AtMs(d.data().at); if(a&&a>newest) newest=a; });
+    if(sn.size) any=true;
+    try{ await (_s1RdChain=_s1RdChain.then(()=>_s1OnPackSnap(gen,sn,nbRef,true))); }
+    catch(e){ pg.active=false; if(gen===_s1RdGen) _s1RdFail(cfg,e); return null; }
+    if(gen!==_s1RdGen){ pg.active=false; return null; }
+    if(sn.size<(window.__pkPage>0?(window.__pkPage|0):_PK_PAGE)) break;
+    last=sn.docs[sn.docs.length-1]; _frPage(pg); await _yieldTask();
+  }
+  pg.active=false; pg.complete=true; _frPaint();
+  if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true;
+  if(_frPushHeld){ _frPushHeld=false; try{ pushToCloud(); }catch(e){} }
+  return {any:any, newest:newest};
+}
 async function _s1OnSnap(gen, snap, nbRef, paging){   /* paging (v05.97 · J176): one page of the paged first read — saved like a listener snapshot, but it never says "caught up" */
   if(gen!==_s1RdGen||!_s1Rep) return;
   if(!paging) _s1ReadOkNote();
   const rep=_s1Rep, st=_s1Stat.rd, nb=rep.nb;
-  const puts=[]; let skipMin=Infinity, maxAt=0, skipDelay=0, olderMax=0;
+  const P=!!snap.__pk, cur0=P?(rep.pcursor||0):rep.cursor;   /* v07.00 · J208 — a synthetic snapshot of the records inside received packs: its own cursor */
+  const puts=[]; let skipMin=Infinity, maxAt=P?(snap.packAt||0):0, skipDelay=0, olderMax=0;
   if(st.pass) st.pass.snaps++;   /* v05.89 · J159 — a counting re-read: every live key the cloud delivers is counted, held already or not */
   for(const ch of snap.docChanges()){
     if(ch.type==='removed'||ch.doc.metadata.hasPendingWrites) continue;   /* its `at` is not a server time yet */
     const key=ch.doc.id; let d=ch.doc.data(), at=_s1AtMs(d.at);
     if(at==null) continue;
+    if(!P) _s1Cnt.rr++;
     if(st.pass&&!d.gone&&key!=='_head~0') st.pass.live.add(key);
     if(_s2IsOlder(d.b)&&at>olderMax) olderMax=at;   /* v04.93 — a rec from a build that cannot fetch pictures */
     const cur=rep.map.get(key);
     { const pa=_s1RdPending.get(key); if(pa!==undefined&&at>pa) _s1RdPending.delete(key); }   /* a newer version replaces the pending one */
-    if(cur&&cur.at>=at){ if(_s1RdPending.get(key)<=cur.at) _s1RdPending.delete(key); if(at<skipMin) maxAt=Math.max(maxAt,at); continue; }   /* an overlap redelivery */
+    if(cur&&(cur.at>=at||(P&&cur.sig===d.sig&&!!cur.gone===!!d.gone))){ if(_s1RdPending.get(key)<=cur.at) _s1RdPending.delete(key); if(at<skipMin) maxAt=Math.max(maxAt,at); continue; }   /* an overlap redelivery (a pack: also a record it still holds unchanged) */
     const fk=key+'|'+at;
     if(_s1RdGaveUp.has(fk)){ if(at<skipMin) maxAt=Math.max(maxAt,at); continue; }   /* given up on: never re-read */
     let r;
@@ -35663,15 +35823,15 @@ async function _s1OnSnap(gen, snap, nbRef, paging){   /* paging (v05.97 · J176)
   /* skipMin is this snapshot's own failures (they schedule the retry); `hold` also
      counts earlier snapshots' pending ones, which the cursor must not pass either. */
   let hold=skipMin; _s1RdPending.forEach(a=>{ if(a<hold) hold=a; });
-  const base=Math.max(rep.cursor, maxAt?Math.min(maxAt-_S1_OVERLAP_MS, hold-1):0);
-  if(!puts.length&&base===rep.cursor&&hold===Infinity){ if(!paging) _s1RdCaught=true; return; }
+  const base=Math.max(cur0, maxAt?Math.min(maxAt-_S1_OVERLAP_MS, hold-1):0);
+  if(!puts.length&&base===cur0&&hold===Infinity){ if(!paging&&!P) _s1RdCaught=true; return; }
   /* v06.22 · J206 — a replica that cannot be SAVED (the device's storage full, a moment's failure) no longer switches the reader off for the
      page: that left a device sending (the old way) but never receiving again, with nothing on screen ("Quick Links" differed on three devices).
      The reader carries on in memory; what could not be saved is kept in _s1RepUnsaved and saved with the next batch (at most one try a minute
      while it fails). The cursor on disk moves only with a save that holds every record before it, so a reload reads again what was missed. */
-  await _s1RepSaveOrHold(nb, puts, base, st);
+  await _s1RepSaveOrHold(nb, puts, base, st, P?'pcursor':'cursor');
   if(gen!==_s1RdGen) return;
-  rep.cursor=base; st.cursor=base;
+  if(P){ rep.pcursor=base; st.pcursor=base; } else { rep.cursor=base; st.cursor=base; }
   const m=_s1Map&&_s1MapNb===nb?_s1Map:await _s1MapLoad(nb).catch(()=>null);
   /* v04.90 — an ECHO: every record in this batch carries the very sig this device's
      map already holds for its key (it wrote it, or already received it). The
@@ -35700,7 +35860,7 @@ async function _s1OnSnap(gen, snap, nbRef, paging){   /* paging (v05.97 · J176)
   });
   if(m&&touched){ try{ await _idbPut('s1:'+nb,m); }catch(e){ console.warn('S1 read: sig map not saved',e); } }
   st.records=0; rep.map.forEach((e,k)=>{ if(!e.gone&&k!=='_head~0') st.records++; });
-  if(hold===Infinity&&!paging) _s1RdCaught=true;
+  if(hold===Infinity&&!paging&&!P) _s1RdCaught=true;
   if(puts.length){
     st.lastRecv=Date.now(); if(!(st.err&&st.err.code==='unresolvable')) st.err=null;
     if(!echo){ _s1RepUnmerged=true; if(!paging) _pullRecsMerge(); }
@@ -40742,6 +40902,7 @@ function _syncDiagnosticsHTML(){
     ['Sending to the cloud', (()=>{ const w=_s1GateText(), s=_s1SendText(); return s?s:(w?'not yet — '+w:'ready'); })()],
     ['Cloud writes', _s1WritesText()],   /* v05.96 · J175 */
     ['Zabs', _zhText()],   /* v06.08 · J196 */
+    ['Cloud reads/writes this session', 'reads: '+_s1Cnt.rr.toLocaleString('en-US')+' records, '+_s1Cnt.rp.toLocaleString('en-US')+' packs · writes: '+_s1Cnt.wr.toLocaleString('en-US')+' records, '+_s1Cnt.wp.toLocaleString('en-US')+' packs · packs '+(_pkOn()?'on':'off')],   /* v07.00 · J208 */
     ['Cloud reads', _s1ReadsText()],   /* v05.97 · J176 */
     ['Big jobs today', _bgText()],   /* v05.97 · J176 */
     ['Checking the cloud', _s1ChkText()],
