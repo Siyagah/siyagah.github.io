@@ -11907,3 +11907,20 @@ The owner (19 Dec 2026): "Enable global search on particular section and folder,
 - Phone: every control in the line, the chips and the picker rows is ≥ 44 px, the find box 16 px (no zoom). Tablet and computer: same line, smaller.
 
 Check: block 177, `tools/search-scope-j207.mjs` (83 rows at 390 / 820 / 1440; the oracle works the answer out from `DB` in the page). `tools/search-j133.mjs` 59/59 unchanged. Not done: the ⧉ folder windows already searched their own folder or section (J171) and are unchanged; the side-pane picker does not remember a place across a reload (by design, like the search words).
+
+## v06.24 — J209 + J210: section buttons always shown on a computer; one header row on a phone (19 Dec 2026, built by the Architect)
+
+The owner's PC screenshot: "PC even doesn't show the folder open, new and 3 dot button. Fix." Their phone screenshot: "Place the + and Folder open
+buttons under the dot button (opens more space for folder names visual), also organise two top bars to one. Close the gaps … If still not enough
+space, then may be take off search button from Mob ONLY, because there's a dedicated search field already there."
+
+- **J209 (cause):** `.sec-acts` was `opacity:0` at 1200 px and up and shown only while the mouse was over the heading. Now `.sec-hd > .sec-acts` is
+  always shown, at every width (Smart Views, Tags and Note Types headings too, as on a tablet and phone already).
+- **J210 section rows:** on a phone (< 640) ⧉ and ＋ carry `.sec-ax` and are not displayed; the ⋯ menu already holds "🗗 Pop out into window" and
+  "📁 New folder here", so nothing became unreachable. The name gets ~90 px more.
+- **J210 header:** `_sbFitHeader` folds in stages: `hd-narrow` (the word "Siyagah" goes, as before) → `hd-tight` (3 px gaps, tighter padding)
+  → phone only `hd-nosrch` (🔍 leaves the header; the search box right under it stays; Ctrl+K and the Pane 2 🔍 are unchanged) → `hd-stack`
+  (two rows; 🔍 comes back). Measured: 412 and 390 = one row, 65 px tall instead of 112 (🔍 hidden); 360 = two rows still, because ≡, the logo,
+  the version and 🏠 ▾ 🌐 Sites 🧰 ⚙ at the 44 px touch size need ~405 px on their own. Tablet and computer keep 🔍 and their layout.
+- Check: block 178, `tools/sb-header-j210.mjs` (45 checks at 1440 / 820 / 412 / 390 / 360; ⋯ reached by a real tap, both menu rows used).
+  Block 123 (`tools/win-j103.mjs`) updated in place: on a phone sec-2 is popped out from the ⋯ menu, because ⧉ is no longer on the heading there.
