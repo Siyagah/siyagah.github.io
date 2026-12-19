@@ -41,7 +41,7 @@ stay short enough to read in full before starting work.
 > history with every step. So every session: **starts fresh for each job** (or a small group of jobs)
 > rather than carrying on a very long one; **reads only two things first**: this file BY SECTION (grep
 > its headings, then open only the sections the job needs) and the newest
-> `claude/HANDOVER-architect-*.md` (`ls claude/ | sort | tail`), and the PCF and `ARCHITECT.md` only
+> `claude/HANDOVER-architect-*.md` (`ls claude/HANDOVER-architect-*.md | sort | tail -1`), and the PCF and `ARCHITECT.md` only
 > as far as the job needs; **finds code by search before opening it** (`grep -n`, then `sed -n` or a
 > Read with offset and limit), never reading a whole large file (`index.html` 2.8 MB, `CHANGELOG.md`,
 > this file); **uses no subagents and no full app check** unless the job needs them (run the blocks the
@@ -67,6 +67,34 @@ must never accumulate here instead of there.
 - **v06.20** (14 Dec 2026) — Writing room on the phone (the owner's screenshot: "a tiny stripe is left for writing in a new note"; their pick "C + D" on the demo page, ‹ › on the keyboard bar, plus full-screen reading; built by the main chat while every Siyagah session was out of usage): phone only (<640px), both pop-ups. After a real tap in the note's text or title (capture `pointerdown`), or while the keyboard is really up (`_pkKbUp`: `visualViewport` shorter than the window, or the window shorter than its tallest height at this width), the root gets `.pk-typing` (`_pkCheck`, off 300 ms after the focus leaves). **Never on the focus a pop-up gives its editor on opening** (ABR #363: that hid ✕, tabs, ✚ and 💾): window bar, title-row buttons, `.pop-ver-row` and the open Details rows hide; CSS `order` puts the Details line first and the title (22px) second (Multi: `.fw-body{display:contents}`); `_pkBarHTML` (in the title row) is a fixed bar on top of the keyboard with ‹ › 💾 ⌃, and the REAL format tools (`.pdl-fmt`, or the open-Details `.pop-fmt-row`) are fixed into its middle, so nothing is duplicated. ⌃ = `_pkDone()` (blur). Not typing: ⛶ `.pk-full-btn` in the window bar → `.pk-full` (pop-up edge to edge, only the title and the note; z-index `--pk-z` = `++_fwZTop`, so it sits above every Multi window; ⤡ `.pk-exit`, always rendered, or Escape leaves; the bar follows `visualViewport` for iPhone). `#fw-switch` hides in both. New buttons carry no `data-pf` (the frame's checked control lists are unchanged). Checked with a temporary workflow (`--only=6p,19,20,37,43,44,49,172`); still needs a look on a real phone.
 - **v06.19** (12 Dec 2026) — J201 follow-up (sync review; reviewed and merged by ABR, PR #362): a device-copy writer that went ahead without the Web Lock (`_DC_LOCK_MS` passed) could still lay an older manifest over pieces a newer sweep had deleted. `_pcCommit(db,man)`: ONE readwrite transaction counts every piece the manifest names and puts it only when all are there (`'put'`); otherwise nothing is put (`'missing'`) and the copy is written again with a newer number. **A manifest is never put unless every piece it names is in the store.** No visible change. Check: `tools/pc-commit-unit.mjs` (fake-indexeddb, 15/15, case 5 = the race). The full app-check on that PR left 8 blocks failing the same way on `main` (44a/45a, 60, 78a-1, 93a, 94a, 104, 112a; 157f is timing): each becomes a job.
 - **v06.18** (4 Dec 2026) — J203 (built by the builder, issue #358; the owner's phone screenshot of the "▸ more" list: "I want each Zab show 3 buttons: Direct opening link · brings the Category under each Zab · a menu button"): every Zab row in every LIST of Zabs carries three framed buttons, same order and place: ▶ Open · ▾ Inside (badge = Zabs inside) · ⋯ Menu. ONE builder `_zabRowBtnsHTML(pid,opts)` (News / All Zabs rows: Open only, the other two disabled), ONE handler `_zabRowBtn(e)` called FIRST by the click handler of the "▸ more" menu (`_jebShowMenu` rows with `raw`), `#zab-lay` and the panel's `.jx-kids`; generic rows `_zabRowHTML`, inside block `_zabSubHTML` (to any depth, `seen` stops a cycle; "Nothing inside yet" + ＋ New Zab inside → `jebNewPocketDialog`). Open state = `_zabUnfold` (session only). Rail `.zr-b` is now a div (`.zr-main` inside), `.jx-kid` a div; the Drawer's ▸ fold button is gone (▾ replaces it); Columns widened. Not done: the Zab BAR chips keep their shape; while ☑ Choose is on a layout row has no buttons (a tap ticks). **A new list of Zabs uses `_zabRowBtnsHTML` and calls `_zabRowBtn(e)` first; the buttons are never drag handles (`.zrb` is skipped by `_zabWireDrag`).** Check: block 174, `tools/zab-row-btns-j203.mjs`.
+
+### Standing code rules from older rounds
+
+These came with rounds now kept in `claude/ROUNDS-HISTORY.md` (search it by the function name for the background). They still bind.
+
+- A new whole-notebook writer goes through `_s1Commit`. The sig map is made "known" only by a server read of this session; the sig map and the replica are beliefs about the cloud, never proof that "the cloud holds it".
+- The sig map's head entry is a belief too: any new head-like single doc shared by devices needs `_zhHeadBehind`'s check.
+- Everyday pushes and the listener are never held by the budget; a new whole-notebook READ or Send-everything-style WRITE counts through `_bgAdd` and checks `_bgRoom`.
+- A new device-copy writer goes through `_dcLock`; a new repair path keeps the partial-notebook gate (`_dcGate`).
+- A new place that writes the whole `DB` as one record uses `_idbPutDB`, and one that reads it `_idbReadFull`. In pieces mode `notebook` and `notebook-seq` are left alone.
+- While the first read is partial (`_frPartial()`) a merge shows no toast and pushes nothing, and `_doPush` holds until the read is complete: a partial notebook must never reach the cloud's blob.
+- A save that edits a record NOT named in its spec uses `persist()`/`_save()`; only a save whose sole change is `DB.theme` may use `_saveHead()`.
+- A new whole-file writer goes through `_sfTo` / `exportJSON`'s guard and verifier. Never write a picture block's text or a `data:` src into `a.content`.
+- A new place that moves many notes to Trash goes through the day limit; only emptying `dup:1` entries frees the space.
+- A new importer adds its mark to `_IMP_MARKS`, and its folder mark to `_dupImpSet`.
+- A new top-level Firestore collection is added to `_OA_ROOTS` (the rules text); block 144d fails otherwise.
+- A new background job joins `_JOB_ORDER`, `_jobsArm`'s kick list, and gates its own timer.
+- A new search box goes through `_searchAll` / `_searchWords` and `_nwBarHTML`; any new search of note text goes through `_searchAll`.
+- A new item menu goes through the menu builder (`_menuHTML`); a new button for a jot goes in `_jebItemMenu`, not under the text.
+- A new jot mark = one `_JEB_MARKS` row + the `jebEditItem` list + `_jebKindSig` + a `.jc-m-<key>` colour + the ⋯ menu row.
+- A new Zab text box uses `_jebFit`; a new Note Type row uses `_ntiPlusBtn`; a new Appearance section is a `.theme-sect` with a `.theme-sect-lbl`.
+- A repaint never happens under an add box that is focused or holds typing (`_jlkTyping`).
+- `DB.theme.sites` is read only via `_sitesList()` and written only via `_sitesSet(list)`; absent is not empty.
+- Section counts are worked out ONCE per draw (`_secCounts`, held in `_cntC.se` / `_secCM`), never per section and never from the DOM.
+- Anything that counts or lists open pop-ups skips tucked ones (`.fw-tk` / `w.tk`). Anything a pop-up's Details strip holds stays reachable from the ⓘ card.
+- A new fetch for link titles stays silent and sends only the address.
+- Renaming or removing a Links filter name is ONE `persist()` via `jebEditItem(id,patch,true)`, stamping only the items carrying the name.
+- A check that opens a pop-up's full strip goes through `detOpen37`. Automated browsers never see the install card unless a check sets `window.__pwaTest`.
 ---
 
 ## What this is
