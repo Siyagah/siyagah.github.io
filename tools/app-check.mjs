@@ -13462,6 +13462,18 @@ await r.block('176-zab-sync-j206', async () => {
   for (const row of rows) r.check(row.ok, '176: ' + row.label, row.detail);
   r.check(out.status === 0, 'the zab-sync-j206.mjs check exits cleanly', `exit ${out.status}`);
 });
+/* 179 — v07.00, J208 R1: the per-note cloud copy in PACKS (off by default): round-trip, two devices, two notes in one pack, the read/write measurement, packs off, spill + no gzip. tools/sync-packs-j208.mjs. */
+await r.block('179-sync-packs-j208', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./sync-packs-j208.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 2400000, maxBuffer: 1 << 28 });
+  const txt = (out.stdout || '') + (out.stderr || '');
+  const lines = txt.split('\n');
+  const rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 12, 'the sync-packs-j208.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, '179: ' + row.label, row.detail);
+  r.check(out.status === 0, 'the sync-packs-j208.mjs check exits cleanly', `exit ${out.status}`);
+});
 /* 177 — v06.23 J207 (the owner: "Enable global search on particular section and folder, also search result filtering, narrowing down with
    words"): the 🔍 pop-up and the side-pane box search in one section or folder ("In: … ▾", and 🔍 Search in this folder / section in their
    menus) and filter the results by kind. tools/search-scope-j207.mjs. */

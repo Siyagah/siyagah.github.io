@@ -105,7 +105,7 @@ function makeCloud() {
       sub.sent.set(p, ver);
     }
     if (!changes.length && !initial) return;   /* a real listener always fires once at the start, even with nothing */
-    d.qDelivered += changes.length;
+    d.qDelivered += changes.length; d.docReads = (d.docReads || 0) + changes.length;
     d.qChangeLog.push(...changes.map((c) => ({ id: c.id, at: c.data.at.__ts })));
     d.qchain = d.qchain.then(async () => { await sleep(40 + Math.floor(Math.random() * 100)); await d.page.evaluate(([i, c]) => window.__fsDeliverQ && window.__fsDeliverQ(i, c), [id, changes]).catch(() => {}); });
   };
@@ -177,7 +177,7 @@ async function addDevice(browser, base, cloud, name, viewport, touch, seed, opts
     if ((d.offline || d.failReads) && src !== 'cache') return { error: { code: 'unavailable', message: 'Failed to get document because the client is offline.' } };   /* v05.96 · J175: d.failReads = server reads fail */
     if (cloud.refusedRead(path)) return { error: { code: 'permission-denied', message: 'Missing or insufficient permissions.' } };
     if (d.partHook && /\/recparts\//.test(path)) { const h = d.partHook; d.partHook = null; await h(path); }
-    cloud.reads.push({ p: path, dev: d.name });
+    cloud.reads.push({ p: path, dev: d.name }); d.docReads = (d.docReads || 0) + 1;   /* v07.00 · J208: one read per document, as Firestore counts */
     await sleep(10 + Math.random() * 30);
     return { data: cloud.store.has(path) ? cloud.store.get(path) : null, ver: cloud.ver.get(path) || 0 };
   });
@@ -191,7 +191,7 @@ async function addDevice(browser, base, cloud, name, viewport, touch, seed, opts
     }
     let docs = []; for (const [p, v] of cloud.store) if (p.startsWith(path + '/') && !p.slice(path.length + 1).includes('/')) docs.push({ id: p.split('/').pop(), d: v });
     if (lim) { docs.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); if (after) docs = docs.filter((x) => x.id > after); docs = docs.slice(0, lim); cloud.pagedReads = (cloud.pagedReads || 0) + 1; }
-    cloud.reads.push({ p: path + '/*', dev: d.name }); return { docs }; });
+    cloud.reads.push({ p: path + '/*', dev: d.name }); d.docReads = (d.docReads || 0) + docs.length; return { docs }; });
   /* v05.97 · J176 — where('at','>',x).orderBy('at').limit(n).startAfter(doc).get({source}): the paged first read. Rows in (at, id) order; d.failReads / d.offline / d.failListAfter (n pages
      let through, then fail) fail it with d.failCode (default 'unavailable'); cloud.pagedAt counts the pages, cloud.pageLog says which ones. Mirrors s1-fake.mjs / sync-s1.mjs. */
   await ctx.exposeBinding('__fsListAt', async (_s, path, src, cur, after, lim) => { await sleep(10 + (cloud.pageDelay || 0));   /* v06.04 · J188: cloud.pageDelay = how long the (stand-in) server takes to answer one page */
@@ -203,7 +203,7 @@ async function addDevice(browser, base, cloud, name, viewport, touch, seed, opts
     if (after) rows = rows.filter((x) => { const c = cmp(x.d.at.__ts, [after[0], after[1]]); return c > 0 || (c === 0 && x.id > after[2]); });
     if (lim) rows = rows.slice(0, lim);
     cloud.pagedAt = (cloud.pagedAt || 0) + 1; (cloud.pageLog = cloud.pageLog || []).push({ dev: d.name, after: after ? after[2] : null, n: rows.length });
-    cloud.reads.push({ p: path + '/*at', dev: d.name }); return { docs: rows }; });
+    cloud.reads.push({ p: path + '/*at', dev: d.name }); d.docReads = (d.docReads || 0) + rows.length; return { docs: rows }; });
   await ctx.exposeBinding('__fsListen', async (_s, path) => { d.listens.add(path); const data = cloud.store.has(path) ? cloud.store.get(path) : null; setTimeout(() => d.page.evaluate(([p, x]) => window.__fsDeliver && window.__fsDeliver(p, x), [path, data]).catch(() => {}), 50); });
   await ctx.exposeBinding('__fsListenQ', async (_s, id, path, cur) => { d.qsubs.set(id, { path, cur, sent: new Map() }); setTimeout(() => cloud.deliverQ(d, id, true), 50); });
   await ctx.exposeBinding('__fsUnlistenQ', async (_s, id) => { d.qsubs.delete(id); });
