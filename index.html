@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.22">
+<meta name="app-version" content="06.23">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4239,7 +4239,7 @@ sup.ann-sup:hover{text-decoration:underline}
 #gs-inp::placeholder{color:var(--t3)}
 #gs-kbd{font-size:11px;color:var(--t3);cursor:pointer;padding:2px 7px;border:1px solid var(--border2);border-radius:5px;flex-shrink:0;font-family:var(--ui);background:var(--hover)}
 #gs-kbd:hover{color:var(--t1)}
-#gs-results{overflow-y:auto;max-height:420px}
+#gs-results{overflow-y:auto;max-height:420px;flex:1 1 auto;min-height:0}
 .gs-empty{padding:22px 16px;color:var(--t3);font-size:13px;text-align:center}
 .gs-result{display:flex;flex-direction:column;gap:2px;padding:10px 16px;cursor:pointer;border-bottom:1px solid var(--border2)}
 .gs-result:last-child{border-bottom:none}
@@ -4265,6 +4265,28 @@ sup.ann-sup:hover{text-decoration:underline}
 .nw-chip button{border:none;background:none;cursor:pointer;color:var(--t3);font-size:12px;min-width:24px;min-height:24px;padding:0}
 .nw-chip button:hover{color:var(--t1)}
 .nw-in{width:100%;box-sizing:border-box;border:1px solid var(--border2);border-radius:8px;padding:5px 8px;font-size:12.5px;background:var(--paper);color:var(--t1);font-family:var(--ui)}
+.sin-bar{padding:6px 12px 6px;border-bottom:1px solid var(--border2);background:var(--paper)}
+.sin-row{display:flex;align-items:center;gap:4px;min-width:0}
+.sin-btn{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--border2);border-radius:8px;background:var(--hover);color:var(--t1);font-size:12.5px;padding:4px 9px;cursor:pointer;font-family:var(--ui);min-height:28px}
+.sin-btn.on{border-color:var(--green);font-weight:600}
+.sin-x{border:1px solid var(--border2);border-radius:8px;background:var(--paper);color:var(--t2);cursor:pointer;min-width:28px;min-height:28px;font-size:12px}
+.sin-kinds{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.sin-k{border:1px solid var(--border2);border-radius:999px;background:var(--paper);color:var(--t1);font-size:12px;padding:2px 9px;cursor:pointer;font-family:var(--ui);min-height:26px}
+.sin-k.on{background:var(--green);border-color:var(--green);color:var(--on-accent)}
+.sin-k:disabled{opacity:.5;cursor:default}
+.sin-n{font-size:11px;opacity:.85}
+.sin-pop{margin-top:6px;border:1px solid var(--border2);border-radius:10px;background:var(--paper);padding:6px}
+.sin-q{width:100%;box-sizing:border-box;border:1px solid var(--border2);border-radius:8px;padding:5px 8px;font-size:12.5px;background:var(--paper);color:var(--t1);font-family:var(--ui)}
+.sin-rows{max-height:min(40vh,300px);overflow:auto;margin-top:4px}
+.sin-gh{font-size:10.5px;font-weight:700;color:var(--t3);letter-spacing:.04em;text-transform:uppercase;padding:6px 6px 2px}
+.sin-r{display:flex;flex-direction:column;justify-content:center;gap:1px;padding:5px 8px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--t1);min-height:32px;overflow-wrap:anywhere}
+.sin-r:hover{background:var(--hover)}
+.sin-r.on{font-weight:700;background:var(--hover)}
+.sin-sub{font-size:11px;color:var(--t3);font-weight:400}
+.sin-none{font-size:12.5px;color:var(--t3);padding:6px}
+#gs-scope{flex-shrink:0;max-height:55vh;overflow:auto}
+#gs-scope:empty{display:none}
+@media(max-width:639.98px){.sin-btn,.sin-x,.sin-k{min-height:44px}.sin-x{min-width:44px}.sin-r{min-height:44px}.sin-q{min-height:44px;font-size:16px}}
 .fwin-more{display:block;width:100%;margin:6px 0;padding:8px;border:1px solid var(--border2);border-radius:8px;background:var(--hover);color:var(--t1);cursor:pointer;font-size:12.5px}
 #gs-drag{height:16px;flex-shrink:0;cursor:grab;touch-action:none;display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:10px;letter-spacing:2px;background:var(--hover);user-select:none;-webkit-user-select:none}
 #gs-drag:active{cursor:grabbing}
@@ -4561,7 +4583,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.22</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.23</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
@@ -8895,28 +8917,134 @@ function _nwKey(ev,s){
   _nwSet(s,(_nwGet(s).trim()+' '+v).trim());
 }
 /* a repaint never rebuilds a narrow box that is focused or holds typing: keep value, focus and caret across an innerHTML */
+/* v06.23 · J207 — the place picker's filter box (.sin-q) is kept the same way; keyed by class + surface, so the two never swap */
+function _nwKeyOf(n){return (n.classList.contains('sin-q')?'q:':'')+n.dataset.s;}
 function _nwSave(root){
   const m={};if(!root)return m;
-  root.querySelectorAll('.nw-in').forEach(n=>{const f=document.activeElement===n;m[n.dataset.s]={v:n.value,f,a:f?n.selectionStart:0,b:f?n.selectionEnd:0};});
+  root.querySelectorAll('.nw-in,.sin-q').forEach(n=>{const f=document.activeElement===n;m[_nwKeyOf(n)]={v:n.value,f,a:f?n.selectionStart:0,b:f?n.selectionEnd:0};});
   return m;
 }
 function _nwRestore(root,m){
   if(!root)return;
-  root.querySelectorAll('.nw-in').forEach(n=>{
-    const o=m[n.dataset.s];if(!o)return;
+  root.querySelectorAll('.nw-in,.sin-q').forEach(n=>{
+    const o=m[_nwKeyOf(n)];if(!o)return;
     if(n.value!==o.v)n.value=o.v;
     if(o.f){n.focus({preventScroll:true});try{n.setSelectionRange(o.a,o.b);}catch(e){}}
   });
 }
+/* ══ v06.23 · J207 — search in ONE section or folder, and filter the results by kind (the owner: "Enable global search on particular
+   section and folder, also search result filtering, narrowing down with words"). The words stay J133's chips; this adds two things to the
+   side-pane box ('side') and the 🔍 pop-up ('gs'), drawn by ONE builder each:
+   • the place: _sIn[s] = null (everywhere) | {k:'s',id} (a section: every folder in it, at any depth) | {k:'f',id} (a folder and its subfolders).
+     Notes count when ANY of their folders is inside; folders when they are inside; tags and Note Types only when a note inside carries them
+     (and their numbers count only those notes).
+   • the kind: _sKind[s] = 'all' | 'note' | 'folder' | 'tag' | 'kind' — the other groups are hidden, never searched differently.
+   Session memory only: never DB, never storage. A place that no longer exists reads as everywhere (_sinGet). The pop-up's place and kind
+   follow its search into "Back to search results" (_gsOpen). Entry points: "In: … ▾" on each surface, and 🔍 Search in this folder /
+   section in the folder and section menus (openGlobalSearch({inF}|{inS})). The words are still searched by _searchAll alone. */
+const _sIn={side:null,gs:null}, _sKind={side:'all',gs:'all'}, _sinPick={side:null,gs:null};
+const _SK=[['all','All'],['note','📄 Notes'],['folder','📁 Folders'],['tag','🏷 Tags'],['kind','🔖 Types']];
+function _sinGet(s){
+  const p=_sIn[s];if(!p)return null;
+  if(p.k==='f'&&DB.folders.some(f=>f.id===p.id))return p;
+  if(p.k==='s'&&DB.sections.some(x=>x.id===p.id))return p;
+  return null;
+}
+function _sinFids(p){
+  const out=new Set();
+  if(p.k==='f')descOf(p.id).forEach(i=>out.add(i));
+  else DB.folders.filter(x=>!x.parentId&&x.sectionId===p.id).forEach(r=>descOf(r.id).forEach(i=>out.add(i)));
+  return out;
+}
+function _sinName(p){
+  if(!p)return '🌐 Everywhere';
+  if(p.k==='f'){const f=DB.folders.find(x=>x.id===p.id);return '📁 '+((f&&f.name)||'');}
+  const x=DB.sections.find(y=>y.id===p.id);return '🗂 '+((x&&x.name)||'');
+}
+function _sinPath(p){
+  if(!p)return 'every section and folder';
+  if(p.k==='f')return pathOf(p.id).map(x=>x.name).join(' › ')+' (and its subfolders)';
+  const x=DB.sections.find(y=>y.id===p.id);return 'the section '+((x&&x.name)||'')+' (all its folders)';
+}
+/* the words through _searchAll, then the place, then the kind. `all` keeps the counts per kind before the kind filter (for the chips). */
+function _searchIn(q,s){
+  const r=_searchAll(q),p=_sinGet(s);
+  if(p){
+    const fids=_sinFids(p), inside=a=>Array.isArray(a.folderIds)&&a.folderIds.some(i=>fids.has(i));
+    r.noteHits=r.noteHits.filter(inside);
+    r.folderHits=r.folderHits.filter(f=>fids.has(f.id));
+    if(r.tagHits.length||r.kindHits.length){
+      const tc=new Map(),kc=new Set();
+      DB.articles.forEach(a=>{if(!inside(a))return;(a.tags||[]).forEach(t=>tc.set(t,(tc.get(t)||0)+1));artKinds(a).forEach(k=>kc.add(k));});
+      r.tagHits=r.tagHits.filter(t=>tc.has(t.tag)).map(t=>({tag:t.tag,count:tc.get(t.tag)}));
+      r.kindHits=r.kindHits.filter(k=>kc.has(k.id));
+    }
+  }
+  r.all={note:r.noteHits.length,folder:r.folderHits.length,tag:r.tagHits.length,kind:r.kindHits.length};
+  const k=_sKind[s]||'all';
+  if(k!=='all'){if(k!=='note')r.noteHits=[];if(k!=='folder')r.folderHits=[];if(k!=='tag')r.tagHits=[];if(k!=='kind')r.kindHits=[];}
+  r.place=p;return r;
+}
+/* the place button + (with counts) the kind chips + the open picker. `cnt` = r.all, or null before anything is typed (no chips then). */
+function _sinBarHTML(s,cnt){
+  const p=_sinGet(s),k=_sKind[s]||'all',open=!!_sinPick[s];
+  let h='<div class="sin-bar" data-s="'+esc(s)+'"><div class="sin-row">'
+    +'<button type="button" class="sin-btn'+(p?' on':'')+'" aria-expanded="'+(open?'true':'false')+'" title="Search in: '+esc(_sinPath(p))+'" onclick="_sinToggle('+_ja(s)+')">In: '+esc(_sinName(p))+' ▾</button>'
+    +(p?'<button type="button" class="sin-x" aria-label="Search everywhere again" title="Search everywhere again" onclick="_sinSet('+_ja(s)+',null)">✕</button>':'')
+    +'</div>';
+  if(cnt){
+    const tot=cnt.note+cnt.folder+cnt.tag+cnt.kind;
+    h+='<div class="sin-kinds" role="group" aria-label="Show only">'+_SK.map(([id,l])=>{
+      const n=id==='all'?tot:cnt[id],on=k===id;
+      return '<button type="button" class="sin-k'+(on?' on':'')+'" aria-pressed="'+(on?'true':'false')+'"'+(!n&&!on?' disabled':'')+' onclick="_sinKind('+_ja(s)+','+_ja(id)+')">'+l+' <span class="sin-n">'+n+'</span></button>';
+    }).join('')+'</div>';
+  }
+  if(open)h+='<div class="sin-pop"><input type="text" class="sin-q" data-s="'+esc(s)+'" placeholder="Find a section or folder…" aria-label="Find a section or folder" autocomplete="off" spellcheck="false" oninput="_sinFilter('+_ja(s)+',this.value)" onkeydown="_sinQKey(event,'+_ja(s)+')" onpointerdown="event.stopPropagation()">'
+    +'<div class="sin-rows" data-s="'+esc(s)+'">'+_sinRows(s,_sinPick[s].q||'')+'</div></div>';
+  return h+'</div>';
+}
+function _sinRows(s,q){
+  const n=String(q||'').toLowerCase().trim(),S=_ja(s),cur=_sinGet(s);
+  const row=(p,lab,sub)=>{const on=cur?(p&&p.k===cur.k&&p.id===cur.id):!p;
+    return '<div class="sin-r'+(on?' on':'')+'" role="button" tabindex="0" onclick="_sinSet('+S+','+(p?_ja(p.k)+','+_ja(p.id):'null')+')">'+lab+(sub?'<span class="sin-sub">'+sub+'</span>':'')+'</div>';};
+  let h=n?'':row(null,'🌐 Everywhere','');
+  const has=new Set(DB.folders.filter(f=>!f.parentId).map(f=>f.sectionId));   /* a section with no folder holds nothing to search */
+  const secs=DB.sections.slice().sort((a,b)=>(a.order||0)-(b.order||0)).filter(x=>has.has(x.id)&&(!n||(x.name||'').toLowerCase().includes(n)));
+  if(secs.length)h+='<div class="sin-gh">Sections</div>'+secs.map(x=>row({k:'s',id:x.id},'🗂 '+esc(x.name||''),'')).join('');
+  const fl=DB.folders.filter(f=>!n||(f.name||'').toLowerCase().includes(n)).slice(0,n?80:40);
+  if(fl.length)h+='<div class="sin-gh">Folders'+(n?'':' — type to find any folder')+'</div>'+fl.map(f=>{const pa=pathOf(f.id);return row({k:'f',id:f.id},'📁 '+esc(f.name||''),pa.length>1?esc(pa.slice(0,-1).map(x=>x.name).join(' › ')):'');}).join('');
+  if(n&&!secs.length&&!fl.length)h+='<div class="sin-none">No section or folder called “'+esc(q)+'”.</div>';
+  return h;
+}
+function _sinFilter(s,v){if(_sinPick[s])_sinPick[s].q=v;const r=document.querySelector('.sin-rows[data-s="'+s+'"]');if(r)r.innerHTML=_sinRows(s,v);}
+function _sinQKey(e,s){
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();_sinPick[s]=null;_sinRepaint(s);return;}
+  if(e.key==='Enter'){e.preventDefault();e.stopPropagation();const r=document.querySelector('.sin-rows[data-s="'+s+'"] .sin-r');if(r)r.click();}
+}
+function _sinRepaint(s){
+  if(s==='side'){renderTree();return;}
+  _gsScopePaint();const i=document.getElementById('gs-inp');_gsRender(i?i.value:'');
+}
+function _sinToggle(s){
+  _sinPick[s]=_sinPick[s]?null:{q:''};_sinRepaint(s);
+  if(_sinPick[s])setTimeout(()=>{const i=document.querySelector('.sin-q[data-s="'+s+'"]');if(i)i.focus({preventScroll:true});},0);
+}
+function _sinSet(s,k,id){
+  _sIn[s]=k?{k,id}:null;_sinPick[s]=null;if(s==='gs')_gsLim=30;
+  _sinRepaint(s);
+  if(s==='gs'){const i=document.getElementById('gs-inp');if(i)i.focus({preventScroll:true});}
+}
+function _sinKind(s,k){_sKind[s]=k;if(s==='gs')_gsLim=30;_sinRepaint(s);}
 function renderTree(){
   const el=document.getElementById('tree');updateAccordionBtn();
   if(ST.search&&ST.search.trim()){
-    const {noteHits,folderHits,tagHits,kindHits}=_searchAll(ST.search);
+    const _sr=_searchIn(ST.search,'side'),{noteHits,folderHits,tagHits,kindHits}=_sr;   /* v06.23 · J207 — the place and the kind */
     const total=noteHits.length+folderHits.length+tagHits.length+kindHits.length;
-    let h=`<div class="srl">${total} result${total!==1?'s':''}${_stPart?' so far — still searching…':''}</div>`;
+    let h=`<div class="srl">${total} result${total!==1?'s':''}${_sr.place?' in '+esc(_sinName(_sr.place)):''}${_stPart?' so far — still searching…':''}</div>`;
+    h+=_sinBarHTML('side',_sr.all);
     h+=_nwBarHTML('side',ST.search,noteHits.length,!!_stPart);
     if(!total){
-      h+='<div class="sr" style="cursor:default;opacity:.75">No results</div>';
+      h+='<div class="sr" style="cursor:default;opacity:.75">No results'+(_sr.place?' in '+esc(_sinName(_sr.place))+' — tap ✕ beside it to search everywhere':'')+'</div>';
     } else {
       if(folderHits.length){
         h+='<div class="sr-grp-hd">📁 Folders</div>'+folderHits.map(f=>{
@@ -10345,6 +10473,7 @@ function goHome(){
   hideCtx();
   closeSBHome();   /* v04.01 — 🏠 sits inside the archives dropdown's wrapper,
                       so the outside-click handler can't close it for us */
+  _sIn.side=_sIn.gs=null;_sKind.side=_sKind.gs='all';_sinPick.side=_sinPick.gs=null;   /* v06.23 · J207 — Home = everywhere, every kind */
   if(ST.search||ST.lastSearch){
     ST.search='';ST.lastSearch=undefined;
     const i=document.getElementById('sq');if(i)i.value='';
@@ -18744,8 +18873,14 @@ function _calRenderCatList(){
 
 
 /* v28.02 GLOBAL SEARCH */
+let _gsLim=30;   /* v06.23 · J207 — notes drawn in the pop-up; "Show 30 more" adds 30 */
 function openGlobalSearch(opts){
-  if(document.getElementById('gs-overlay'))return;
+  /* v06.23 · J207 — 🔍 Search in this folder / section: the place is set before the box opens (or on the box already open) */
+  if(opts&&(opts.inF||opts.inS)){_sIn.gs=opts.inF?{k:'f',id:opts.inF}:{k:'s',id:opts.inS};_sKind.gs='all';_sinPick.gs=null;_gsLim=30;}
+  if(document.getElementById('gs-overlay')){
+    if(opts&&(opts.inF||opts.inS)){_gsScopePaint();const i=document.getElementById('gs-inp');_gsRender(i?i.value:'');if(i)i.focus({preventScroll:true});}
+    return;
+  }
   const an=opts&&opts.anchor&&opts.anchor.getBoundingClientRect?opts.anchor:null;   /* v05.93 · J133 — the Pane 2 🔍 opens it beside its button, movable */
   const ov=document.createElement('div');
   ov.id='gs-overlay';
@@ -18757,14 +18892,16 @@ function openGlobalSearch(opts){
     +'<input id="gs-inp" placeholder="Search notes, folders, tags, types…" autocomplete="off" spellcheck="false">'
     +'<span id="gs-kbd" onclick="closeGlobalSearch()">Esc</span>'
     +'</div>'
+    +'<div id="gs-scope"></div>'
     +'<div id="gs-results"><div class="gs-empty">Start typing to search…</div></div>'
     +'</div>';
   document.body.appendChild(ov);
+  _gsLim=30;_gsScopePaint();_gsRender('');
   if(an)_gsFloat(ov,an);
   const inp=document.getElementById('gs-inp');
   inp.focus({preventScroll:true});
   let _gsTm;
-  inp.addEventListener('input',()=>{clearTimeout(_gsTm);_gsTm=setTimeout(()=>_gsRender(inp.value),120);});
+  inp.addEventListener('input',()=>{clearTimeout(_gsTm);_gsTm=setTimeout(()=>{_gsLim=30;_gsRender(inp.value);},120);});
   inp.addEventListener('keydown',e=>{
     if(e.key==='ArrowDown'){e.preventDefault();_gsNav(1);}
     else if(e.key==='ArrowUp'){e.preventDefault();_gsNav(-1);}
@@ -18838,19 +18975,28 @@ function _gsHL(text,q){
   if(i<0)return esc(text);
   return esc(text.slice(0,i))+'<mark>'+esc(text.slice(i,i+q.length))+'</mark>'+esc(text.slice(i+q.length));
 }
+/* v06.23 · J207 — the place and kind row of the pop-up, above the results (also before anything is typed); repainted in place */
+function _gsScopePaint(cnt){
+  const el=document.getElementById('gs-scope');if(!el)return;
+  const h=_sinBarHTML('gs',cnt||null);if(el._h===h)return;
+  const ns=_nwSave(el);el.innerHTML=h;el._h=h;_nwRestore(el,ns);
+}
 function _gsRender(q){
   const box=document.getElementById('gs-results');if(!box)return;
   if(!q||!q.trim()){
-    box.innerHTML='<div class="gs-empty">Start typing to search…</div>';
+    _gsScopePaint(null);
+    const p=_sinGet('gs');
+    box.innerHTML='<div class="gs-empty">'+(p?'Type to search in '+esc(_sinName(p))+'…':'Start typing to search…')+'</div>';
     return;
   }
-  const r=_gsSearch(q);
+  const r=_searchIn(q,'gs');
+  _gsScopePaint(r.all);
   const total=r.noteHits.length+r.folderHits.length+r.tagHits.length+r.kindHits.length;
   const ns=_nwSave(box),bar=_nwBarHTML('gs',q,r.noteHits.length,!!_stPart);
-  if(!total){box.innerHTML=bar+'<div class="gs-empty">No results for “'+esc(q)+'”</div>';_nwRestore(box,ns);return;}
+  if(!total){box.innerHTML=bar+'<div class="gs-empty">No results for “'+esc(q)+'”'+(r.place?' in '+esc(_sinName(r.place))+' — tap ✕ beside it to search everywhere':'')+'</div>';_nwRestore(box,ns);return;}
   const w0=r.words[0]||'';
   const CAP=30;
-  let h=bar+'<div class="gs-cnt-row" role="presentation">'+total+' result'+(total!==1?'s':'')+'</div>';
+  let h=bar+'<div class="gs-cnt-row" role="presentation">'+total+' result'+(total!==1?'s':'')+(r.place?' in '+esc(_sinName(r.place)):'')+'</div>';
   const row=(kind,id,inner)=>'<div class="gs-result" role="option" data-kind="'+kind+'" data-id="'+esc(id)+'" onclick="_gsOpen(\''+kind+'\','+_ja(id)+')">'+inner+'</div>';
   if(r.folderHits.length){
     h+='<div class="gs-grp" role="presentation">📁 Folders</div>';
@@ -18873,8 +19019,9 @@ function _gsRender(q){
     });
   }
   if(r.noteHits.length){
-    h+='<div class="gs-grp" role="presentation">📄 Notes'+(r.noteHits.length>CAP?' (first '+CAP+')':'')+'</div>';
-    r.noteHits.slice(0,CAP).forEach(a=>{
+    const NL=Math.max(CAP,_gsLim);
+    h+='<div class="gs-grp" role="presentation">📄 Notes'+(r.noteHits.length>NL?' (first '+NL+' of '+r.noteHits.length+')':'')+'</div>';
+    r.noteHits.slice(0,NL).forEach(a=>{
       const fol=DB.folders.find(f=>f.id===a.folderId);
       const sec=fol?DB.sections.find(s=>s.id===fol.sectionId):null;
       const path=[sec?.name,fol?.name].filter(Boolean).join(' › ');
@@ -18883,11 +19030,13 @@ function _gsRender(q){
       const snip=qi>=0?'…'+raw.slice(Math.max(0,qi-25),qi+70).trim()+'…':raw.slice(0,80)+(raw.length>80?'…':'');
       h+=row('note',a.id,'<div class="gs-r-title">'+_gsHL(a.title||'Untitled',w0)+'</div>'+(path?'<div class="gs-r-path">'+esc(path)+'</div>':'')+(snip?'<div class="gs-r-snip">'+_gsHL(snip,w0)+'</div>':''));
     });
+    if(r.noteHits.length>NL)h+='<button type="button" class="fwin-more gs-more" onclick="_gsMore()">Show 30 more ('+(r.noteHits.length-NL)+' left)</button>';
   }
   box.innerHTML=h;
   _nwRestore(box,ns);
   _gsSetActive(0);
 }
+function _gsMore(){const b=document.getElementById('gs-results'),st=b?b.scrollTop:0;_gsLim+=30;const i=document.getElementById('gs-inp');_gsRender(i?i.value:'');if(b)b.scrollTop=st;}
 function _gsSetActive(idx){
   const items=[...document.querySelectorAll('.gs-result')];
   items.forEach((el,i)=>el.classList.toggle('gs-active',i===idx));
@@ -18905,7 +19054,7 @@ function _gsConfirm(){
 function _gsOpen(kind,id){
   /* the pop-up's search becomes "Back to search results" (ST.lastSearch), same as the box */
   const q=(document.getElementById('gs-inp')?.value||'').trim();
-  if(q){ST.lastSearch=q;ST.search='';_updateSearchAccessUI();}
+  if(q){ST.lastSearch=q;ST.search='';_sIn.side=_sinGet('gs');_sKind.side=_sKind.gs;_sinPick.side=null;_updateSearchAccessUI();}   /* v06.23 · J207 — its place and kind come back with it */
   closeGlobalSearch();
   if(kind==='folder')selFolder(id);
   else if(kind==='tag')selTag(id);
@@ -24712,6 +24861,7 @@ function _buildFolderCtxMain(fid){
   return _menuHTML([
     O(`<div class="ci" onclick="hideCtx();openModal('rename','${fid}')">✏️ Rename folder</div>`),
     O(`<div class="ci" onclick="hideCtx();openFolderWin('${fid}')">🗗 Pop out into window</div>`),
+    O(`<div class="ci" onclick="hideCtx();openGlobalSearch({inF:'${fid}'})">🔍 Search in this folder</div>`),
     M(`<div class="ci" style="flex-direction:column;align-items:flex-start;gap:0;cursor:default;padding:6px 0 4px">
       <span class="ctx-clr-lbl">🎨 Folder colour</span>
       <div class="ctx-colors">
@@ -27076,6 +27226,7 @@ function _buildSecCtxMain(sid){
   return _menuHTML([
     ['open',`<div class="ci" onclick="hideCtx();startRenSec('${sid}')">✏️ Rename section</div>`],
     ['open',`<div class="ci" onclick="hideCtx();openSecWin('${sid}')">🗗 Pop out into window</div>`],
+    ['open',`<div class="ci" onclick="hideCtx();openGlobalSearch({inS:'${sid}'})">🔍 Search in this section</div>`],
     ['mark',`<div class="ci" style="flex-direction:column;align-items:flex-start;gap:0;cursor:default;padding:6px 0 4px"><span class="ctx-clr-lbl">🎨 Section colour</span><div class="ctx-colors">${ctxSecColorSwatches(sid)}</div></div>`],
     ['organise',`<div class="ci" onclick="hideCtx();addFolderInSec('${sid}')">📁 New folder here</div>`],
     ['organise',_secIdx(sid)>0?`<div class="ci" onclick="hideCtx();moveSection('${sid}',-1)">⬆️ Move up</div>`:''],

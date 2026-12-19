@@ -11894,3 +11894,16 @@ The owner's three screenshots (phone, tablet, computer) showed three different "
 - `_s1AutoCheck`: the counting re-read is not started when today's reads cannot cover it (state `budget`).
 
 Check: block 176, `tools/zab-sync-j206.mjs` (22 rows; 176d = no reads left, unknown notes: the Zabs and a deletion still reach the other devices, the unknown notes are held and checked once reads are allowed; 176e = a re-read cut short: the reader is caught up, receives and sends. On v06.21 176b, 176d and 176e fail).
+
+## v06.23 — J207: search inside one section or folder, and filter the results by kind (19 Dec 2026, built by the Architect)
+
+The owner (19 Dec 2026): "Enable global search on particular section and folder, also search result filtering, narrowing down with words". Narrowing with words already existed (J133, v05.93: word chips, ＋ narrow, `-word` leaves out); this round adds the place and the kind.
+
+- **Where to search.** The 🔍 pop-up and the side-pane search get a line "In: 🌐 Everywhere ▾". It opens a picker (`.sin-pop`): Everywhere, the sections that hold folders, and the folders (40 shown; a "Find a section or folder…" box finds any folder, with its path). A folder means that folder and every folder inside it (`descOf`); a section means all its folders. ✕ goes back to Everywhere. A place that is deleted later falls back to Everywhere (`_sinGet`).
+- **From the menus.** The folder menu has "🔍 Search in this folder" and the section menu "🔍 Search in this section" (both under OPEN); they open the pop-up already set to that place (`openGlobalSearch({inF}|{inS})`).
+- **Filter by kind.** Chips All · 📄 Notes · 📁 Folders · 🏷 Tags · 🔖 Types, each with its count inside the place; a chip with nothing is greyed.
+- **One rule:** `_searchIn(q,s)` = `_searchAll(q)` narrowed to the place (notes in any folder inside; folders inside; tags and Note Types carried by notes inside, their counts counted inside) and then the kind. The words, `-word` and the narrowing cache are unchanged. **A new search surface that offers a place goes through `_searchIn`/`_sinBarHTML`.**
+- The pop-up now shows 30 notes and "Show 30 more (N left)" instead of stopping at 30. Opening a result keeps the place and kind for "Back to search results"; 🏠 Home clears them. State is session-only (`_sIn`, `_sKind`), never `DB`.
+- Phone: every control in the line, the chips and the picker rows is ≥ 44 px, the find box 16 px (no zoom). Tablet and computer: same line, smaller.
+
+Check: block 177, `tools/search-scope-j207.mjs` (83 rows at 390 / 820 / 1440; the oracle works the answer out from `DB` in the page). `tools/search-j133.mjs` 59/59 unchanged. Not done: the ⧉ folder windows already searched their own folder or section (J171) and are unchanged; the side-pane picker does not remember a place across a reload (by design, like the search words).
