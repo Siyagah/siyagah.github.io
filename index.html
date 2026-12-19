@@ -35681,6 +35681,8 @@ async function _s1ReadStart(cfg){
       if(!done||gen!==_s1RdGen) return;
       st.cursor=_s1Rep.cursor;
     }
+    if(gen!==_s1RdGen) return;   /* v07.00 — a start that was replaced while it waited must not leave a second listener */
+    if(_s1RdUnsub){ try{ _s1RdUnsub(); }catch(e){} _s1RdUnsub=null; } if(_s1RdUnsubP){ try{ _s1RdUnsubP(); }catch(e){} _s1RdUnsubP=null; }
     const c=_s1Rep.cursor, s=Math.floor(c/1000);
     const ts=new firebase.firestore.Timestamp(s, Math.max(0,Math.round((c-s*1000)*1e6)));
     _s1RdUnsub=recsC.where('at','>',ts).orderBy('at').onSnapshot(snap=>{

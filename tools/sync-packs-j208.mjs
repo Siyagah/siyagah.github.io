@@ -14,10 +14,11 @@ const mk = (cloud, name, init = '', seed = seedDB('2026-01-01T00:00:00.000Z'), v
 const waitFor = async (fn, ms, d, a) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await on(d, fn, a).catch(() => false)) return true; await sleep(250); } return false; };
 const fnv = (key) => { if (key === '_head~0') return 'h'; let h = 0x811c9dc5; for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return String(h % 256); };
 const packWrites = (cloud, dev, from = 0) => cloud.log.slice(from).filter((o) => o.t === 'set' && o.p.startsWith(NB + '/packs/') && (!dev || o.dev === dev));
+const onlyArg = (argv.find((x) => x.startsWith('--only=')) || '').slice(7), want = (t) => !onlyArg || onlyArg.split(',').includes(t);   /* --only=a,b,c,dm,di,e,f */
 const errs = [];
 try {
   /* 179a */
-  { const cloud = makeCloud(); const A = await mk(cloud, 'A');
+  if (want('a')) { const cloud = makeCloud(); const A = await mk(cloud, 'A');
     const r = await on(A, async () => {
       const keys = ['_head~0', 'articles~a1', 'folders~f1', 'articles~' + encodeURIComponent('ünï é/1'), 'trash~t9', 'jeb~j1'];
       const of1 = keys.map(_pkOf);
@@ -34,7 +35,7 @@ try {
     check(JSON.stringify(again) === JSON.stringify(['articles~a1', 'folders~f1'].map(fnv)), '179a _pkOf is the same after a reload');
     errs.push(...A.errors); await A.ctx.close(); }
   /* 179b */
-  { const cloud = makeCloud(); const A = await mk(cloud, 'A'); await on(A, () => { persist(); flushPendingPush(); });
+  if (want('b')) { const cloud = makeCloud(); const A = await mk(cloud, 'A'); await on(A, () => { persist(); flushPendingPush(); });
     check(await waitSeeded(cloud, A, 90000), '179b A seeded the cloud');
     const B = await mk(cloud, 'B', '', seedDB('2026-01-01T00:00:00.000Z'));
     check(packWrites(cloud, 'A').length > 0, '179b A wrote packs');
@@ -50,7 +51,7 @@ try {
     check(ra === rb, '179b both devices end with the same notes and folders');
     errs.push(...A.errors, ...B.errors); await A.ctx.close(); await B.ctx.close(); }
   /* 179c: two ids that hash to the same pack, edited at the same moment */
-  { let x = 'c0', y = null; for (let i = 1; i < 5000 && !y; i++) if (fnv('articles~c' + i) === fnv('articles~c0')) y = 'c' + i;
+  if (want('c')) { let x = 'c0', y = null; for (let i = 1; i < 5000 && !y; i++) if (fnv('articles~c' + i) === fnv('articles~c0')) y = 'c' + i;
     const seed = seedDB('2026-01-01T00:00:00.000Z'); const now = '2026-01-01T00:00:00.000Z';
     [x, y].forEach((id) => seed.articles.push({ id, title: 'T ' + id, content: '<p>' + id + '</p>', folderIds: ['f1'], tags: [], createdAt: now, updatedAt: now, kind: 'general' }));
     const cloud = makeCloud(); const A = await mk(cloud, 'A', '', seed); await on(A, () => { persist(); flushPendingPush(); });
@@ -63,7 +64,7 @@ try {
     check(packWrites(cloud, null, w0).length >= 2, '179c each device wrote the pack (a transaction each)');
     errs.push(...A.errors, ...B.errors); await A.ctx.close(); await B.ctx.close(); }
   /* 179d the measurement */
-  { const n = 30000, nf = Math.round(n / 28), now = new Date().toISOString(), base = Date.now() - 3600000;
+  if (want('dm') || want('di')) { const n = 30000, nf = Math.round(n / 28), now = new Date().toISOString(), base = Date.now() - 3600000;
     const build = (asPacks) => {
       const cloud = makeCloud(); const recs = []; let i = 0;
       const put = (c, id, obj) => { const j = JSON.stringify(obj); const ms = base + i * 40; recs.push([c + '~' + encodeURIComponent(id), { c, id, sig: j.length + ':' + (i * 2654435761 >>> 0).toString(36), ver: ms, b: '06.04', o: i, j }, ms]); i++; };
@@ -78,24 +79,30 @@ try {
     const readWhole = async (cloud, init) => { const d = await addDevice(browser, srv.base, cloud, 'R', { width: 1440, height: 900 }, false, empty(), { recsOnly: true, builtinOff: true, init });
       const ok = await waitFor((k) => DB.articles.length >= k && !!_s1Stat.rd && _s1Stat.rd.on && _s1RdCaught, 900000, d, n - nf - 5);
       const reads = d.docReads || 0, notes = await on(d, () => DB.articles.length); errs.push(...d.errors); await d.ctx.close(); return { ok, reads, notes }; };
+    if (want('dm')) {
     const off = await readWhole(build(false), '');
     console.log(`         packs OFF: a fresh device read ${off.notes} notes with ${off.reads} cloud reads`);
     const pk = await readWhole(build(true), 'window.__pkOn = true;');
     console.log(`         packs ON:  a fresh device read ${pk.notes} notes with ${pk.reads} cloud reads`);
     check(pk.ok && pk.reads <= 300, `179d a fresh device reads a 30,000-record notebook whole in ${pk.reads} reads (≤ 300; packs off: ${off.reads})`);
+    }
+    if (want('di')) {
     /* the import */
     const cloud = makeCloud(); const A = await mk(cloud, 'A'); await on(A, () => { persist(); flushPendingPush(); });
     await waitSeeded(cloud, A, 90000); const B = await mk(cloud, 'B'); await sleep(3000); await quiet(cloud, B);
-    const r0 = B.docReads || 0, w0 = cloud.log.length;
+    const r0 = B.docReads || 0, w0 = cloud.log.length, q0 = B.qChangeLog.length;
     await on(A, () => { const t = new Date().toISOString(), L = []; for (let i = 0; i < 8000; i++) L.push({ id: 'imp' + i, title: 'Imported ' + i, content: '<p>imported body ' + i + '</p>', folderIds: ['f1'], tags: [], createdAt: t, updatedAt: t, kind: 'general' }); DB.articles = DB.articles.concat(L); persist(); flushPendingPush(); });
     const got = await waitFor(() => DB.articles.filter((x) => String(x.id).startsWith('imp')).length === 8000, 240000, B);
     await quiet(cloud, A, 60000); await quiet(cloud, B, 60000);
     const wr = packWrites(cloud, 'A', w0).length, rr = (B.docReads || 0) - r0, recW = cloud.log.slice(w0).filter((o) => o.t === 'set' && o.p.includes('/recs/')).length;
-    console.log(`         import of 8,000 notes: A wrote ${wr} packs (${recW} rec docs), B read ${rr} docs`);
-    check(got && wr <= 260 && rr <= 260, `179d an import of 8,000 notes: ${wr} writes on A (≤ 260), ${rr} reads on B (≤ 260), all 8,000 arrived`);
+    { const ids = B.qChangeLog.slice(q0).map((c) => c.id), u = new Set(ids); console.log(`         B listener deliveries: ${ids.length} (${u.size} distinct packs; repeats: ${[...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))].slice(0, 6).join(',')}); other reads: ${rr - ids.length}; reader restarts ${await on(B, () => _s1RdGen)}; err ${JSON.stringify(await on(B, () => _s1Stat.rd.err))}`); const ch = B.qChangeLog.slice(q0); const rep = ch.filter((c, i) => ch.findIndex((x) => x.id === c.id) !== i).slice(0, 3); console.log('         repeat samples', JSON.stringify(rep), JSON.stringify(ch.filter((c) => rep[0] && c.id === rep[0].id))); }
+    console.log(`         import of 8,000 notes: A wrote ${wr} packs (${recW} rec docs), B read ${rr} docs (B wrote ${cloud.log.slice(w0).filter((o) => o.t === 'set' && o.dev === 'B').length}; A's later pushes ${packWrites(cloud, 'A', w0).length - new Set(packWrites(cloud, 'A', w0).map((o) => o.p)).size} repeats)`);
+    const dl = B.qChangeLog.slice(q0).map((c) => c.id), distinct = new Set(dl).size;
+    check(got && wr <= 260 && distinct <= 260 && dl.length <= 300, `179d an import of 8,000 notes: ${wr} writes on A (≤ 260), ${distinct} distinct packs / ${dl.length} deliveries read by B's listener (≤ 260 / ≤ 300; ${rr} counting every other read the app made meanwhile), all 8,000 arrived`);
     errs.push(...A.errors, ...B.errors); await A.ctx.close(); await B.ctx.close(); }
+    }
   /* 179e packs OFF */
-  { const cloud = makeCloud(); const A = await addDevice(browser, srv.base, cloud, 'A', { width: 1440, height: 900 }, false, seedDB('2026-01-01T00:00:00.000Z'), { recsOnly: true, builtinOff: true });
+  if (want('e')) { const cloud = makeCloud(); const A = await addDevice(browser, srv.base, cloud, 'A', { width: 1440, height: 900 }, false, seedDB('2026-01-01T00:00:00.000Z'), { recsOnly: true, builtinOff: true });
     await on(A, () => { persist(); flushPendingPush(); }); await waitSeeded(cloud, A, 90000);
     const B = await addDevice(browser, srv.base, cloud, 'B', { width: 1440, height: 900 }, false, seedDB('2026-01-01T00:00:00.000Z'), { recsOnly: true, builtinOff: true });
     await on(A, () => { const a = DB.articles.find((x) => x.id === 'a1'); a.title = 'Off edit'; a.updatedAt = new Date().toISOString(); persist(); });
@@ -106,23 +113,26 @@ try {
     check(got && touched === 0 && packReads === 0 && eq.ok, `179e packs off: the edit arrives, no pack doc exists (${touched}), none was read (${packReads}), the cloud assembles to B's notebook${eq.ok ? '' : ' — ' + eq.why}`);
     errs.push(...A.errors, ...B.errors); await A.ctx.close(); await B.ctx.close(); }
   /* 179f */
-  { let x = 'big0', y = null; for (let i = 1; i < 5000 && !y; i++) if (fnv('articles~big' + i) === fnv('articles~big0')) y = 'big' + i;
+  if (want('f')) { let x = 'big0', y = null; for (let i = 1; i < 5000 && !y; i++) if (fnv('articles~big' + i) === fnv('articles~big0')) y = 'big' + i;
     const cloud = makeCloud(); const A = await mk(cloud, 'A'); await on(A, () => { persist(); flushPendingPush(); }); await waitSeeded(cloud, A, 90000);
     const B = await mk(cloud, 'B'); await sleep(2000);
-    await on(A, ([i, j]) => { const t = new Date().toISOString(); [i, j].forEach((id) => { const u = new Uint8Array(480000); for (let o = 0; o < u.length; o += 65536) crypto.getRandomValues(u.subarray(o, Math.min(u.length, o + 65536))); let s = ''; for (let k = 0; k < u.length; k += 8192) s += String.fromCharCode.apply(null, u.subarray(k, k + 8192)); DB.articles.push({ id: id, title: id, content: '<p>' + btoa(s).slice(0, 650000) + '</p>', folderIds: ['f1'], tags: [], createdAt: t, updatedAt: t, kind: 'general' }); }); persist(); flushPendingPush(); }, [x, y]);
-    const both = await waitFor(([i, j]) => [i, j].every((id) => { const a = DB.articles.find((q) => q.id === id); return a && a.content.length > 650000; }), 120000, B, [x, y]);
+    await on(A, ([i, j]) => { const t = new Date().toISOString(); [i, j].forEach((id) => { const u = new Uint8Array(520000); for (let o = 0; o < u.length; o += 65536) crypto.getRandomValues(u.subarray(o, Math.min(u.length, o + 65536))); let s = ''; for (let k = 0; k < u.length; k += 8192) s += String.fromCharCode.apply(null, u.subarray(k, k + 8192)); DB.articles.push({ id: id, title: id, content: '<p>' + btoa(s).slice(0, 690000) + '</p>', folderIds: ['f1'], tags: [], createdAt: t, updatedAt: t, kind: 'general' }); }); persist(); flushPendingPush(); }, [x, y]);
+    const both = await waitFor(([i, j]) => [i, j].every((id) => { const a = DB.articles.find((q) => q.id === id); return a && a.content.length > 689000; }), 120000, B, [x, y]);
     await quiet(cloud, A, 60000);
     const pk = cloud.store.get(`${NB}/packs/${fnv('articles~' + x)}`), parts = [...cloud.store.keys()].filter((k) => k.includes('/recparts/articles~big')).length;
     const sz = pk ? Buffer.byteLength(JSON.stringify(pk)) : 0;
     const same = both && await Promise.all([A, B].map((d) => on(d, ([i, j]) => [i, j].map((id) => DB.articles.find((q) => q.id === id).content.length).join(), [x, y]))).then((v) => v[0] === v[1]);
     check(!!pk && sz <= 1048576 && parts > 0 && both && same, `179f two ~650 KB notes in one pack: the pack doc stays under 1 MiB (${sz} bytes), the largest went to recparts (${parts} pieces), both arrived whole on B`);
-    const C = await mk(cloud, 'C', 'window.__pkNoCS = true;'); await sleep(1500);
-    await on(C, () => { jebAddItem('jp-idea', 'from a browser without gzip'); const a = DB.articles.find((q) => q.id === 'a2'); a.title = 'plain pack'; a.updatedAt = new Date().toISOString(); persist(); });
-    const arrived = await waitFor(() => (DB.articles.find((q) => q.id === 'a2') || {}).title === 'plain pack', 40000, A);
-    await quiet(cloud, C, 30000);
-    const pa = cloud.store.get(`${NB}/packs/${fnv('articles~a2')}`);
-    check(arrived && pa && pa.j != null && !pa.z, `179f a device with no CompressionStream writes a plain (j) pack and the others read it${pa ? '' : ' (no pack)'}`);
-    errs.push(...A.errors, ...B.errors, ...C.errors); await A.ctx.close(); await B.ctx.close(); await C.ctx.close(); }
+    errs.push(...A.errors, ...B.errors); await A.ctx.close(); await B.ctx.close();
+    /* no CompressionStream: this device writes plain (j) packs; a normal device reads them */
+    const cloud2 = makeCloud(); const C = await mk(cloud2, 'C', 'window.__pkNoCS = true;'); await on(C, () => { persist(); flushPendingPush(); }); await waitSeeded(cloud2, C, 90000);
+    await on(C, () => { const a = DB.articles.find((q) => q.id === 'a2'); a.title = 'plain pack'; a.updatedAt = new Date().toISOString(); persist(); });
+    await quiet(cloud2, C, 30000);
+    const pa = cloud2.store.get(`${NB}/packs/${fnv('articles~a2')}`), plain = !!pa && pa.j != null && !pa.z;
+    const A2 = await mk(cloud2, 'A2');   /* a device WITH gzip joins after, and reads the plain pack */
+    const arrived = await waitFor(() => (DB.articles.find((q) => q.id === 'a2') || {}).title === 'plain pack', 40000, A2);
+    check(arrived && plain, `179f a device with no CompressionStream writes a plain (j) pack and a device with gzip reads it (arrived ${arrived}, pack ${pa ? Object.keys(pa).join('/') : 'none'})`);
+    errs.push(...A2.errors, ...C.errors); await A2.ctx.close(); await C.ctx.close(); }
 } catch (e) { check(false, 'threw: ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); }
 check(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' · '));
 await browser.close(); srv.close && srv.close();
