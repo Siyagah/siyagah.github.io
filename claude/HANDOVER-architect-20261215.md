@@ -11,6 +11,10 @@ Read the repo `CLAUDE.md` first, then the Project Control File section `p/siy`.
   `claude/HANDOVER-architect-20261219.md` becomes the newest handover and replaces this file.
 - Next jobs after #368 (from the Architect's 17 Dec report): Calendar round 2, then the old failing
   blocks 44a/45a, 78a-1, 93a, 94a, 104, 112a.
+- **When #368 merges (it merges second, after the lean-start PR #369):** "The five most recent rounds"
+  will hold six. In the same merge, move v06.18 to the top of `claude/ROUNDS-HISTORY.md`, first adding
+  its bold rule to "Standing code rules from older rounds" in `CLAUDE.md` (a new list of Zabs uses
+  `_zabRowBtnsHTML` and calls `_zabRowBtn(e)` first; the buttons are never drag handles).
 - Waiting on the owner: the yellow-bar Chrome reload; a yes to delete the leftover branches
   `ci/full-check-362` and `abr/fullcheck-362`.
 
