@@ -11924,3 +11924,7 @@ space, then may be take off search button from Mob ONLY, because there's a dedic
   the version and 🏠 ▾ 🌐 Sites 🧰 ⚙ at the 44 px touch size need ~405 px on their own. Tablet and computer keep 🔍 and their layout.
 - Check: block 178, `tools/sb-header-j210.mjs` (45 checks at 1440 / 820 / 412 / 390 / 360; ⋯ reached by a real tap, both menu rows used).
   Block 123 (`tools/win-j103.mjs`) updated in place: on a phone sec-2 is popped out from the ⋯ menu, because ⧉ is no longer on the heading there.
+
+## v06.25 — J208 R1a: packs, format only (not wired)
+
+Pack format `_pkOf`/`_pkEnc`/`_pkDec`/`_pkMerge`/`_pkFit`, switch `_pkOn()` (off), counters. Nothing wired into sync. Check block 179.
