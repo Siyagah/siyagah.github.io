@@ -161,9 +161,11 @@ for (const [W, H, touch] of [[390, 844, true], [820, 1180, true], [1440, 900, fa
     const picker = await page.evaluate(() => !!document.querySelector('#pk-overlay.on,#pkOverlay.on,.pk-popout.on'));
     await page.evaluate(() => { _fwClose('sec:sec-1'); });
     const hdPop = page.locator('#tree .sec[data-sid="sec-2"] .sec-pop').first();
-    await hdPop.evaluate((e) => { e.closest('.sec-acts').style.opacity = 1; });
-    await press(hdPop);
-    const S2 = await winRect(page, 'sec:sec-2');
+    /* v06.24 · J210, updated in place: on a phone (< 640) ⧉ is not on the heading any more (it lives in the ⋯ menu as "🗗 Pop out into window",
+       used just above); there sec-2 is popped out from that menu instead. */
+    let S2;
+    if (W >= 640) { await press(hdPop); S2 = await winRect(page, 'sec:sec-2'); }
+    else { const hid = await hdPop.evaluate((e) => getComputedStyle(e).display === 'none'); await menuAt('#tree .sec[data-sid="sec-2"] .sec-hd'); await pick(/Pop out into window/); S2 = hid ? await winRect(page, 'sec:sec-2') : null; }
     r.check(gotPop && !!S && S.rows.includes('f1') && S.rows.includes('f2') && !S.rows.includes('f4') && !!S2 && S2.rows.includes('f4') && !picker, `123g@${W} a section's 🗗 Pop out and the ⧉ on its heading open a window of that section's root folders (not the picker)`, JSON.stringify({ S, S2, picker }));
     await page.evaluate(() => { _fwWins.slice().forEach((w) => _fwClose(w.id)); });
     /* 123f2 (Architect, review of v05.64): the last owner section offers no ⬇️, and a move never touches MyDatabase (db-section keeps
