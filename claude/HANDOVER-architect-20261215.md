@@ -3,6 +3,21 @@
 Saved verbatim by the new Master Architect (session 01PL2xbM3835JQZDKEwh8nhX) so it is not lost.
 Read the repo `CLAUDE.md` first, then the Project Control File section `p/siy`.
 
+## Update, 19 Dec 2026 (main chat, for the lean-session-start rule)
+
+- **Live: v06.22** on `main` (J206, 18 Dec). v06.21 (J205, block 60 test fix) is merged too.
+- **Open: PR #368, v06.23** (J207: search inside a section or folder, filter by kind), built by the
+  current Architect session; its full app check was running in parts on 19 Dec. When it merges, its
+  `claude/HANDOVER-architect-20261219.md` becomes the newest handover and replaces this file.
+- Next jobs after #368 (from the Architect's 17 Dec report): Calendar round 2, then the old failing
+  blocks 44a/45a, 78a-1, 93a, 94a, 104, 112a.
+- **When #368 merges (it merges second, after the lean-start PR #369):** "The five most recent rounds"
+  will hold six. In the same merge, move v06.18 to the top of `claude/ROUNDS-HISTORY.md`, first adding
+  its bold rule to "Standing code rules from older rounds" in `CLAUDE.md` (a new list of Zabs uses
+  `_zabRowBtnsHTML` and calls `_zabRowBtn(e)` first; the buttons are never drag handles).
+- Waiting on the owner: the yellow-bar Chrome reload; a yes to delete the leftover branches
+  `ci/full-check-362` and `abr/fullcheck-362`.
+
 - **Standing rule until 7 Jan 2027:** message the coordinator session `session_01PL2xbM3Usi9RiZSdZT646j` in one line when you
   finish and go idle, wait on the Owner (say what), release a version (give the number), or hand over (give the successor's
   session id). **Pass this rule to any successor.** Merge as before.
