@@ -11907,3 +11907,7 @@ The owner (19 Dec 2026): "Enable global search on particular section and folder,
 - Phone: every control in the line, the chips and the picker rows is ≥ 44 px, the find box 16 px (no zoom). Tablet and computer: same line, smaller.
 
 Check: block 177, `tools/search-scope-j207.mjs` (83 rows at 390 / 820 / 1440; the oracle works the answer out from `DB` in the page). `tools/search-j133.mjs` 59/59 unchanged. Not done: the ⧉ folder windows already searched their own folder or section (J171) and are unchanged; the side-pane picker does not remember a place across a reload (by design, like the search words).
+
+## v07.00 — J208 R1: sync from the roots, the per-note cloud copy in packs (in progress)
+
+Stub. Pack writer/reader behind `_pkOn()` (off by default), block 179. See claude/SYNC-PACKS-PLAN.md.
