@@ -95,6 +95,10 @@ These came with rounds now kept in `claude/ROUNDS-HISTORY.md` (search it by the 
 - A new fetch for link titles stays silent and sends only the address.
 - Renaming or removing a Links filter name is ONE `persist()` via `jebEditItem(id,patch,true)`, stamping only the items carrying the name.
 - A check that opens a pop-up's full strip goes through `detOpen37`. Automated browsers never see the install card unless a check sets `window.__pwaTest`.
+- Tests never reach the real site: `openApp` and `s1-fake`'s `addDevice` route `mappingmyjourney.com` first and count a request nobody served as an error; a seed with `mmj-sec` that is not testing the matching sets `DB.theme.mmjSync=false` (v05.79, block 138).
+- A changed copy is never removed (`_enxChanged`): duplicate removal only takes copies nobody edited (v05.67, block 127).
+- Sound and video files live in the owner's Google Drive, never in Siyagah's cloud, `main`, `DB` or a backup; only the Drive link is kept (v05.63).
+- **When a round moves out of "The five most recent rounds" into `claude/ROUNDS-HISTORY.md`, its bold standing rule is added to this list first.**
 ---
 
 ## What this is
