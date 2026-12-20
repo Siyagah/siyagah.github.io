@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.24">
+<meta name="app-version" content="06.25">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4596,7 +4596,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.24</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.25</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
@@ -5203,7 +5203,7 @@ function _ljSave(sw){
     return p;
   }
   const epoch=_ljEpoch, seq=_ljSeq=Math.max(_ljSeq+1,Date.now()), puts=[], cur=sw.map;
-  cur.forEach((e,k)=>{ if(_ljBase.get(k)!==e) puts.push(['r:'+k,{s:seq,j:_rcJson(e)}]); });
+  cur.forEach((e,k)=>{ if(_ljBase.get(k)!==e) puts.push(['r:'+k,{s:seq,j:_rcJsonW(e)}]); });
   _ljBase.forEach((e,k)=>{ if(!cur.has(k)) puts.push(['r:'+k,{s:seq,g:1}]); });
   _LJ_COLLS.forEach(c=>{ const a=sw.c[c].keys; if(!_sameKeys(a,_ljOrd[c])){ puts.push(['o:'+c,{s:seq,j:JSON.stringify(a)}]); _ljOrd[c]=a; } });
   const hs=_headOf(DB,sw); if(hs!==_ljHead){ puts.push(['h',{s:seq,j:hs}]); _ljHead=hs; }
@@ -6056,6 +6056,9 @@ function _rcTok(e,r){
   return e.tok;
 }
 function _rcJson(e){ if(e.json===null) e.json=JSON.stringify(e.r); return e.json; }
+/* v06.25 · J224 — the journal's text of a record the cloud replica holds the same (its sig is known, its text dropped by _s1RepCompact): made for
+   the write and NOT kept, or every merge would put a second copy of every note it took back in memory. */
+function _rcJsonW(e){ return (e.json===null&&e.ssig)?JSON.stringify(e.r):_rcJson(e); }
 /* v05.42 — P6. An entry is the record AS SEEN when it was built, so what _rcTok() / _rcJson() would have said then can be said later
    from the entry alone, with the record already edited in place: a primitive from `vs`, a small object or array from the JSON copy
    in `js`, noteHistory from its array cut back to the length seen (it is only ever pushed to or replaced; the sweep already relies on
@@ -6377,7 +6380,7 @@ function _tgSweep(){ if(!_tgN) return; _tgN=0; try{ _save(); }catch(e){} }
 function _ljSaveRecs(ents,ordColls){
   if(!_ljOn||!_ljC||!_ljBase) return null;
   const epoch=_ljEpoch, seq=_ljSeq=Math.max(_ljSeq+1,Date.now()), puts=[];
-  ents.forEach(x=>{ if(_ljBase.get(x[0])!==x[1]){ puts.push(['r:'+x[0],{s:seq,j:_rcJson(x[1])}]); _ljBase.set(x[0],x[1]); } });
+  ents.forEach(x=>{ if(_ljBase.get(x[0])!==x[1]){ puts.push(['r:'+x[0],{s:seq,j:_rcJsonW(x[1])}]); _ljBase.set(x[0],x[1]); } });
   ordColls.forEach(c=>{ const a=_ljC[c].keys; puts.push(['o:'+c,{s:seq,j:JSON.stringify(a)}]); _ljOrd[c]=a; });
   const hs=_headOf(DB,{c:_ljC}); if(hs!==_ljHead){ puts.push(['h',{s:seq,j:hs}]); _ljHead=hs; }
   if(!puts.length) return _ljChain.catch(()=>{}).then(()=>{ if(epoch!==_ljEpoch||!_ljOn) throw new Error('local journal restarted'); return true; });
@@ -27567,10 +27570,11 @@ function _histCapture(sw,silent){
       if(silent){ _hJson.delete(k); return; }
       let bj=_hJson.get(k);
       if(bj===undefined&&be!==undefined){ bj=_rcJsonOld(be); if(bj===null){ lost=true; bj=undefined; } }
-      const j=_rcJson(e);
+      const j=_rcJsonW(e);
       if(bj===j) return;
       if(!lost){ ch.push([k,bj===undefined?null:bj,j]); bytes+=(bj?bj.length:0)+j.length+60; }
-      _hJson.set(k,j);
+      /* v06.25 · J224 — a record the cloud replica holds the same (sig known, text dropped) keeps no "before" text here: its entry says it (_rcJsonOld) */
+      if(e.ssig&&e.json===null) _hJson.delete(k); else _hJson.set(k,j);
     });
     _hMap.forEach((e,k)=>{ if(!cur.has(k)){
       let bj=_hJson.get(k);
@@ -34506,6 +34510,17 @@ function _s1Canon(v){
    sliced snapshot is the same Map the whole one is. */
 const _S1_YIELD_EVERY=64;
 function _s1Drive(g){ let r; do{ r=g.next(); }while(!r.done); return r.value; }
+/* v06.25 · J224 — a snapshot record whose signature is already known (the replica holds the same text, see _s1RepCompact) does not
+   stringify the note: its text is made only if it is written (sig differs from the sig map), from the record AS SEEN by its entry
+   (_rcSame, else _rcJsonOld), never from a later state; if that cannot be said the run fails and the next one is a full snapshot. */
+class _S1Lazy{
+  constructor(c,id,o,e){ this.c=c; this.id=id; this.o=o; this.e=e; this._j=null; }
+  get json(){
+    if(this._j===null){ const e=this.e; this._j=e.json!==null?e.json:(_rcSame(e.r,e)?JSON.stringify(e.r):_rcJsonOld(e)); if(this._j===null) throw new Error('S1: a record changed before it was written'); }
+    return this._j;
+  }
+}
+function _s1Out(c,id,o,e){ return (e.ssig&&e.json===null)?new _S1Lazy(c,id,o,e):{c:c, id:id, o:o, json:_rcJson(e), e:e}; }
 function* _s1SnapG(db){
   db=db||DB;
   const out=new Map(), head={};
@@ -34521,7 +34536,7 @@ function* _s1SnapG(db){
       if(!x||typeof x!=='object'||x.id==null){ odd.push(x); continue; }
       const e=_rcEntry(x,shallow), key=_rcKey(c,x,e);   /* v04.91 — the record's JSON and its hash are kept while it does not change */
       if(out.has(key)){ odd.push(x); continue; }
-      out.set(key,{c:c, id:x.id, o:i, json:_rcJson(e), e:e});
+      out.set(key,_s1Out(c,x.id,i,e));   /* v06.25 · J224 */
       if(++n%_S1_YIELD_EVERY===0) yield;
     }
     head[c]=odd;
@@ -34577,7 +34592,7 @@ function* _s1SnapDirtyG(keys, goneIn){
       const e0=_RC.get(x), key=(e0&&e0.kc===c)?e0.k:_s1Key(c,x.id);   /* v04.91 — the sweep has just keyed every record */
       if(seen.has(key)){ odd.push(x); continue; }
       seen.add(key);
-      if(all||keys.has(key)){ const e=_rcEntry(x,all); out.set(key,{c:c, id:x.id, o:i, json:_rcJson(e), e:e}); }
+      if(all||keys.has(key)){ const e=_rcEntry(x,all); out.set(key,_s1Out(c,x.id,i,e)); }
       if(++n%(_S1_YIELD_EVERY*4)===0) yield;
     }
     head[c]=odd;
@@ -34905,6 +34920,8 @@ async function _s1RepLoad(nb, prog){
   const hi=nb+'|\uffff', map=new Map(); let lo=nb+'|', open=false, cursor=0, older=0;
   prog.step='read'; prog.stepAt=Date.now();
   const step=window.__s1LoadStep||_S1_LOAD_STEP;   /* __s1LoadStep: test-only */
+  /* v06.25 · J224 — each batch's records that equal this device's own are held as "the same" at once, so the whole replica's text is never in memory together */
+  const mine=(_dbLoaded&&!window.__s1NoCompact)?_s1LocalByKey(DB):null;
   for(;;){
     const part=await new Promise(resolve=>{
       try{
@@ -34918,13 +34935,14 @@ async function _s1RepLoad(nb, prog){
     });
     if(!part){ prog.step='failed'; return null; }
     if(cursor===0){ cursor=+part.c||0; older=+part.o||0; if(!cursor) cursor=-1; }
-    part.k.forEach((k,i)=>map.set(String(k).slice(nb.length+1), part.v[i]));
+    part.k.forEach((k,i)=>{ const key=String(k).slice(nb.length+1), e=part.v[i]; map.set(key,e); if(mine) try{ _s1RepCompactOne(mine,null,key,e); }catch(_){} });
     prog.n=map.size; prog.stepAt=Date.now();
     if(part.k.length<step) break;
     lo=String(part.k[part.k.length-1]); open=true;
     await _yieldTask();
   }
   prog.step='done';
+  if(mine){ _s1RepLazyN=0; map.forEach(e=>{ if(e&&e.lz) _s1RepLazyN++; }); }
   return {map:map, cursor:cursor>0?cursor:0, older:older};
 }
 /* Small batches, one put per changed key; the cursor goes with the LAST batch,
@@ -34937,7 +34955,7 @@ async function _s1RepSave(nb, puts, cursor){
     await new Promise((resolve,reject)=>{
       try{
         const tx=db.transaction(['recs','meta'],'readwrite'), st=tx.objectStore('recs');
-        part.forEach(([k,e])=>st.put(e,nb+'|'+k));
+        part.forEach(([k,e])=>{ if(e&&e.lz) return; st.put(e,nb+'|'+k); });   /* v06.25 · J224 — a held record is already on disk; never write one without its text */
         if(last&&cursor!=null) tx.objectStore('meta').put(cursor,'cursor|'+nb);
         tx.oncomplete=()=>resolve(true);
         tx.onerror=()=>reject(tx.error||new Error('replica write failed'));
@@ -34999,21 +35017,87 @@ function _s1LocalByKey(db){
 function _s1AssembleMap(map,local){
   let head=null; const by={}, mine=local?_s1LocalByKey(local):null;
   map.forEach((e,key)=>{
-    if(e.gone||e.rec==null) return;
+    if(e.gone||(e.rec==null&&!e.lz)) return;
     if(key==='_head~0'){ head=e.rec; return; }
-    (by[e.c]=by[e.c]||[]).push([e.o==null?Infinity:e.o, key, e.rec]);
+    (by[e.c]=by[e.c]||[]).push([e.o==null?Infinity:e.o, key, e.rec, e]);
   });
   if(head==null) return null;
   head=JSON.parse(head);
   Object.keys(by).forEach(c=>{
     by[c].sort((a,b)=>(a[0]===b[0]?0:(a[0]<b[0]?-1:1))||(a[1]<b[1]?-1:(a[1]>b[1]?1:0)));
     if(!Array.isArray(head[c])) head[c]=[];
+    const sh=(c==='trash'||c==='tombstones');
     by[c].forEach(x=>{
       const he=mine&&mine.get(x[1]);
-      head[c].push((he&&_rcJson(he)===x[2])?he.r:JSON.parse(x[2]));
+      if(x[2]==null){   /* v06.25 · J224 — a replica record held as "the same as this device's" (_s1RepCompact); _s1RepFill read back the text of any that changed */
+        if(he){ const v=_rcEntry(he.r,sh); head[c].push(v.r); if(v!==x[3].eq) _s1RepStandIn++; } else _s1RepStandIn++;
+        return;
+      }
+      if(he&&_rcJson(he)===x[2]){ head[c].push(he.r); x[3].rec=he.json; return; }   /* v06.25 · J224 — equal text: the replica keeps THIS device's string, not a second copy */
+      const o=JSON.parse(x[2]);
+      /* v06.25 · J224 — the parsed record's own JSON text IS the replica's text (it was written by JSON.stringify of this very value):
+         kept as its fingerprint's text, so a record this merge takes is not stringified again into a second full copy. */
+      if(mine&&o&&typeof o==='object'){ try{ const ne=_rcBuild(o,sh); ne.json=x[2]; _RC.set(o,ne); }catch(_){} }
+      head[c].push(o);
     });
   });
   return head;
+}
+/* ── v06.25 · J224 — the replica does not keep a second copy of a note this device holds the same ──────────────────────────────
+   The owner's phone (21,000+ notes) ran out of memory ("Aw, Snap!"): every note's text was held three times (the note, its fingerprint's
+   JSON, the replica's copy). A replica record whose text is EXACTLY this device's record's JSON keeps only a pointer to that record's
+   fingerprint entry (`eq`, `lz:1`, no `rec`); the entry drops its JSON and keeps the cloud's sig as its own (same text, same sig). The
+   text stays in the replica's database on disk, untouched. Before a merge, _s1RepFill reads back from disk the text of every held record
+   whose local record has changed since (or is gone), so the merge sees exactly what the cloud holds; one it cannot read back is stood in
+   for by the local record (it changed AFTER it equalled the cloud's, so it is the newer, and a tie keeps the local copy anyway) and
+   counted in _s1RepStandIn. Never: the head, a gone record, or a record not yet saved to disk (_s1RepUnsaved). */
+var _s1RepStandIn=0, _s1RepLazyN=0;
+function _s1RepCompactOne(mine,uns,key,e){
+  if(!e||e.gone||typeof e.rec!=='string'||key==='_head~0'||(uns&&uns.has(key))) return 0;
+  const lr=mine.get(key); if(!lr) return 0;
+  const he=_rcEntry(lr.r,lr.sh);
+  if(!he.ssig&&!e.sig) return 0;
+  const j=he.json!==null?he.json:JSON.stringify(he.r);
+  if(j!==e.rec) return 0;
+  if(!he.ssig) he.ssig=e.sig;
+  he.json=null; e.eq=he; e.rec=undefined; e.lz=1;
+  if(_hJson&&_hMap&&_hMap.get(key)===he) _hJson.delete(key);   /* the undo baseline's "before" text of this very entry: the entry says it (_rcJsonOld) */
+  return 1;
+}
+function _s1RepCompact(keys){
+  if(!_s1Rep||!_dbLoaded||window.__s1NoCompact) return 0;   /* __s1NoCompact: test-only (the old behaviour, for an oracle) */
+  const uns=_s1RepUnsavedNb===_s1Rep.nb?_s1RepUnsaved:null, mine=_s1LocalByKey(DB); let n=0;
+  if(keys) keys.forEach(k=>{ n+=_s1RepCompactOne(mine,uns,k,_s1Rep.map.get(k)); });
+  else _s1Rep.map.forEach((e,k)=>{ n+=_s1RepCompactOne(mine,uns,k,e); });
+  if(n) _s1RepLazyN=0, _s1Rep.map.forEach(e=>{ if(e&&e.lz) _s1RepLazyN++; });
+  return n;
+}
+function _s1RepNeed(){
+  const out=[]; if(!_s1Rep) return out;
+  const mine=_s1LocalByKey(DB);
+  _s1Rep.map.forEach((e,k)=>{
+    if(!e||!e.lz||e.gone) return;
+    const lr=mine.get(k); if(lr&&_rcEntry(lr.r,lr.sh)===e.eq) return;
+    out.push([k,e]);
+  });
+  return out;
+}
+async function _s1RepFill(){
+  for(let t=0;t<3;t++){
+    const need=_s1RepNeed(); if(!need.length) return true;
+    const db=await _s1RdDb(); if(!db||!_s1Rep) return false;
+    const nb=_s1Rep.nb;
+    for(let i=0;i<need.length;i+=200){
+      const part=need.slice(i,i+200);
+      const vals=await new Promise(res=>{
+        try{ const tx=db.transaction('recs','readonly'), st=tx.objectStore('recs'), rq=part.map(x=>st.get(nb+'|'+x[0]));
+          tx.oncomplete=()=>res(rq.map(r=>r.result)); tx.onerror=()=>res(null); tx.onabort=()=>res(null); }catch(e){ res(null); }
+      });
+      if(!vals) return false;
+      part.forEach((x,j)=>{ const v=vals[j], e=x[1]; if(v&&typeof v.rec==='string'&&v.sig===e.sig&&v.at===e.at&&e.lz&&_s1Rep&&_s1Rep.map.get(x[0])===e){ e.rec=v.rec; e.lz=undefined; e.eq=undefined; } });
+    }
+  }
+  return !_s1RepNeed().length;
 }
 async function _s1ResolveRec(nbRef, key, d){
   for(let t=0;t<_S1_PARTS_TRIES;t++){
@@ -35717,6 +35801,7 @@ async function _s1OnSnap(gen, snap, nbRef, paging){   /* paging (v05.97 · J176)
   if(puts.length){
     st.lastRecv=Date.now(); if(!(st.err&&st.err.code==='unresolvable')) st.err=null;
     if(!echo){ _s1RepUnmerged=true; if(!paging) _pullRecsMerge(); }
+    else if(!_s1RepUnmerged){ try{ _s1RepCompact(puts.map(p=>p[0])); }catch(_){} }   /* v06.25 · J224 — this device's own writes coming back: the same text */
     if(_zhHeal){ _zhHeal=false; setTimeout(()=>{ try{ pushToCloud(); }catch(_){} },1200); }   /* v06.08 · J196 — after the merge, write this device's head back */   /* a paged read merges once, when it stops (v05.97 · J176): a merge per 500-record page would redo the whole replica 57 times */
   }
   if(skipMin<Infinity){
@@ -35729,6 +35814,8 @@ async function _pullRecsMerge(){
   if(_pullInFlight||!_dbLoaded){ _s1RecsMergeQueued=true; if(!_dbLoaded) setTimeout(_pullDrain,500); return; }
   _pullInFlight=true;
   try{
+    if(!(await _s1RepFill())) console.warn('S1 read: some held records could not be read back; the local copies stand in');   /* v06.25 · J224 */
+    if(!_dbLoaded) return;
     const remoteDB=_s1AssembleRep();
     if(remoteDB){
       /* mergeDB() appends every remote element that has no id, whether or not
@@ -35746,6 +35833,7 @@ async function _pullRecsMerge(){
       _mergeRemoteIn(remoteDB, 0);
     }
     _s1RepUnmerged=false;
+    try{ _s1RepCompact(); }catch(e){ console.warn('S1 read: replica not compacted',e); }   /* v06.25 · J224 */
   }catch(e){
     console.warn('S1 read: merge skipped:',e);
     if(_s1Stat.rd) _s1Stat.rd.err={code:(e&&e.code)||'merge', at:Date.now(), message:String((e&&e.message)||e).slice(0,200)};
