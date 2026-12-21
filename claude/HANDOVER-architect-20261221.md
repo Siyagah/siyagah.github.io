@@ -53,3 +53,9 @@ From session_01PL2xbLvVBP3qtCVhnTk51F, which reached about 35% of its context, u
 - **PR body** ends with "🤖 Generated with [Claude Code](https://claude.com/claude-code)" and the session link.
 - The repo is `Siyagah/siyagah.github.io` (the lower-case name redirects).
 - This machine cannot reach siyagah.github.io (the proxy returns 403).
+
+## Update, 21 Dec 2026 5:50pm Sydney (second Architect session)
+- **v06.27 is live** (J208 R1b, pack writer, switch OFF; issue #378, PR #380, merged d1686fa). Full app-check on the exact commit: only known failures (1–45: 7; 46–62: 0; 63–87: 20; 88–140: 32; 141–181: 12, all on the known list; 179–181 pass). PCF: What's New wn627, J208 line j208d5, monitor.
+- **J226, part 1 fixed, NOT yet merged:** 123@390 failed because v06.20's writing room hides 💾 Save while the caret is in the text; the check typed then tapped Save. `tools/win-j103.mjs` now blurs first (51/51). On branch `claude/j226-j225` (commit 9f42c42); it has no version bump, so it ships with the next round (ship-check wants a bump). 168g passed again; leave J226 open for it.
+- **J225 measured, not fixed:** `node claude/j224/mem-cycle.mjs 4000 6000` = PEAK receiving 276 MB (11.6x), at rest 2.2x. Merging every page instead of every 5 (`_FR_MERGE_PAGES=1`) changed NOTHING (275 MB), so the merge cadence is not the cause. Suspect the fake cloud's delivery / SDK snapshot copies / uncollected garbage (usedSize includes garbage), not the replica. Next: take heap snapshots at the peak (or force GC between pages) before changing code; do not ship a guess.
+- NEXT: R1c (reader, seeding, switch on; `claude/SYNC-PACKS-PLAN.md`), then J225 attribution, then merge the J226 test fix with it.
