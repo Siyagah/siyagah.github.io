@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.26">
+<meta name="app-version" content="06.27">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4596,7 +4596,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.26</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.27</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
@@ -34839,6 +34839,7 @@ async function _s1Exec(nbId, snap, xo){
     }
   }
   await commit();
+  if(_pkOn()){ try{ await _pkWrite(nb, work, xo); }catch(err){ _pkStat.err=String(err&&err.message||err); console.warn('packs: write skipped:',err); } }
   try{ const hr=snap.get('_head~0'); if(hr&&work.some(w=>w[0]==='_head~0')){ const c=_zhCount(JSON.parse(hr.json)); _zhSent={p:c.p,i:c.i,at:Date.now()}; } }catch(_){}
   if(!snap.partial){ let seeded=true; snap.forEach((r,key)=>{ if(m.s[key]!==r.sig) seeded=false; }); _s1Stat.seeded=seeded; }
   _s1Stat.lastRun=Date.now(); _s1Stat.lastWritten=written; _s1Stat.lastErr=null;
@@ -34902,8 +34903,8 @@ function _pkOf(key){
   return String((h>>>0)%_PK_N);
 }
 function _pkOn(){ return window.__pkOn===true; }   /* the one switch; OFF; never in DB / DB.theme */
-const _pkStat={rd:{recs:0,packs:0}, wr:{recs:0,packs:0}};
-function _pkStatText(){ return 'reads: recs '+_pkStat.rd.recs+' · packs '+_pkStat.rd.packs+' — writes: recs '+_pkStat.wr.recs+' · packs '+_pkStat.wr.packs; }
+const _pkStat={rd:{recs:0,packs:0}, wr:{recs:0,packs:0}, err:null};
+function _pkStatText(){ return 'reads: recs '+_pkStat.rd.recs+' · packs '+_pkStat.rd.packs+' — writes: recs '+_pkStat.wr.recs+' · packs '+_pkStat.wr.packs+(_pkStat.err?' · last pack error: '+_pkStat.err:''); }
 /* the body (decoded) is {v:1,r:{key:entry}}; an entry = a recs doc's fields (c,id,sig,o,j | n,g, gone, b) + t (the record's own server time, ms, or null = "the pack's next read stamps it") */
 function _pkMerge(oldBody,oldAtMs,puts){
   const r={}, old=(oldBody&&oldBody.r)||{};
@@ -34956,6 +34957,54 @@ async function _pkFit(body){
     for(const k of ks){ if(got>=need) break; got+=r[k].j.length; const e=Object.assign({},r[k]); e.n=e.j.length; delete e.j; e.sp=true; r[k]=e; spill.push(k); }
   }
   return {body:{v:1,r},spill};
+}
+/* v06.27 · J208 R1b — the pack WRITER (switched off: only while _pkOn()). Writes packs IN ADDITION to recs; a failure here never fails the push. */
+async function _pkPieces(nb,key,text,cache){
+  const c=cache.get(key); if(c&&c.text===text) return c;
+  const b64=_b64enc(text), g=_syncNewGen(), n=Math.ceil(b64.length/_S1_PART), pc=nb.collection('packparts');
+  for(let i=0;i<n;i+=_S1_OPS){
+    const b=_syncFsDb.batch();
+    for(let k=i;k<Math.min(n,i+_S1_OPS);k++) b.set(pc.doc(key+'~'+g+'~'+k),{p:b64.slice(k*_S1_PART,(k+1)*_S1_PART)});
+    await b.commit();   /* the pieces land BEFORE the transaction that names them */
+  }
+  const r={text,g,n}; cache.set(key,r); return r;
+}
+async function _pkWrite(nb, work, xo){
+  const by=new Map(), cache=new Map(), packs=nb.collection('packs');
+  for(const [key,r] of work){
+    const p=_pkOf(key); let puts=by.get(p); if(!puts){ puts={}; by.set(p,puts); }
+    if(!r){ puts[key]=null; continue; }
+    const text=r.json;   /* the same text add() writes to the rec doc; an _S1Lazy makes it here, held only for this call */
+    const e={c:r.c, id:r.id, sig:r.sig};
+    if(r.o!=null) e.o=r.o;
+    e.b=_S2_BUILD();
+    if(new TextEncoder().encode(text).length<=_S1_INLINE_MAX) e.j=text;
+    else { const pc=await _pkPieces(nb,key,text,cache); e.n=pc.n; e.g=pc.g; }
+    puts[key]=e;
+  }
+  for(const [p,puts] of by){
+    const ref=packs.doc(p);
+    await _syncFsDb.runTransaction(async tx=>{
+      const snap=await tx.get(ref); _pkStat.rd.packs++;
+      const data=snap.exists?snap.data():null;
+      const old=await _pkDec(data), oldAt=data?_s1AtMs(data.at):null;
+      let body=_pkMerge(old,oldAt,puts);
+      for(let guard=0;;guard++){
+        const f=await _pkFit(body);
+        if(!f.spill.length){ body=f.body; break; }
+        if(guard>=5) throw new Error('packs: cannot fit pack '+p);
+        for(const k of f.spill){
+          const pc=await _pkPieces(nb,k,body.r[k].j,cache), e=f.body.r[k];
+          e.n=pc.n; e.g=pc.g; delete e.sp;
+        }
+        body=f.body;
+      }
+      const enc=await _pkEnc(body);
+      tx.set(ref,Object.assign(enc,{n:Object.keys(body.r).length, at:firebase.firestore.FieldValue.serverTimestamp(), b:_S2_BUILD(), v:1}));
+    });
+    _pkStat.wr.packs++;
+    await _yieldTask();
+  }
 }
 /* v05.51 — J71: an open that never answers (seen as a phone stuck on "Per-note copy: off — starting") gives up after
    _S1_OPEN_MS and is forgotten, so the next start opens again; `_s1RdDbHung` says it happened (Diagnostics). */
