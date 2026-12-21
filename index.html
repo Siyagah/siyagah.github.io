@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.25">
+<meta name="app-version" content="06.26">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4596,7 +4596,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.25</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.26</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
@@ -34808,7 +34808,7 @@ async function _s1Exec(nbId, snap, xo){
   const add=async(ref,data,size,entry)=>{
     if(nOps>0&&(nOps+1>_S1_OPS||nBytes+size>_S1_BYTES)) await commit();
     if(!batch) batch=_syncFsDb.batch();
-    batch.set(ref,data); nOps++; nBytes+=size;
+    batch.set(ref,data); nOps++; nBytes+=size; _pkStat.wr.recs++;
     if(entry) done.push(entry);
   };
   let yt0=performance.now();
@@ -34891,6 +34891,72 @@ let _S1_GRACE_MS=6000;   /* wait for the originating device's recs before writin
 let _s1Rep=null, _s1RdUnsub=null, _s1RdChain=Promise.resolve(), _s1RdGen=0, _s1RdTimer=null;
 let _s1RdDbP=null, _s1KickTimer=null, _s1RecsMergeQueued=false, _s1RecsMerged=false;
 function _s1AtMs(t){ return (t&&typeof t.seconds==='number')?t.seconds*1000+(t.nanoseconds||0)/1e6:null; }
+/* v06.25 · J208 R1a — packs: format only (not wired) */
+/* The per-note cloud copy in PACKS (claude/SYNC-PACKS-PLAN.md): a fixed number of docs under notebooks/{nb}/packs/{p}, each holding many
+   rec bodies, so a read/write costs "packs touched", not "notes". R1a is only the FORMAT: nothing here is called by the sync yet. */
+const _PK_N=256, _PK_MAX=900000;
+function _pkOf(key){
+  key=String(key); if(key==='_head~0') return 'h';
+  let h=0x811c9dc5;
+  for(let i=0;i<key.length;i++){ h^=key.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; }
+  return String((h>>>0)%_PK_N);
+}
+function _pkOn(){ return window.__pkOn===true; }   /* the one switch; OFF; never in DB / DB.theme */
+const _pkStat={rd:{recs:0,packs:0}, wr:{recs:0,packs:0}};
+function _pkStatText(){ return 'reads: recs '+_pkStat.rd.recs+' · packs '+_pkStat.rd.packs+' — writes: recs '+_pkStat.wr.recs+' · packs '+_pkStat.wr.packs; }
+/* the body (decoded) is {v:1,r:{key:entry}}; an entry = a recs doc's fields (c,id,sig,o,j | n,g, gone, b) + t (the record's own server time, ms, or null = "the pack's next read stamps it") */
+function _pkMerge(oldBody,oldAtMs,puts){
+  const r={}, old=(oldBody&&oldBody.r)||{};
+  for(const k of Object.keys(old)){
+    const e=Object.assign({},old[k]);
+    if(e.t==null) e.t=oldAtMs;   /* an entry read with t:null was written by the pack's previous write */
+    r[k]=e;
+  }
+  for(const k of Object.keys(puts||{})){
+    const p=puts[k];
+    if(p==null){
+      const o=old[k]||{}, i=k.indexOf('~');
+      r[k]={c:o.c!=null?o.c:(i<0?k:k.slice(0,i)), id:o.id!=null?o.id:(i<0?'':k.slice(i+1)), gone:true, sig:'gone', t:null};
+    }else r[k]=Object.assign({},p,{t:null});
+  }
+  return {v:1,r};
+}
+function _pkB64(u8){ let s=''; for(let i=0;i<u8.length;i+=8192) s+=String.fromCharCode.apply(null,u8.subarray(i,Math.min(i+8192,u8.length))); return btoa(s); }
+function _pkUnB64(s){ const b=atob(s), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+async function _pkStream(u8,T){
+  const st=new Blob([u8]).stream().pipeThrough(new T('gzip'));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+async function _pkEnc(body){
+  const json=JSON.stringify(body);
+  if(typeof CompressionStream==='undefined') return {j:json};
+  return {z:_pkB64(await _pkStream(new TextEncoder().encode(json),CompressionStream))};
+}
+async function _pkDec(doc){
+  if(!doc) return {v:1,r:{}};
+  if(typeof doc.j==='string') return JSON.parse(doc.j);
+  if(typeof doc.z==='string'){
+    if(typeof DecompressionStream==='undefined') throw new Error('packs: no DecompressionStream');
+    return JSON.parse(new TextDecoder().decode(await _pkStream(_pkUnB64(doc.z),DecompressionStream)));
+  }
+  return {v:1,r:{}};
+}
+function _pkEncSize(enc){ return (enc.z!==undefined?enc.z:enc.j).length; }
+/* the size guard: while the encoded field is over _PK_MAX the largest inline (j) entries are listed in `spill` and lose their j
+   (marked sp:true; R1b writes them to recparts and fills n,g). A body under the limit spills nothing. */
+async function _pkFit(body){
+  const r=Object.assign({},body.r), spill=[];
+  for(let guard=0;guard<50;guard++){
+    const b={v:1,r}, enc=await _pkEnc(b), size=_pkEncSize(enc);
+    if(size<=_PK_MAX) return {body:b,spill};
+    const jl=JSON.stringify(b).length, ratio=Math.max(size/jl,0.05), need=(size-_PK_MAX)*1.05/ratio;
+    const ks=Object.keys(r).filter(k=>typeof r[k].j==='string').sort((a,b2)=>r[b2].j.length-r[a].j.length);
+    if(!ks.length) return {body:b,spill};
+    let got=0;
+    for(const k of ks){ if(got>=need) break; got+=r[k].j.length; const e=Object.assign({},r[k]); e.n=e.j.length; delete e.j; e.sp=true; r[k]=e; spill.push(k); }
+  }
+  return {body:{v:1,r},spill};
+}
 /* v05.51 — J71: an open that never answers (seen as a phone stuck on "Per-note copy: off — starting") gives up after
    _S1_OPEN_MS and is forgotten, so the next start opens again; `_s1RdDbHung` says it happened (Diagnostics). */
 let _S1_OPEN_MS=30000, _s1RdDbHung=0;
@@ -35720,6 +35786,7 @@ async function _s1OnSnap(gen, snap, nbRef, paging){   /* paging (v05.97 · J176)
   if(st.pass) st.pass.snaps++;   /* v05.89 · J159 — a counting re-read: every live key the cloud delivers is counted, held already or not */
   for(const ch of snap.docChanges()){
     if(ch.type==='removed'||ch.doc.metadata.hasPendingWrites) continue;   /* its `at` is not a server time yet */
+    _pkStat.rd.recs++;
     const key=ch.doc.id; let d=ch.doc.data(), at=_s1AtMs(d.at);
     if(at==null) continue;
     if(st.pass&&!d.gone&&key!=='_head~0') st.pass.live.add(key);
@@ -40843,6 +40910,7 @@ function _syncDiagnosticsHTML(){
     ['Sending to the cloud', (()=>{ const w=_s1GateText(), s=_s1SendText(); return s?s:(w?'not yet — '+w:'ready'); })()],
     ['Cloud writes', _s1WritesText()],   /* v05.96 · J175 */
     ['Zabs', _zhText()],   /* v06.08 · J196 */
+    ['Cloud reads/writes this session', _pkStatText()],   /* v06.25 · J208 */
     ['Cloud reads', _s1ReadsText()],   /* v05.97 · J176 */
     ['Big jobs today', _bgText()],   /* v05.97 · J176 */
     ['Checking the cloud', _s1ChkText()],

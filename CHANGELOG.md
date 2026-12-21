@@ -11935,3 +11935,14 @@ The owner (phone, 20 Dec 1:21pm Sydney): "In Mob: The app takes ages for loading
 - **After:** at rest 253 MB (2.1×), start-up peak 454 MB (3.8×; the target was 3.5×: the rest is loading the notebook itself, not sync), first full read 1,721 MB. Plan B (skip the whole-replica merge at start) was measured: no gain (454 MB either way), so it was not built.
 - Check: block 180, `tools/replica-mem-j224.mjs` (24 checks): an oracle that the merge sees exactly the replica the old code assembled (the whole replica read again from disk with compaction off), edits both ways, a conflict (newest wins), a deletion to Trash, a held note changed locally read back from disk, a forced full run writes nothing, the disk copy keeps every text, and the same after a reload.
 - Not done: the first full read of a new device (or "read everything again") still peaks high (1.7 GB at 20,000 notes); it needs the paged read to merge as it goes. Recorded as a follow-up job.
+
+## v06.26 — 21 Dec 2026 — J208 R1a: packs, format only (not wired)
+
+Built by the builder (issue #372, PR #374) as v06.25; renumbered to v06.26 by the Architect because J224 took v06.25.
+
+- The pack format for the per-note cloud copy: `_pkOf` (which pack a rec key goes in: `'h'` for the head, `'0'`…`'255'` otherwise),
+  `_pkEnc`/`_pkDec` (gzip by `CompressionStream`, plain JSON `j` where it is missing), `_pkMerge` (puts a device's changed bodies into a
+  pack; a null put is a gone entry), `_pkFit` (spills the largest entries of a pack over 900,000 bytes), the switch `_pkOn()` (OFF;
+  `window.__pkOn` turns it on for checks), the counters `_pkStat` and a 🩺 row.
+- Nothing is wired into the sync: with the switch off the app behaves exactly as v06.25. Writer (R1b), reader and switch-on (R1c) follow.
+- Check: block 179, `tools/sync-packs-j208.mjs` (22 checks).
