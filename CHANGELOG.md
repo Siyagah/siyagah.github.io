@@ -12,6 +12,19 @@ session.
 
 ---
 
+## v06.27 — J208 R1b: the pack writer, switched off (21 Dec 2026, issue #378)
+
+Round 2 of 3 of J208 (`claude/SYNC-PACKS-PLAN.md`). `_pkWrite(nb, work, xo)` writes `notebooks/{nb}/packs/{p}` IN ADDITION to `recs`, only while `_pkOn()` is true (it is OFF: `window.__pkOn` only). With the switch off the app is v06.26.
+
+- **Plug-in:** `_s1Exec`, after the last `await commit()`: `if(_pkOn()){ try{ await _pkWrite(...) }catch(err){ _pkStat.err=...; console.warn(...) } }`. A pack failure never fails the push, re-dirties nothing, never touches `m.s`/`m.p`, shows no toast.
+- **Write:** `work` grouped by `_pkOf(key)`; entries built as the rec doc is (`{c,id,sig,o?,j,b}`; a deletion is a null put; the text is `r.json`, so an `_S1Lazy` makes it only here and nothing keeps it); one `runTransaction` per pack (`tx.get`, `_pkDec`, `_pkMerge` from the doc read in THAT attempt, `_pkFit`, `tx.set` with `n`, `at`, `b`, `v:1`); `_yieldTask()` between packs; counters `rd.packs` / `wr.packs`.
+- **Pieces:** a note over `_S1_INLINE_MAX`, and an entry `_pkFit` spills, go to `packparts/{key}~{g}~{i}` (never `recparts`, whose clean-up would delete them) in a batch committed BEFORE the transaction; the entry gets `n` = piece count and `g`, never `j` or `sp` (R1a's `n` = text length on a spilled entry is overwritten). Pieces are never deleted here (R2).
+- **🩺:** `_pkStatText()` adds " · last pack error: …" when `_pkStat.err` is set.
+- **Not done (R1c):** no reader, no seeding, no change to `_s1Plan`, `_s1OnSnap`, the sig map or `mergeDB()`.
+- Check: block 181, `tools/sync-packs-writer-j208.mjs` (15 checks).
+
+---
+
 ## v06.13 — J200: Details as an icon in a pop-up note window (29 Nov 2026, issue #352)
 
 The dashed "▾ Details" pill under a pop-up note window's format row became a framed ⓘ icon at the row's right end (≥ 44 px on a phone; attach count as a badge). It opens the Attach card directly (Note Type · Folder · My Journal · MyDatabase), plus "More details" (Tags · Archive · Show all details, which opens the old full strip) and "Go to" (Calendar · Add Tab for that window) and ✕ Close. Escape, an outside tap and choosing a row close it. Single/Pane 3 are a different builder branch and are unchanged. Check: block 172.
