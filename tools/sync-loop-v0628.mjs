@@ -73,6 +73,36 @@ try {
     errs.push(...[A, O, B, C, P, E, D].flatMap((d) => d.errors));
     for (const d of [A, O, B, C, P, E, D]) await d.ctx.close();
   }
+  /* 182i (ABR #382) — "merged here" only once the merge is SAVED on this device; only a copy merged in THIS session clears the cloud's mark */
+  {
+    const cloud = makeCloud();
+    cloud.refuse.push('/recs/');   /* A's per-note copy is refused: its notes are ONLY in its (fallback) blob */
+    const A = await addDevice(browser, srv.base, cloud, 'A', PC, false, seed(), { builtinOff: true, init: 'window.__s1BlobOld = true;' });
+    await waitFor(() => !!_syncFsDb && !!_s1Denied, 60000, A); await sleep(1000);
+    await on(A, () => { const t = new Date().toISOString(); for (let i = 0; i < 5; i++) DB.articles.push({ id: 'bo' + i, title: 'Blob only ' + i, content: '<p>only in the blob ' + i + '</p>', folderIds: [], tags: [], createdAt: t, updatedAt: t, kind: 'general' }); persist(); });
+    await on(A, async () => { _lastPushedSig = ''; await _pushWrite(getSyncConfig(), { manual: false }); }); await quiet(cloud, A);
+    const m0 = md(cloud), inRecs = [...cloud.store.keys()].some((k) => k.includes('/recs/articles~bo'));
+    check(m0.s1fb && !inRecs, `182i set-up: 5 notes are only in a fallback blob (${m0.n} pieces), not in recs`);
+    cloud.refuse.length = 0;
+    const bo = (d) => on(d, () => DB.articles.filter((a) => /^bo\d$/.test(a.id)).length);
+    /* a device whose save fails after the merge does not mark the copy merged, and reads it again next time */
+    const N = await addDevice(browser, srv.base, cloud, 'N', PC, false, seed(), { builtinOff: true, init: 'window.__blobNoClear = true;' });
+    check(await waitFor(() => DB.articles.filter((a) => /^bo\d$/.test(a.id)).length === 5, 120000, N), '182i a new device gets the 5 notes from the blob');
+    check(await waitFor((g) => _blobMem().done.includes(g), 30000, N, m0.g), '182i … and marks the copy merged once its notebook is saved');
+    await on(N, () => { localStorage.removeItem('siyagah-blob-v1'); _idbPutDB = () => Promise.reject(new Error('save failed (test)')); _ljSave = () => Promise.reject(new Error('save failed (test)')); _lastAppliedVer = 0; _pullRemote(_syncDocRef, _syncLastMd); });
+    await sleep(4000); await quiet(cloud, N, 60000);
+    check(!(await on(N, (g) => _blobMem().done.includes(g), m0.g)), '182i when the save after the merge fails, the copy is NOT marked merged');
+    const n1 = chunkReads(cloud, 'N');
+    await reopen(N); await sleep(3000); await quiet(cloud, N, 120000);
+    check(chunkReads(cloud, 'N') - n1 >= m0.n && (await bo(N)) === 5, `182i … so the next opening reads it again (${chunkReads(cloud, 'N') - n1} pieces) and the 5 notes are there`);
+    /* a copy marked merged in an EARLIER session never clears the cloud's mark */
+    const M = await addDevice(browser, srv.base, cloud, 'M', PC, false, seed(), { builtinOff: true, init: `try{ localStorage.setItem('siyagah-blob-v1', JSON.stringify({nb:'nb-s1',done:[${JSON.stringify(m0.g)}],tryG:''})); }catch(e){}` });
+    await sleep(3000); await quiet(cloud, M, 120000);
+    await on(M, () => { _s1Dirty.full = true; pushToCloud(); }); await sleep(3000); await quiet(cloud, M, 120000);
+    check(md(cloud).s1fb && (await on(M, () => _blobStat.cleared)) === 0, '182i a device whose copy was marked merged in an earlier session does not clear the cloud\'s fallback mark');
+    errs.push(...[A, N, M].flatMap((d) => d.errors).filter((e) => !/save failed \(test\)|permission/i.test(e)));
+    for (const d of [A, N, M]) await d.ctx.close();
+  }
   /* 182f — a big notebook whose reader has not caught up does not send itself whole; the edit goes out through recs once it has */
   {
     const cloud = makeCloud();

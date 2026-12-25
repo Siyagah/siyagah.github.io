@@ -6272,7 +6272,7 @@ function _markSaveFailure(e){
      on every save. The save-failure alarm is unchanged: it is the IndexedDB write
      that raises it, and an IndexedDB write failing in journal mode raises it too. */
 function _save(pre,sw){
-  if(!_dbLoaded) return false;   /* never write the pre-load placeholder over the real notebook — see _dbLoaded */
+  if(!_dbLoaded){ _lastSaveP=Promise.resolve(false); return false; }   /* never write the pre-load placeholder over the real notebook — see _dbLoaded */
   _dbRev++;   /* v05.26 — P4: a snapshot built in slices restarts if this moved (see _s1TakeSnapAsync) */
   _tgN=0;   /* v06.03 · J117d — this save sweeps every record (or was handed a sweep): no targeted save is waiting for one */
   _stampThemeTouches();
@@ -6286,15 +6286,19 @@ function _save(pre,sw){
   }
 
   if(_idbReady){
-    (jm?_ljSave(sw):_idbPutDB(null)).then(_clearSaveFailureIfNeeded).catch(_markSaveFailure);
+    const sp=(jm?_ljSave(sw):_idbPutDB(null));
+    _lastSaveP=Promise.resolve(sp).then(()=>true,()=>false);   /* v06.28 — settles true once THIS save is on the device (ABR #382: a blob is "merged here" only then) */
+    sp.then(_clearSaveFailureIfNeeded).catch(_markSaveFailure);
     if(lsErr) console.error('localStorage best-effort save failed (IndexedDB is authoritative):', lsErr);
     return true;
   }
 
-  if(!lsErr){ _clearSaveFailureIfNeeded(); return true; }
+  if(!lsErr){ _lastSaveP=Promise.resolve(true); _clearSaveFailureIfNeeded(); return true; }
+  _lastSaveP=Promise.resolve(false);
   _markSaveFailure(lsErr);
   return false;
 }
+var _lastSaveP=Promise.resolve(false);
 /* v06.00 · J117c — a save for a change that touches DB.theme and nothing else (opening a note writes theme.lastArticle). _save() sweeps EVERY record
    (193 ms of a 249 ms note-open at 28,600 notes, phone x4) to find changes this call did not make. This does not sweep: the baseline of the records
    is left as it was, so a record changed in place and not yet saved is stamped and journaled by the NEXT ordinary save, exactly as it would be after
@@ -32648,7 +32652,7 @@ function closeSBHome(){
 const _VH=[
   {v:'06.28', d:'26 Dec 2026', t:[
     'Sync no longer reads or sends your whole notebook in one go. Opening Siyagah on a phone no longer loads everything at once, which made it crash.',
-    'Your computer, tablet and phone now stay inside Firebase’s free daily limit, so a device that falls behind catches up instead of stopping. While it catches up, your changes are kept on that device and go out once it has.',
+    'Your computer, tablet and phone now use far less of Firebase’s free daily limit, so a device that falls behind catches up instead of stopping. While it catches up, your changes are kept on that device and go out once it has.',
     'New: this list, under 🏠 ▾ → 🆕 Version History.']},
   {v:'06.27', d:'21 Dec 2026', t:[
     'Groundwork for a faster sync, switched off for now. Nothing changes on screen.']}
@@ -34444,7 +34448,7 @@ async function _writeCloudDB(nb, now, b64, marked, fallback){
     await mainBatch.commit();
   }
   _syncLastMd=mainDoc;
-  if(mainDoc.s1fb) try{ _blobDone(mainDoc); }catch(e){}   /* v06.28 — this device's own fallback copy is its own notebook: never read back */
+  if(mainDoc.s1fb){ const sq=_s1MergeSeq; _lastSaveP.then(ok=>{ if(ok) _blobDone(mainDoc,sq); }); }   /* v06.28 — this device's own fallback copy is its own notebook (saved here just before): never read back */
   /* Clean-up is best effort and never fails the push: a leftover
      generation costs storage, never correctness. */
   try{
@@ -40824,10 +40828,10 @@ const _blobSeqOf=new Map();   /* g → _s1MergeSeq right after this session merg
 function _blobMem(){ try{ const v=JSON.parse(localStorage.getItem(_BLOB_LS)||'null'); return (v&&typeof v==='object'&&Array.isArray(v.done))?v:{nb:'',done:[],tryG:''}; }catch(e){ return {nb:'',done:[],tryG:''}; } }
 function _blobMemPut(v){ try{ localStorage.setItem(_BLOB_LS,JSON.stringify(v)); }catch(e){} }
 function _blobMemNb(){ const c=getSyncConfig(), nb=(c&&c.notebookId)||'', m=_blobMem(); if(m.nb!==nb){ m.nb=nb; m.done=[]; m.tryG=''; } return m; }
-function _blobDone(md){
+function _blobDone(md,seq){
   if(!md||!md.g) return;
   const m=_blobMemNb(); if(m.done.indexOf(md.g)<0) m.done.push(md.g); if(m.done.length>8) m.done=m.done.slice(-8); if(m.tryG===md.g) m.tryG=''; _blobMemPut(m);
-  _blobSeqOf.set(md.g,_s1MergeSeq);
+  _blobSeqOf.set(md.g,seq!=null?seq:_s1MergeSeq);
 }
 function _blobTry(md){ if(!md||!md.g) return; const m=_blobMemNb(); m.tryG=md.g; _blobMemPut(m); }
 function _blobTryEnd(md){ if(!md||!md.g) return; const m=_blobMemNb(); if(m.tryG===md.g){ m.tryG=''; _blobMemPut(m); } }
@@ -40858,7 +40862,7 @@ let _blobForce=false;
 async function _blobClear(nbId, seq){
   const md=_syncLastMd; if(!md||!md.s1fb||!md.g||!_syncFsDb||window.__s1BlobOld||window.__blobNoClear) return;   /* __blobNoClear: test-only */
   const m=_blobMemNb(); if(m.done.indexOf(md.g)<0) return;
-  const at=_blobSeqOf.get(md.g); if(at!=null&&seq<at) return;   /* merged in THIS session after the snapshot was taken */
+  const at=_blobSeqOf.get(md.g); if(at==null||seq<at) return;   /* only a copy merged (and saved) or written in THIS session, and a per-note copy taken after it (ABR #382) */
   const g=md.g, ref=_syncFsDb.collection('notebooks').doc(nbId);
   try{
     await _syncFsDb.runTransaction(async tx=>{
@@ -40967,7 +40971,9 @@ async function _pullRemote(docRef, md, retry){
        version it has already handled from one the listener never delivered. */
     if(md&&md.ver!=null)_lastAppliedVer=md.ver;
     _mergeRemoteIn(remoteDB, remoteT);
-    _blobDone(md);   /* v06.28 */
+    /* v06.28 (ABR #382) — "merged here" only once the merged notebook is SAVED on this device: a page that closes, crashes or fails to save in
+       between reads this copy again next time, and never skips (or clears) a copy whose notes it does not hold */
+    if(md&&md.s1fb){ const sp=_lastSaveP, mdd=md, sq=_s1MergeSeq; sp.then(ok=>{ if(ok) _blobDone(mdd,sq); }); }
   }catch(e){
     /* v03.96 — this used to call setSyncStatus('live') here too, on the way
        out of a genuinely failed pull (e.g. Firestore returning
