@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.27">
+<meta name="app-version" content="06.28">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4596,7 +4596,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.27</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.28</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
@@ -34417,6 +34417,7 @@ async function _writeCloudDB(nb, now, b64, marked, fallback){
     await mainBatch.commit();
   }
   _syncLastMd=mainDoc;
+  if(mainDoc.s1fb) try{ _blobDone(mainDoc); }catch(e){}   /* v06.28 — this device's own fallback copy is its own notebook: never read back */
   /* Clean-up is best effort and never fails the push: a leftover
      generation costs storage, never correctness. */
   try{
@@ -34841,7 +34842,7 @@ async function _s1Exec(nbId, snap, xo){
   await commit();
   if(_pkOn()){ try{ await _pkWrite(nb, work, xo); }catch(err){ _pkStat.err=String(err&&err.message||err); console.warn('packs: write skipped:',err); } }
   try{ const hr=snap.get('_head~0'); if(hr&&work.some(w=>w[0]==='_head~0')){ const c=_zhCount(JSON.parse(hr.json)); _zhSent={p:c.p,i:c.i,at:Date.now()}; } }catch(_){}
-  if(!snap.partial){ let seeded=true; snap.forEach((r,key)=>{ if(m.s[key]!==r.sig) seeded=false; }); _s1Stat.seeded=seeded; }
+  if(!snap.partial){ let seeded=true; snap.forEach((r,key)=>{ if(m.s[key]!==r.sig) seeded=false; }); _s1Stat.seeded=seeded; if(seeded) _blobClear(nbId,snap.seq).catch(()=>{}); }   /* v06.28 (d) */
   _s1Stat.lastRun=Date.now(); _s1Stat.lastWritten=written; _s1Stat.lastErr=null;
   return {written:written};
 }
@@ -35385,7 +35386,9 @@ function _s1HeldClear(){
    PAGED get (_s1PagedRead, 500 a page, the same _s1OnSnap as the listener), the cursor saved after each page; a failed page is retried, never restarted. C: a per-device,
    per-Los-Angeles-day counter of the reads/writes of those jobs (`_bg`, key `s1big` in the device's database): at the limit a job stops cleanly and carries on
    after the reset. Everyday pushes and the listener are NEVER held by it. D: a read refused for the free limit is named (_s1Stat.rdHeld). */
-const _BIG_READS=30000, _BIG_WRITES=15000, _S1_PAGE=500, _S1_PAGE_RETRY=[30000,120000,600000];
+/* v06.28 — the share is PER DEVICE but the free limit is for the whole project: at 30,000 / 15,000 one device's re-read used most of the day for all three
+   (the owner's tablet, 19 Dec: "reads 30,000 of 30,000"), and the others' everyday sync then stopped. Three devices' shares now fit inside the limits. */
+const _BIG_READS=12000, _BIG_WRITES=5000, _S1_PAGE=500, _S1_PAGE_RETRY=[30000,120000,600000];
 let _bg=null, _s1ReadOk=false;
 function _bgNow(){ return window.__s1BigNow!=null?+window.__s1BigNow:Date.now(); }
 function _bgDay(now){
@@ -35738,6 +35741,7 @@ function _s1RdOff(st, reason, e){
   st.perm=['permission-denied','no-query-support','no-indexeddb','replica-not-writable'].indexOf(reason)>=0;
   if(e) st.err={code:(e&&e.code)||'error', at:Date.now(), message:String((e&&e.message)||e).slice(0,200)};
   console.warn('S1 read off:',reason,e||'');
+  try{ _blobFlush(); }catch(x){}   /* v06.28 — the reader is off: a blob that waited is read now (as before) */
   if(reason==='permission-denied') _s1DenySchedule();
   /* v06.22 · J206 — a start that failed, or a device copy that could not be opened, is tried again (it used to stay off for the page) */
   if(reason==='start-failed'||reason==='no-indexeddb'){ clearTimeout(_s1RdTimer); _s1RdTimer=setTimeout(()=>{ const c=getSyncConfig(); if(c&&_syncFsDb&&!(_s1Stat.rd&&_s1Stat.rd.on)) _s1ReadStart(c); },window.__s1OffRetryMs||60000); }
@@ -35788,7 +35792,7 @@ async function _s1ReadStart(cfg){
     /* v05.97 · J176 (A) — a first read (cursor 0) or an unfinished one (the marker) comes in pages and resumes; then the listener starts from the saved cursor */
     let unfinished=false; if(_s1Rep.cursor>0){ try{ unfinished=!!(await _idbGet('s1page:'+nb)); }catch(e){} if(gen!==_s1RdGen) return; }
     if((_s1Rep.cursor===0||unfinished)&&!window.__s1NoPaging){
-      st.on=true; st.reason=null; st.cursor=_s1Rep.cursor;
+      st.on=true; st.reason=null; st.cursor=_s1Rep.cursor; _blobFlush();   /* v06.28 */
       const done=await _s1PagedRead(cfg,gen,nbRef,recsC,st);
       if(!done||gen!==_s1RdGen) return;
       st.cursor=_s1Rep.cursor;
@@ -35798,7 +35802,7 @@ async function _s1ReadStart(cfg){
     _s1RdUnsub=recsC.where('at','>',ts).orderBy('at').onSnapshot(snap=>{
       _s1RdChain=_s1RdChain.then(()=>_s1OnSnap(gen,snap,nbRef)).catch(e=>{ if(gen===_s1RdGen) _s1RdFail(cfg,e); });
     },err=>{ if(gen===_s1RdGen) _s1RdFail(cfg,err,true); });
-    st.on=true; st.reason=null;
+    st.on=true; st.reason=null; _blobFlush();   /* v06.28 — a blob that waited for the reader */
     _picCloudReady();   /* v04.93 — a picture asked for before sync was up can be fetched now */
   }catch(e){ _s1RdOff(st,'start-failed',e); }
 }
@@ -35916,7 +35920,7 @@ async function _s1OnSnap(gen, snap, nbRef, paging){   /* paging (v05.97 · J176)
   if(hold===Infinity&&!paging) _s1RdCaught=true;
   if(puts.length){
     st.lastRecv=Date.now(); if(!(st.err&&st.err.code==='unresolvable')) st.err=null;
-    if(!echo){ _s1RepUnmerged=true; if(!paging) _pullRecsMerge(); }
+    if(!echo){ _s1RepUnmerged=true; if(!paging) _pullRecsMerge(); else try{ _s1RepCompact(puts.map(p=>p[0])); }catch(_){} }   /* v06.28 — a paged read holds each page's records that equal this device's at once (a re-read used to keep every page's text until its end: the phone's memory) */
     else if(!_s1RepUnmerged){ try{ _s1RepCompact(puts.map(p=>p[0])); }catch(_){} }   /* v06.25 · J224 — this device's own writes coming back: the same text */
     if(_zhHeal){ _zhHeal=false; setTimeout(()=>{ try{ pushToCloud(); }catch(_){} },1200); }   /* v06.08 · J196 — after the merge, write this device's head back */   /* a paged read merges once, when it stops (v05.97 · J176): a merge per 500-record page would redo the whole replica 57 times */
   }
@@ -36085,6 +36089,14 @@ async function _pushWrite(cfg, o){
     else{
       if(!_s1GateSince) _s1GateSince=Date.now();
       if(!manual&&Date.now()-_s1GateSince<_S1_GATE_MAX_MS) return 'wait';
+      /* v06.28 (e) — never the whole of a big notebook as a fallback: about 180 pieces at 120 MB, written again on every push and read whole by
+         every other device, used up the free daily limits and kept the devices apart. The edit is saved on this device and goes out through recs
+         the moment the reader has caught up (the dot says why meanwhile). */
+      if(_blobTooBig()){
+        _blobStat.held++;
+        _s1Problem='This device is still catching up with the cloud. Your changes are saved on this device and go out as soon as it has caught up.';
+        return 'wait';
+      }
       /* An edit must never wait on the reader for ever: write the blob, and let
          the dot say why. */
       plan='blob';
@@ -40763,6 +40775,86 @@ async function _repairCloudCopy(docRef, md){
   _lastPushedSig='';
   flushPendingPush();
 }
+/* ── v06.28 — the whole-notebook copy ("blob") is no longer read on every opening, nor written whole while a device catches up ───────────────────
+   The owner, 26 Dec 2026 (PC, tablet and phone all showing different folders, notes and Zabs; the tablet "Firebase is not accepting changes … free
+   daily limit"; the phone "Aw, Snap!" about 10 s after opening). Two loops fed each other:
+   1. READ: the main doc's listener fires at once on opening, while the per-note reader is still loading this device's copy, so every device read the
+      WHOLE blob (all its pieces, the whole notebook held in memory at once) on every opening, even a blob marked as held by recs; and a FALLBACK blob
+      (`s1fb`) stays on the main doc for ever once written, because a device that syncs by recs never writes the blob again. Reads used up, and a phone
+      holding 20,000+ notes runs out of memory.
+   2. WRITE: a device whose reader had not caught up (its reads refused for the day) wrote the WHOLE notebook as a new fallback blob on every push after
+      two minutes (about 180 pieces at 120 MB, and as many deletes), which every other device then read whole: the write limit went, the others' reads
+      went, their readers stopped, and they began writing whole blobs too.
+   Now: (a) a marked or fallback blob waits until the per-note reader has started (`_blobWait`, flushed by _blobFlush); (b) a fallback blob this device
+   merged or wrote is never read again (its generation `g` never changes), and one that this device was still reading when it closed (or crashed) is
+   not tried again while the per-note reader is on (`siyagah-blob-v1` in localStorage); (c) a big fallback blob is not read on a phone or tablet whose
+   reader is on: its notes reach it through recs; (d) a device that merged (or wrote) the fallback blob the main doc names and has since written a
+   complete per-note copy clears the main doc's `s1fb` (one transaction), so no device reads it again; (e) a big notebook whose reader has not caught
+   up never writes a whole fallback blob: the edit waits on this device (saved) and goes out through recs once the reader has caught up. ── */
+const _BLOB_LS='siyagah-blob-v1', _BLOB_BIG_N=40, _BLOB_HOLD_RECS=3000;
+let _blobWait=null, _blobWaitT=null; const _blobStat={waits:0, skipped:'', skipAt:0, cleared:0, held:0, clrErr:''};
+const _blobSeqOf=new Map();   /* g → _s1MergeSeq right after this session merged (or wrote) it: a per-note copy taken before that does not hold it */
+function _blobMem(){ try{ const v=JSON.parse(localStorage.getItem(_BLOB_LS)||'null'); return (v&&typeof v==='object'&&Array.isArray(v.done))?v:{nb:'',done:[],tryG:''}; }catch(e){ return {nb:'',done:[],tryG:''}; } }
+function _blobMemPut(v){ try{ localStorage.setItem(_BLOB_LS,JSON.stringify(v)); }catch(e){} }
+function _blobMemNb(){ const c=getSyncConfig(), nb=(c&&c.notebookId)||'', m=_blobMem(); if(m.nb!==nb){ m.nb=nb; m.done=[]; m.tryG=''; } return m; }
+function _blobDone(md){
+  if(!md||!md.g) return;
+  const m=_blobMemNb(); if(m.done.indexOf(md.g)<0) m.done.push(md.g); if(m.done.length>8) m.done=m.done.slice(-8); if(m.tryG===md.g) m.tryG=''; _blobMemPut(m);
+  _blobSeqOf.set(md.g,_s1MergeSeq);
+}
+function _blobTry(md){ if(!md||!md.g) return; const m=_blobMemNb(); m.tryG=md.g; _blobMemPut(m); }
+function _blobTryEnd(md){ if(!md||!md.g) return; const m=_blobMemNb(); if(m.tryG===md.g){ m.tryG=''; _blobMemPut(m); } }
+function _blobSmallDev(){ try{ return (window.matchMedia&&matchMedia('(pointer:coarse)').matches)||window.innerWidth<900; }catch(e){ return false; } }
+/* '' = read it as before · 'wait' = not yet (the reader is starting) · any other text = leave it unread, and why */
+function _blobSkip(md){
+  if(window.__s1BlobOld) return '';   /* test-only: the v06.27 behaviour */
+  const rd=_s1Stat.rd, starting=!rd||(!rd.on&&!rd.perm&&rd.reason==='starting');
+  if(!md.s1fb) return starting?'wait':'';   /* a marked blob: once the reader is on, _s1CanSkipBlob() leaves it unread */
+  const m=_blobMemNb();
+  if(md.g&&m.done.indexOf(md.g)>=0) return 'this device has already merged this copy';
+  if(rd&&rd.perm) return '';   /* no per-note copy on this device: the blob is its only way in */
+  if(starting) return 'wait';
+  if(!rd.on) return '';
+  if(md.g&&m.tryG===md.g) return 'this device closed while reading it last time; its notes come through the per-note copy';
+  if((md.n||0)>(window.__blobBigN!=null?window.__blobBigN:_BLOB_BIG_N)&&_blobSmallDev()) return 'too big for this device to read whole; its notes come through the per-note copy';
+  return '';
+}
+function _blobFlush(force){
+  const w=_blobWait; if(!w) return;
+  if(!force){ const rd=_s1Stat.rd; if(!rd||(!rd.on&&!rd.perm&&rd.reason==='starting')) return; }
+  _blobWait=null; clearTimeout(_blobWaitT); _blobWaitT=null;
+  const md=(_syncLastMd&&_syncLastMd.ver===w.md.ver)?_syncLastMd:w.md;
+  setTimeout(()=>{ try{ if(md.ver!=null&&(md.ver===_lastAppliedVer||md.ver===_myLastPushVer)) return; if(force) _blobForce=true; _pullRemote(w.docRef,md); }catch(e){} finally{ _blobForce=false; } },0);
+}
+let _blobForce=false;
+/* (d) after a complete per-note copy: the fallback blob the main doc names is held by recs now */
+async function _blobClear(nbId, seq){
+  const md=_syncLastMd; if(!md||!md.s1fb||!md.g||!_syncFsDb||window.__s1BlobOld||window.__blobNoClear) return;   /* __blobNoClear: test-only */
+  const m=_blobMemNb(); if(m.done.indexOf(md.g)<0) return;
+  const at=_blobSeqOf.get(md.g); if(at!=null&&seq<at) return;   /* merged in THIS session after the snapshot was taken */
+  const g=md.g, ref=_syncFsDb.collection('notebooks').doc(nbId);
+  try{
+    await _syncFsDb.runTransaction(async tx=>{
+      const sn=await tx.get(ref), d=sn.exists?sn.data():null;
+      if(!d||!d.s1fb||d.g!==g) return;
+      tx.update(ref,{s1fb:0});
+    });
+    if(_syncLastMd&&_syncLastMd.g===g) _syncLastMd.s1fb=0;
+    _blobStat.cleared++; _blobStat.clrErr='';
+  }catch(e){ _blobStat.clrErr=String((e&&(e.code||e.message))||e).slice(0,80); console.warn('blob: s1fb not cleared',e); }
+}
+/* (e) is this notebook too big to send whole as a fallback? */
+function _blobTooBig(){
+  if(window.__s1BlobOld) return false;
+  const n=(_syncLastMd&&_syncLastMd.n)||0;
+  return n>_SYNC_CHUNK_BATCH||_s1OwnCount()>(window.__blobHoldRecs!=null?window.__blobHoldRecs:_BLOB_HOLD_RECS);
+}
+function _blobText(){
+  const md=_syncLastMd, m=_blobMem();
+  return (md?('cloud copy '+(md.n||0)+' pieces'+(md.s1fb?' (fallback)':'')+(md.s1c?'':' (older build)')):'no cloud copy seen')
+    +' · merged here '+m.done.length+' · skipped: '+(_blobStat.skipped||'none')+' · waited '+_blobStat.waits+' · cleared '+_blobStat.cleared+' · whole-copy sends held '+_blobStat.held
+    +(_blobStat.clrErr?' · clear failed: '+_blobStat.clrErr:'');
+}
 async function _pullRemote(docRef, md, retry){
   if(window.__s1RecsOnly) return;   /* test-only (v04.89): this device does not read the blob */
   /* v04.90 — S1c: a main doc written by another v04.90 device carries the marker,
@@ -40775,11 +40867,17 @@ async function _pullRemote(docRef, md, retry){
     if(md.ver!=null) _lastAppliedVer=md.ver;
     setSyncStatus('live'); return;
   }
+  /* v06.28 — the owner's phone ("Aw, Snap!" ~10 s after opening) and the daily limits: the main doc's listener fires at once on opening, while the
+     per-note reader is still loading this device's copy, so _s1CanSkipBlob() was false and EVERY device read the whole blob (the whole notebook: about
+     180 pieces at 120 MB, all held in memory at once) on EVERY opening, even a blob marked as held by recs. Now a marked or fallback blob waits until the
+     reader has started (or is off for good), and a fallback blob this device already merged (or wrote) is never read again (_blobSkip). */
+  if(md&&md.s1c){ const why=_blobSkip(md); if(why==='wait'&&!_blobForce){ _blobWait={docRef,md}; _blobStat.waits++; if(!_blobWaitT) _blobWaitT=setTimeout(()=>{ _blobWaitT=null; if(!_s1Stat.rd) _blobFlush(true); },60000); return; } if(why&&why!=='wait'){ if(md.ver!=null) _lastAppliedVer=md.ver; _blobStat.skipped=why; _blobStat.skipAt=Date.now(); setSyncStatus('live'); return; } }
   if(_pullInFlight){ _pullQueued={docRef,md}; return; }
   _pullInFlight=true;
   clearTimeout(_pullRetryTimer); _pullRetryTimer=null;
   try{
     const remoteT=(md&&md.deviceUpdatedAt)||0;
+    _blobTry(md);   /* v06.28 — remembered until the merge ends: a device that closed (or crashed) while reading this blob never tries it again */
     const remoteDB=await _readCloudDB(docRef, md);
     if(!remoteDB){
       /* A genuinely empty/legacy document has nothing to retry for; a chunked
@@ -40842,6 +40940,7 @@ async function _pullRemote(docRef, md, retry){
        version it has already handled from one the listener never delivered. */
     if(md&&md.ver!=null)_lastAppliedVer=md.ver;
     _mergeRemoteIn(remoteDB, remoteT);
+    _blobDone(md);   /* v06.28 */
   }catch(e){
     /* v03.96 — this used to call setSyncStatus('live') here too, on the way
        out of a genuinely failed pull (e.g. Firestore returning
@@ -40855,6 +40954,7 @@ async function _pullRemote(docRef, md, retry){
     _syncErrorToast(e);
   }finally{
     _pullInFlight=false;
+    _blobTryEnd(md);   /* v06.28 — only a page that closed half-way leaves the mark */
     _pullDrain();
   }
 }
@@ -40960,6 +41060,7 @@ function _syncDiagnosticsHTML(){
     ['Cloud writes', _s1WritesText()],   /* v05.96 · J175 */
     ['Zabs', _zhText()],   /* v06.08 · J196 */
     ['Cloud reads/writes this session', _pkStatText()],   /* v06.25 · J208 */
+    ['Whole-notebook copy', _blobText()],   /* v06.28 */
     ['Cloud reads', _s1ReadsText()],   /* v05.97 · J176 */
     ['Big jobs today', _bgText()],   /* v05.97 · J176 */
     ['Checking the cloud', _s1ChkText()],
