@@ -32,10 +32,15 @@ stay short enough to read in full before starting work.
 > time); nothing is "done" until tested on a phone and a computer; exact job names and full links. **Elegant:** calm, tidy pages,
 > plain words, short "What I need from you" tick lists. **Optimal:** the fewest owner taps, free tools, no credits, no duplicate
 > work. Every finished job ends with a one-line W-T-P-E-O check in its Done line.
-> **Times and What's New (the owner's rules, 15 Oct 2026, PCA J45 and J46).** Every line, comment, Done line, tick and edit written
-> in the PCF carries its full time: `at` is UTC from `date -u +%Y-%m-%dT%H:%M:%SZ`, never a bare date. Every release adds, in the
-> same step, one line at the top of the User Manual (`p/siy.manual`) under the heading "🆕 What's New (newest first)":
-> "vX.YY · date time (Sydney) · what changed in plain words, and where to find it (job)".
+> **Times (the owner's rule, 15 Oct 2026, PCA J45).** Every line, comment, Done line, tick and edit written
+> in the PCF carries its full time: `at` is UTC from `date -u +%Y-%m-%dT%H:%M:%SZ`, never a bare date.
+> **🆕 Version History in the app, NOT in the PMS/PCF (the owner, 25 Dec 2026; replaces the PCA J46 What's New rule).**
+> Release notes no longer go to the PMS or the PCF: do not write What's New lines to `p/siy.manual` any more, and leave what is
+> already there as it is. Every release adds, in the same PR, one entry at the TOP of the app's **🏠 Home > Version History**,
+> titled **"What's NEW in v<version>"**, with the Sydney date and one to three plain-English lines a reader understands (what
+> changed and where to find it). **Not built yet (25 Dec 2026):** the app has no Version History. The next release that can
+> take it builds it: a "Version History" item under 🏠 Home opening the list newest first, filled in for every release since
+> v06.27 (21 Dec 2026, the last PMS line) from CHANGELOG.md. It is a screen change: ABR phone check before merge.
 
 > **LEAN SESSION START (the owner's rule, 19 Dec 2026; binding on every session).** The owner is on a
 > Pro plan and wants the least possible use of its usage limit, and a long session re-sends its whole
