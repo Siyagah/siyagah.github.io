@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [36ae9c2c979662f52dd01e26f5dc0cbc33022116, 23909488068f9bc36e85fdfea7f43d13007b8cd0]
+        ref: [2d358283f56b5c21e669999858ab6e2ea9d93cf1]
         only:
           - "1,2,3,4,5"
           - "6b,6c,6d,6e,6f,6g,6h,6i"
