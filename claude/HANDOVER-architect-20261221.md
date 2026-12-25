@@ -28,7 +28,7 @@ From session_01PL2xbLvVBP3qtCVhnTk51F, which reached about 35% of its context, u
 - **R1b filed as issue #378** (v06.27, the pack writer, switch OFF). Its check is **block 181** (180 is J224's). It warns the builder about `_S1Lazy` (read `r.json` as `add()` does, never re-stringify).
 
 ## NEXT
-1. **Watch issue #378 / its PR** (the builder). Review: the writer only runs while `_pkOn()`; switch off = v06.26 behaviour; `--only 179,180,181,51,107,176`. Then the full check (D8 does not strictly apply to a builder round, but the habit is the full check before merge), merge, What's New line, J208 line. Then draft R1c (reader, seeding, switch on; design `claude/SYNC-PACKS-PLAN.md`).
+1. **Watch issue #378 / its PR** (the builder). Review: the writer only runs while `_pkOn()`; switch off = v06.26 behaviour; `--only 179,180,181,51,107,176`. Then the full check (D8 does not strictly apply to a builder round, but the habit is the full check before merge), merge, Version History entry in the app ("What's NEW in v…", CLAUDE.md, not the PCF any more), J208 line. Then draft R1c (reader, seeding, switch on; design `claude/SYNC-PACKS-PLAN.md`).
 2. **J226:** 123@390 (win-j103) fails on main; 168g did not fail this run (maybe timing). Diagnose 123@390.
 3. **J225:** a new device's first full read peaks ~14×. In `_s1PagedRead` (index.html ~35464) a fresh device merges only when `_frMergeDue(pg)`; a non-fresh RE-read (`rr`) merges only at the end, so every page's `rec` text is held. Idea: compact (`_s1RepCompact`) each page's records that equal the local record straight away, and for a fresh device merge + compact per page. Target ≤ 4× at 20,000 notes (`claude/j224/mem-cycle.mjs` measures it). It is a sync change: full check + the sync blocks.
 
