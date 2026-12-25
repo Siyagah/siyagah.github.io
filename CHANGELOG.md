@@ -12,6 +12,33 @@ session.
 
 ---
 
+## v06.28 — The sync loop: the whole-notebook copy no longer read at every opening, nor sent whole while catching up (26 Dec 2026)
+
+The owner, 26 Dec 2026, with screenshots of the PC, the tablet and the phone: "FIX these ISSUES and the SYNC problems for once and for all." The three devices showed different section counts (My Notebooks 595 · 12,185 / 59 · 311 / 59 · 333; Evernote 0 / 8,631 / 17,761) and different Zab counts (40 / 116 / 74); the tablet said Firebase was not accepting changes (the free daily write limit); the phone's Chrome showed "Aw, Snap!" about 10 seconds after opening. Built by the main chat's thread (not the Architect); reviewed by ABR.
+
+**What was found (measured with the fake cloud, block 182a):**
+- **Every opening read the whole blob.** `initSync` starts the main doc's listener BEFORE `_s1ReadStart`; the listener fires at once, while the reader is still loading this device's copy, so `_s1CanSkipBlob()` is false and `_pullRemote` read every chunk of the blob (the whole notebook, all held in memory at once: the 160 MB base64, its join, its decode and its parse) — on every opening, every device, even for a marked blob.
+- **A fallback blob is for ever.** A push whose reader has not caught up within `_S1_GATE_MAX_MS` (2 min) writes the whole notebook as a FALLBACK blob (`s1fb`, every reader must read it). A device that syncs by recs never writes the blob again, so the main doc stays `s1fb` and every device reads it whole on every opening. Even the first seed of a new notebook writes one (block 182a's set-up).
+- **The write loop.** A device whose reader had not caught up (its reads refused for the day) wrote the whole notebook again on EVERY push (about 180 chunk writes and 180 deletes at 120 MB), and each other device read it whole: the write limit went, the others' reads went, their readers stopped and their gates shut, and they began writing whole blobs too.
+- **The shares.** `_BIG_READS` 30,000 / `_BIG_WRITES` 15,000 are per device but the free limit (~50,000 / ~20,000) is for the project: one device's re-read used most of the day for all three (the tablet, 19 Dec: "reads 30,000 of 30,000").
+
+**What changed (`index.html`, the block before `_pullRemote`):**
+- **(a)** A marked or fallback blob waits while the per-note reader is starting (`_blobWait`; `_blobFlush` from `_s1ReadStart` when the reader is on, and from `_s1RdOff`; a reader that never started is given 60 s, then the blob is read as before). A marked blob is then left unread by the old `_s1CanSkipBlob()` rule.
+- **(b)** A fallback blob this device merged (`_blobDone`, after `_mergeRemoteIn`) or wrote (`_writeCloudDB`) is never read again: its generation `g` never changes. Kept in localStorage `siyagah-blob-v1` `{nb, done:[g…] (last 8), tryG}`.
+- **(c)** `tryG` is set before the chunks are read and cleared in `_pullRemote`'s `finally`: only a page that closed (or crashed) half-way leaves it, and that blob is not tried again on this device while its reader is on. A fallback blob of more than `_BLOB_BIG_N` (40) pieces is not read whole on a phone or tablet (coarse pointer or < 900 px) whose reader is on. Its notes reach it through recs; the device that wrote it holds them and writes them as recs once its own reader has caught up.
+- **(d)** `_blobClear`: after a complete, seeded per-note copy (`_s1Exec`, not partial, every key known) taken AFTER this device merged the fallback blob the main doc names (`_blobSeqOf`), one transaction sets the main doc's `s1fb` to 0 if it still names that `g`. Version, pieces and `s1o` stay; from then on no device with a working reader reads it.
+- **(e)** `_blobTooBig()` (the last blob over one batch, `_SYNC_CHUNK_BATCH` pieces, or more than `_BLOB_HOLD_RECS` 3,000 notes + folders): a recs push whose gate stays shut past `_S1_GATE_MAX_MS` returns `'wait'` instead of writing a whole fallback blob (`_blobStat.held`; `_s1Problem` says so). The edit is saved on the device and goes out through recs when the gate opens. A small notebook keeps v06.27's fallback. The `'both'` plan (an older build active) is unchanged.
+- **(f)** `_BIG_READS` 12,000 and `_BIG_WRITES` 5,000 per device (three devices' shares fit inside the project's limits). Everyday pushes and the listener are still never held.
+- **(g)** J225 in part: a paged read compacts each page's records that equal this device's at once (`_s1OnSnap`, `_s1RepCompact(keys)`): a device whose replica was lost or short and that re-reads the cloud no longer holds every page's text until the end.
+- 🩺 Diagnostics: a "Whole-notebook copy" row (`_blobText`).
+- 🏠 ▾ → 🆕 **Version History** (`_VH`, `openVersionHistory`): the owner's 25 Dec rule. Every release adds one entry at the top of `_VH` in the same PR.
+
+**Not done:** J208 R1c (the packs reader) is still the way to make a brand-new device's whole read cheap; this round removes the loops that kept the devices apart. Duplicates: the app's own "🧹 Find duplicate notes" (🧰 Tools; a dry run, then the ticked copies to Trash) and Evernote's "🧹 Remove duplicates" stay the way to clean them, once the three devices show the same counts.
+
+Check: block 182, `tools/sync-loop-v0628.mjs`.
+
+---
+
 ## v06.27 — J208 R1b: the pack writer, switched off (21 Dec 2026, issue #378)
 
 Round 2 of 3 of J208 (`claude/SYNC-PACKS-PLAN.md`). `_pkWrite(nb, work, xo)` writes `notebooks/{nb}/packs/{p}` IN ADDITION to `recs`, only while `_pkOn()` is true (it is OFF: `window.__pkOn` only). With the switch off the app is v06.26.

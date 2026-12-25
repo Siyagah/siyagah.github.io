@@ -1964,6 +1964,14 @@ html.jeb-app #jeb-deck{top:var(--jeb-hd)}
    The ▾ button itself is sized with the rest of the header, in the sidebar
    header block near the top of this stylesheet — v04.14. */
 .sb-home-dd{min-width:250px}
+/* v06.28 — 🏠 ▾ → 🆕 Version History (the owner's rule, 25 Dec 2026: release notes live in the app, not the PMS) */
+.vh-list{max-height:min(62vh,560px);overflow:auto;margin:6px 0 4px;padding-right:4px}
+.vh-e{padding:10px 0;border-top:1px solid var(--border,#0002)}
+.vh-e:first-child{border-top:0}
+.vh-t{font-weight:700;font-size:15px}
+.vh-d{font-size:12px;opacity:.7;margin:2px 0 6px}
+.vh-e ul{margin:0;padding-left:20px;line-height:1.55}
+.vh-e li{margin:2px 0}
 .sb-mi-hd{padding:5px 13px 3px;font-size:10px;font-weight:700;letter-spacing:.06em;
           text-transform:uppercase;color:var(--t3)}
 .sb-mi-note{padding:2px 13px 7px;font-size:10.5px;line-height:1.5;color:var(--t3);
@@ -4599,8 +4607,10 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
     <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.28</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
-        <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Older versions of this app">▾</button>
+        <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
         <div id="sb-home" class="sb-menu-dd sb-home-dd">
+          <div class="sb-mi-hd">What's new</div>
+          <div class="sb-mi" id="vh-open" onclick="closeSBHome();openVersionHistory()" title="What changed in each version of Siyagah, newest first">🆕 Version History</div>
           <div class="sb-mi-hd">Frozen archives</div>
           <div class="sb-mi" onclick="openLegacyApp('v03.99');closeSBHome()" title="Open the sealed v03.99 build in a new tab — read-only">
             🕰 Legacy App v03.99
@@ -32632,6 +32642,23 @@ function toggleSBHome(e){
 }
 function closeSBHome(){
   document.getElementById('sb-home')?.classList.remove('open');
+}
+/* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
+   titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
+const _VH=[
+  {v:'06.28', d:'26 Dec 2026', t:[
+    'Sync no longer reads or sends your whole notebook in one go. Opening Siyagah on a phone no longer loads everything at once, which made it crash.',
+    'Your computer, tablet and phone now stay inside Firebase’s free daily limit, so a device that falls behind catches up instead of stopping. While it catches up, your changes are kept on that device and go out once it has.',
+    'New: this list, under 🏠 ▾ → 🆕 Version History.']},
+  {v:'06.27', d:'21 Dec 2026', t:[
+    'Groundwork for a faster sync, switched off for now. Nothing changes on screen.']}
+];
+function _vhHTML(){
+  return _VH.map(e=>'<div class="vh-e"><div class="vh-t">What’s NEW in v'+esc(e.v)+'</div><div class="vh-d">'+esc(e.d)+'</div><ul>'+e.t.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>').join('');
+}
+function openVersionHistory(){
+  showModal('<div class="mt">🆕 Version History</div><div class="mm"><div class="vh-list" id="vh-list">'+_vhHTML()+'</div></div>'
+    +'<div class="ma"><button class="btn bp mi" onclick="closeModal()">Close</button></div>');
 }
 
 /* ── 🌐 Sites (v06.12, J198) ─────────────────────────────────────────────

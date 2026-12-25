@@ -13526,6 +13526,32 @@ await r.block('181-sync-packs-writer-j208', async () => {
   for (const row of rows) r.check(row.ok, '181: ' + row.label, row.detail);
   r.check(out.status === 0, 'the sync-packs-writer-j208.mjs check exits cleanly', `exit ${out.status}`);
 });
+/* 182 — v06.28: the whole-notebook copy ("blob") is no longer read on every opening, nor sent whole while a device catches up; a paged read holds each page's
+   records that equal this device's at once; three devices' shares of the free limit fit inside it: tools/sync-loop-v0628.mjs. */
+await r.block('182-sync-loop-v0628', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./sync-loop-v0628.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 1500000, maxBuffer: 1 << 27 });
+  const txt = (out.stdout || '') + (out.stderr || '');
+  const lines = txt.split('\n');
+  const rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 25, 'the sync-loop-v0628.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, '182: ' + row.label, row.detail);
+  r.check(out.status === 0, 'the sync-loop-v0628.mjs check exits cleanly', `exit ${out.status}`);
+});
+/* 183 — v06.28: 🏠 ▾ → 🆕 Version History (the owner's rule, 25 Dec 2026): the list opens, newest first, every entry "What's NEW in v…", the newest one is
+   this build's version, it fits and scrolls at 390 / 820 / 1440: tools/version-history-v0628.mjs. */
+await r.block('183-version-history-v0628', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./version-history-v0628.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 27 });
+  const txt = (out.stdout || '') + (out.stderr || '');
+  const lines = txt.split('\n');
+  const rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 21, 'the version-history-v0628.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, row.label, row.detail);
+  r.check(out.status === 0, 'the version-history-v0628.mjs check exits cleanly', `exit ${out.status}`);
+});
 /* ── run everything registered above, or a --only subset ─────────────────
    v04.49: every r.block() call above this line only REGISTERED a block —
    nothing has actually run yet. With no --only, every registered block runs
