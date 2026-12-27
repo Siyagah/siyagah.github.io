@@ -53,8 +53,10 @@ number of packs (a few hundred), not on the number of notes (tens of thousands).
   must read whole in ≤ 300 reads; every existing sync block passes; two devices editing different notes in one
   pack both survive; a v06 device and a v07 device stay in step.
 
-## Rounds
+## Rounds (as built; replaces the first list, 28 Dec 2026)
 
-1. **R1 (v07.00)** — pack writer + reader + seeding + both-mode; read/write counters in 🩺 Diagnostics.
-2. **R2** — stop the per-record writes once no older build is active; retire the 12-hour re-read (a whole read is cheap now).
-3. **R3** — owner check on the three devices: the section counts match.
+1. **R1a v06.26** the format, **R1b v06.27** the per-push writer (kept, off: `_pkEvery()`), **R1c v06.31** the keeper and the whole read. The packs came out narrower than planned
+   above: they serve the WHOLE read; `recs` stays the everyday channel.
+2. **v07.00** the packs switched on, after measuring, with the self-check on every device.
+3. **R2 (next)** the everyday pack listener/writer, so an import costs packs, not notes. `recs` stays while an older build is active.
+4. **R3** the owner's check on the three devices: the section counts match.

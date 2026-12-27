@@ -6,7 +6,7 @@ import { playwright, serve, seedDB } from './harness.mjs';
 import { makeCloud, addDevice, on, sleep, quiet, waitSeeded, check, results, push, NB } from './s1-fake.mjs';
 const pw = await playwright(); const srv = await serve(); const browser = await pw.chromium.launch();
 const seed = seedDB('2026-01-01T00:00:00.000Z');
-const mk = (cloud, name, w = 1440, h = 900) => addDevice(browser, srv.base, cloud, name, { width: w, height: h }, false, seed, { recsOnly: true, builtinOff: true });
+const mk = (cloud, name, w = 1440, h = 900) => addDevice(browser, srv.base, cloud, name, { width: w, height: h }, false, seed, { recsOnly: true, builtinOff: true, init: 'window.__pkOn=false;' })   /* v07.00: ON as shipped; this check is about the per-push writer, and 181a about the app without packs */;
 const cloud = makeCloud(); const errs = []; let T, P;
 const docs = (sub) => [...cloud.store.keys()].filter((k) => k.startsWith(NB + '/' + sub + '/'));
 const waitFor = async (fn, ms, d, a) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await on(d, fn, a).catch(() => false)) return true; await sleep(300); } return false; };

@@ -770,3 +770,9 @@ The visitors' copy `notebooks/{nb}/pub`, on the mock cloud. `node tools/mmj-pub.
 ## `calendar-j195.mjs` (v06.10, block 168)
 
 The Calendar like Google Calendar. `node tools/calendar-j195.mjs [--shots=<dir>]` (saves month/week/day/schedule/year screenshots at 390 / 820 / 1440). 168a is pure expander checks in the page (and a 5,000-event timing, also at 4× CPU); 168b opens the calendar by a real click on the side pane's My Calendar row; 168c uses real mouse drags and, for touch, CDP `Input.dispatchTouchEvent` (press-and-hold = a 650 ms wait before the first move). Trap: `slot()` scrolls the grid, so take every pixel position AFTER the last scroll (a block's rect read before it is stale). Trap: the clock — reminder checks set `window.__calRemNow`. Trap: a 30-minute-snap drag range depends on where inside the slot the press lands (+6 px ≈ 7 min).
+
+## The real Firestore (v07.00)
+
+`node tools/real-firestore.mjs` runs the app with the real Firebase library against Google's Firestore emulator (Java; the library and the 63 MB jar are fetched once into
+`~/.cache/siyagah-emu`, or `SIY_EMU_DIR`). Where they cannot be had it prints `NOT RUN`, and that is not a pass. Every other sync check uses the stand-in cloud (`s1-fake.mjs`),
+which knows only what we wrote into it: it once offered a `count()` the real library lacks, and a whole feature passed 36 checks without being able to work.

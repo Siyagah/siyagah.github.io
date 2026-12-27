@@ -13,7 +13,7 @@ const PC = { width: 1440, height: 900 };
 const errs = [];
 const waitFor = async (fn, ms, d, a) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await on(d, fn, a).catch(() => false)) return true; await sleep(300); } return false; };
 const mk = async (cloud, name, o = {}) => {
-  const d = await addDevice(browser, srv.base, cloud, name, o.vp || PC, !!o.touch, seed(), { builtinOff: true, init: (o.pk ? 'window.__pkOn = true;' : '') + 'window.__pkFirstMs = 99999999;' });
+  const d = await addDevice(browser, srv.base, cloud, name, o.vp || PC, !!o.touch, seed(), { builtinOff: true, init: (o.pk ? 'window.__pkOn = true;' : 'window.__pkOn = false;') + 'window.__pkFirstMs = 99999999;' });
   if (STUB) await on(d, () => { window._pkKeep = async () => false; _pkKeep = async () => false; _pkWholeRead = async () => false; });
   return d;
 };
@@ -82,12 +82,13 @@ try {
   check(await waitFor(() => DB.articles.some((a) => a.id === 'late1'), 240000, E) && await caught(E) && (await view(E)) === (await view(A)), '184e one pack damaged: E falls back to recs and gets everything');
   check(/cannot be read|damaged/.test((await on(E, () => _pkStat.whole)).fail || ''), '184e … and says why');
   cloud.store.set(NB + '/packs/17', JSON.parse(keepP));
-  /* 184f — an incomplete replica writes nothing */
+  /* 184f — an incomplete replica writes nothing (v07.00: the self-check now completes it first; the repair is held back here to test the refusal, then let through) */
   const F = await mk(cloud, 'F', { pk: true }); await caught(F);
   await on(F, async () => { const ks = []; _s1Rep.map.forEach((e, k) => { if (ks.length < 5 && k.startsWith('articles~x1') && e.at <= _s1Rep.cursor) ks.push(k); }); const db = await _s1RdDb(); await new Promise((res) => { const tx = db.transaction('recs', 'readwrite'); ks.forEach((k) => tx.objectStore('recs').delete(_s1Rep.nb + '|' + k)); tx.oncomplete = res; }); ks.forEach((k) => _s1Rep.map.delete(k)); });
-  const L0 = cloud.log.length, okF = await on(F, () => _pkKeep({ force: true })), kF = await on(F, () => _pkStat.keep);
-  check(!okF && /not complete/.test(kF || '') && !cloud.log.slice(L0).some((o) => /\/packs\//.test(o.p)), `184f a replica missing 5 records writes nothing; reason: "${kF}"`);
-  check(/not complete/.test(await on(F, () => _pkStatText())), '184f … the 🩺 text shows the reason');
+  const L0 = cloud.log.length, okF = await on(F, async () => { const o = _pkProve; window.__pkSettleMs = 300; _pkProve = (nb, g) => o(nb, g, false); try { return await _pkKeep({ force: true }); } finally { _pkProve = o; } }), kF = await on(F, () => _pkStat.keep);
+  check(!okF && /differs from the cloud/.test(kF || '') && !cloud.log.slice(L0).some((o) => /\/packs\//.test(o.p)), `184f a replica missing 5 records writes nothing; reason: "${kF}"`);
+  check(/differs from the cloud/.test(await on(F, () => _pkStatText())), '184f … the 🩺 text shows the reason');
+  { const pr = await on(F, async () => { const r = await _pkProve(getSyncConfig().notebookId, _s1RdGen, true); return { ...r, read: _pkStat.prove.read }; }); check(pr.ok && pr.read > 0, `184f … and with the repair let through it completes itself (${pr.read} records read)`, pr.why); }
   /* 184g — a lower w never replaces a higher one */
   const saved = {}; pd.forEach((k) => { saved[k] = cloud.store.get(k).w; cloud.store.get(k).w += 1e7; });
   const L1 = cloud.log.length; const okG = await keep(A); const kg = await on(A, () => _pkStat.kept);
