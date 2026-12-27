@@ -231,7 +231,9 @@ if (want('163f')) {
       await waitFor((k) => DB.articles.length >= k, 60000, d, R - nf - 2);
       const S = await samples(d);
       const st = await on(d, () => ({ n: DB.articles.length, f: DB.folders.length, held: window.__txt, cur: _s1Rep.cursor, preset: DB.theme && DB.theme.preset }));
-      const o = { ...st, nf, early, late: late * 1000, heads: cloud.reads.filter((x) => x.p === hk).length, mid: S.filter((x) => x.active && x.art > 0 && x.art < R - nf - 200).length };
+      /* v07.00 — once the read has ended the device sends its own standard rows (Note Types and so on) and their echo moves the cursor on, as it should: the limit is the newest record in the cloud NOW */
+      let top = late * 1000; cloud.store.forEach((v, k) => { if (k.startsWith(`${NB}/recs/`) && v && v.at && v.at.__ts) top = Math.max(top, v.at.__ts[0] * 1000 + v.at.__ts[1] / 1e6); });
+      const o = { ...st, nf, early, top, late: late * 1000, heads: cloud.reads.filter((x) => x.p === hk).length, mid: S.filter((x) => x.active && x.art > 0 && x.art < R - nf - 200).length };
       errs.push(...d.errors); return o;
     } finally { if (d) await d.ctx.close().catch(() => {}); }
   };
@@ -243,7 +245,7 @@ if (want('163f')) {
       check(x.early === 0, `163f ${w}: nothing was written to the cloud before the read ended (${x.early})`);
       check(x.heads === 1, `163f ${w}: the head was read once ahead of the pages (${x.heads})`);
       check(x.held < R * 0.75, `163f ${w}: the cloud copy's text was let go on the way (at most ${x.held} of ${R} held at once)`);
-      check(x.cur > x.late - 120000 && x.cur <= x.late, `163f ${w}: the cursor ended at the newest record`, `${x.cur} vs ${x.late}`);
+      check(x.cur >= x.late - 2000 && x.cur <= x.top, `163f ${w}: the cursor ended at the newest record`, `${x.cur} vs ${x.late} … ${x.top}`);
     }
     check(old.mid === 0 && old.held > R * 0.9, `163f in the old order nothing showed until the end and every text was held (${old.mid} samples, ${old.held} of ${R}): the check sees the fault`);
   } catch (e) { check(false, `163f threw: ${String(e && e.message || e).split('\n')[0]}`); }
