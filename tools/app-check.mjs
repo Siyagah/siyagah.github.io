@@ -13526,6 +13526,18 @@ await r.block('181-sync-packs-writer-j208', async () => {
   for (const row of rows) r.check(row.ok, '181: ' + row.label, row.detail);
   r.check(out.status === 0, 'the sync-packs-writer-j208.mjs check exits cleanly', `exit ${out.status}`);
 });
+/* 184 — v06.30, J208 R1c: the pack KEEPER (257 v2 packs, each with its own w, written only from a complete replica) and the whole read from the packs (257 reads, then only the newer recs); switched off: tools/sync-packs-reader-j208.mjs. */
+await r.block('184-sync-packs-reader-j208', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./sync-packs-reader-j208.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 1500000, maxBuffer: 1 << 27 });
+  const txt = (out.stdout || '') + (out.stderr || '');
+  const lines = txt.split('\n');
+  const rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 20, 'the sync-packs-reader-j208.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, '184: ' + row.label, row.detail);
+  r.check(out.status === 0, 'the sync-packs-reader-j208.mjs check exits cleanly', `exit ${out.status}`);
+});
 /* 182 — v06.28: the whole-notebook copy ("blob") is no longer read on every opening, nor sent whole while a device catches up; a paged read holds each page's
    records that equal this device's at once; three devices' shares of the free limit fit inside it: tools/sync-loop-v0628.mjs. */
 await r.block('182-sync-loop-v0628', async () => {

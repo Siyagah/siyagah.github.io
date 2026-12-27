@@ -180,6 +180,7 @@ async function addDevice(browser, base, cloud, name, viewport, touch, seed, opts
     if (cloud.refusedRead(path)) return { error: { code: 'permission-denied', message: 'Missing or insufficient permissions.' } };
     if (d.partHook && /\/recparts\//.test(path)) { const h = d.partHook; d.partHook = null; await h(path); }
     cloud.reads.push({ p: path, dev: d.name });
+    if (d.hangPacksAfter != null && /\/packs\/\d/.test(path)) { if (d.hangPacksAfter <= 0) await new Promise(() => {}); d.hangPacksAfter--; }   /* v06.30 · J208 R1c: a page closed half-way through the whole read */
     await sleep(10 + Math.random() * 30);
     return { data: cloud.store.has(path) ? cloud.store.get(path) : null, ver: cloud.ver.get(path) || 0 };
   });

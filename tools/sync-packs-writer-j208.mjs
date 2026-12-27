@@ -27,7 +27,7 @@ try {
   check(s0.rd.packs === 0 && s0.wr.packs === 0 && s0.wr.recs > 0, '181a switch off: pack counters 0, recs written ' + s0.wr.recs);
   check(await waitFor((id) => DB.articles.some((a) => a.id === id), 60000, P, ids.same[0]), '181a ordinary sync works');
   /* 181b */
-  await on(T, () => { window.__pkOn = true; }); await on(P, () => { window.__pkOn = true; });
+  await on(T, () => { window.__pkOn = true; window.__pkEvery = true; }); await on(P, () => { window.__pkOn = true; window.__pkEvery = true; });
   await addNote(T, ids.same[1]); await push(cloud, T);
   const pk = docs('packs').map((k) => k.split('/').pop());
   const s1 = await on(T, () => JSON.parse(JSON.stringify(_pkStat)));
