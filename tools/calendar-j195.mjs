@@ -426,7 +426,10 @@ for (const vp of VPS) {
     const col = await p.evaluate(() => getComputedStyle(document.querySelector('.gc-chip[data-ev="old1"]')).getPropertyValue('--c').trim());
     r.check(col.toLowerCase() === '#ec4899', '168g … in their category colour', col);
     await setView(p, 'week');
-    r.check(await p.evaluate(() => !!document.querySelector('.gc-blk[data-ev="old1"]') && !!document.querySelector('.gc-tg-ad .gc-chip[data-ev="old2"]')), '168g Week: the timed event is a block, the multi-day one is in the all-day strip');
+    /* v06.31 (J226): the trip starts TOMORROW and the week runs Monday–Sunday, so on a Sunday it is in the next week: each event is looked for in its own week */
+    const wk1 = await p.evaluate(() => !!document.querySelector('.gc-blk[data-ev="old1"]')); await p.evaluate((d) => _calGoDate(d, 'week'), dsOff(1)); await sleep(300);
+    const wk2 = await p.evaluate(() => !!document.querySelector('.gc-tg-ad .gc-chip[data-ev="old2"]')); await p.evaluate(() => _calGoDate(todayStr(), 'week')); await sleep(250);
+    r.check(wk1 && wk2, '168g Week: the timed event is a block, the multi-day one is in the all-day strip', J([wk1, wk2]));
     await p.evaluate(() => _calSelectDate(todayStr()));
     r.check(await p.evaluate(() => /Dentist/.test(document.querySelector('.cal-popup')?.innerText || '') && /New note for this date/.test(document.querySelector('.cal-popup')?.innerText || '')), '168g the day menu (new note / journal / notes from this date) is still there, and lists the events');
     await p.evaluate(() => document.querySelector('.cal-popup')?.remove());

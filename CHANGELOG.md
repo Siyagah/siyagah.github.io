@@ -24,6 +24,8 @@ Round 3 of J208 (parent #372). `recs` stays the everyday channel (writer and lis
 
 **Also in this round (built by the Architect): a tap on a phone landed in the wrong field.** Found by following check 75e, which had been listed as failing only under load; it failed alone too, on the live version. In a pop-up note on a phone (< 640), with the caret already in the note text (as the pop-up opens), v06.20's writing room changed the layout at finger-down. The title moved before the browser had placed the tap, so the tap landed in the note text and the typing went into the note. The layout now changes only when the tap is over (`click`, or 350 ms after the finger lifts). Block 75: 77/77; the check fails on v06.28.
 
+**J226 closed:** check 168g failed only on Sundays: its test trip starts tomorrow, which on a Sunday is in the next Monday–Sunday week. The check now looks for each event in its own week; the app was right.
+
 ## v06.30 — Excel's functions in the note's table (27 Dec 2026)
 
 J07, round 2c-1, built by the Architect. The owner, 27 Dec 2026: "Enable all the standard functions of MS excel in the note pane."
