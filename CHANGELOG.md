@@ -12,6 +12,43 @@ session.
 
 ---
 
+## v07.02 — J228: a new note's window where the owner wants it, and the side pane's tab on its edge (28 Dec 2026)
+
+Built by the Architect. The owner, 28 Dec 2026, with two PC screenshots: "Let the new note open in PC in this size n measurement and location." "The resize handle looks odd and stays in a wrong place. Finetune it."
+
+**Why the tab stood in the middle of the pane:** `updateSbToggle()` placed it from the width last written to the pane. After start-up the pane is sized once more to fit the folder names (`autoFit(true)`), and nothing told the tab.
+
+**What changed (`index.html`):**
+- A new note (every New Note button) opens, on a computer, at 956 × 743 at 662, 27 in a 1920 × 923 window: the screenshot, measured. Other screens get the same proportions, at least 720 wide. A second new note steps 26 px aside. A window the owner moves is remembered for that note, as before; existing notes open at their usual size; phone and tablet are unchanged.
+- The tab is placed from the pane's real edge, and a ResizeObserver moves it with every change. It is slimmer, takes the pane's own colour, and a drag on it resizes the pane; a click still hides and shows it.
+- A width the owner drags is now kept. It was saved, and then replaced by the start-up fit at every opening. 🧰 → Auto-fit width goes back to the automatic width. A width saved before this version is not used, so the pane does not change size with this update.
+
+**Checked:** block 189 (new, `tools/window-handle-j228.mjs`) at 1920 / 1440 / 1200 with a real mouse, and 820 / 390 unchanged.
+
+---
+
+## v07.01 — J07 round 2c-2: whole columns and rows in formulas, and CSV files (28 Dec 2026)
+
+Built by the Architect. The owner, 27 Dec 2026: "Enable all the standard functions of MS excel in the note pane." This is the next piece named in v06.30's "Not done".
+
+**What changed (`index.html`):**
+- **Whole columns and rows:** `=SUM(A:A)`, `=SUM($B:$D)`, `=COUNTIF(C:C,"x")`, `=SUM(2:2)`, also through INDIRECT and OFFSET. The reference has an open end that is closed at the table's size when it is worked out, so a row added later counts. Copying a formula moves it (`$` holds it); inserting or deleting columns or rows keeps it on the same cells.
+- While a formula is typed, a tap on a column letter or a row number puts the whole column or row in it; a drag takes several. Before, the tap ended the typing.
+- **CSV:** a new CSV button on the table's toolbar. "Open a CSV file" fills the table from the selected cell (it grows, up to 500 rows and 52 columns, and says what did not fit; ↶ undoes it). "Save as CSV" downloads the table as it shows, under the note's name; the read view has it on a right click or long press.
+- Values a table would change are kept as text: phone numbers with a first 0 or +, numbers over 15 digits, codes such as 12E5. Commas, semicolons, tabs, quoted text, and files in the older Windows alphabet are read.
+- **A fault found on the way:** a date that does not exist (31/2/2026, or 12/31/2026 with the day first) was silently turned into another day (12/31/2026 became 12 July 2028). It now stays as typed, as in Excel.
+
+**Checked:** block 188 (new, `tools/sheet-csv-j07.mjs`) at 390 / 820 / 1440 with real taps, a real file chooser and real downloads: a saved file opens again and saves the same byte for byte. Block 185's 354 answers are unchanged.
+
+**What to know:**
+- A total inside the column it adds (`=SUM(A:A)` in column A) shows #CIRC!, as Excel warns.
+- A device still on an older version shows #ERROR! for a formula with `A:A` if the table is opened for editing there; the note's text is not changed.
+- Opening a file writes over filled cells from the selected cell on; the message says how many.
+
+**Not done:** several sheets in one table, charts, .xlsx files (the next rounds of J07).
+
+---
+
 ## v07.00 — J208: the packs are switched on, and every device checks itself against the cloud (28 Dec 2026)
 
 Built by the Architect. The owner, 19 Dec 2026: "SYNC still remains a big issue. I want you to dig deep, FIX this once and for all." R1a (v06.26), R1b (v06.27) and R1c (v06.31) built the packs switched off; this round measured them, repaired them and switched them on.
