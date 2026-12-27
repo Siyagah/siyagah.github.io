@@ -12,6 +12,28 @@ session.
 
 ---
 
+## v06.32 — J225: a new device shows its notes while it reads the cloud, and needs less memory (27 Dec 2026)
+
+Built by the Architect. J225 said a new device's first read of the whole notebook peaked at about 14× the notebook's size. Measured before any code was changed.
+
+**What the measurements showed** (`claude/j224/mem-peak.mjs`, 390 px, stand-in cloud):
+- **Most of the peak was not in use.** 4,000 notes (48 MB of text in memory): the raw heap reached 278 MB, but with a collection before every sample the page held 102 MB. Under a memory cap the unchanged app finished at 150 MB and ran out at 120 MB.
+- **Half of that 102 MB was the test's own doing:** the probe's device had not seen a marked main doc, so it took an older build to be active and built the whole notebook as one text (`_pushWrite`, plan `both`). With the main doc marked, as on the owner's cloud: 63 MB.
+- **The real fault:** `_s1AssembleMap` gives nothing without the head (`_head~0`), and the head is rewritten at nearly every save, so it is the newest record and came in the LAST page. A new device therefore showed no note until the read ended (J188's "notes appear as they arrive" worked only in its check, whose stand-in cloud had the head among the first records) and held every page's text until then. With a share of 12,000 reads a day, a notebook of 30,000 records would have shown nothing until the third day.
+
+**What changed:** `_s1PagedRead`: a `fresh` device whose replica has no head reads `recs/_head~0` first (one read, counted), through `_s1OnSnap` with `{noCursor:true}`; the cursor does not move, and the pages bring the head again only if it is newer. If that read fails, the notes show at the end, as before. A device that already holds notes is unchanged (it merges only the FULL replica).
+
+| | before | after |
+|---|---|---|
+| 4,000 notes × 6,000 characters: first notes shown (200 ms a page) | 4.9 s, the last page | 2.9 s, page 5 of 8 |
+| the same, memory cap of 100 MB | runs out | finishes |
+| 20,000 notes × 1,500 characters: first notes shown | 8.1 s, the last page | 1.2 s, page 5 of 40 |
+| the same, most memory in use (66 MB of text) | 82 MB | 92 MB (1.4×; the target was 4×) |
+
+**Not done:** the most memory in use is not lower in itself (the last row); what fell is the memory needed to get through. The day's share still spreads a 30,000-record first read over three days; that ends with the packs (J208, v07.00).
+
+Check: 163f in `tools/firstread-j188.mjs` (the head newest; the old order beside it, `__s1NoHeadFirst`, shows the fault).
+
 ## v06.31 — J208 R1c: a whole read from the packs, switched off (27 Dec 2026, issue #385)
 
 Round 3 of J208 (parent #372). `recs` stays the everyday channel (writer and listener unchanged); the packs become a **whole-read copy**: 257 v2 docs `{z|j,n,at,b,v:2,w,old}`, each "every record of its bucket whose recs time is ≤ w", entries `{c,id,sig,o?,j|n,g,b,t}` (`t` = the record's own recs time, never null).
