@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.31">
+<meta name="app-version" content="06.32">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4604,7 +4604,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.31</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.32</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -32656,6 +32656,10 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'06.32', d:'27 Dec 2026', t:[
+    'A new phone, tablet or computer signing in for the first time now shows your notes while it is still reading them from the cloud. Before, it stayed empty until the last one arrived.',
+    'That first reading also needs less memory.'
+  ]},
   {v:'06.31', d:'27 Dec 2026', t:[
     'A repair on the phone: in a pop-up note, tapping the title and typing could put your words into the note text instead. The tap now lands where your finger is.',
     'Groundwork for a faster sync, switched off for now.'
@@ -35737,6 +35741,18 @@ async function _s1PagedRead(cfg, gen, nbRef, recsC, st){
   pg.fresh=fresh; pg.rr=rr; pg.pages=0; pg.hist=[[Date.now(),0]]; pg.mergeAt=Date.now(); pg.mergePg=0; _frKeepCheck(pg); _frPaint();
   try{ await _idbPut('s1page:'+nb,{at:Date.now(),fresh:fresh,rr:rr}); }catch(e){}
   if(_pkOn()&&rep.cursor===0&&!st.pass){ const wr=await _pkWholeRead(cfg,gen,nbRef,st,{pg:pg,fresh:fresh,fin:()=>{ if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true; }}); if(gen!==_s1RdGen){ pg.active=false; return false; } }   /* v06.31 · J208 R1c */
+  /* v06.32 · J225 — a merge needs the head (_s1AssembleMap gives nothing without it), and the head, rewritten at nearly every save, is the NEWEST record, so the
+     pages bring it last: a new device showed nothing until the end and held every page's text meanwhile. A fresh device reads it first (one read, through the same
+     _s1OnSnap; noCursor: the cursor does not move). A failure only means the notes show at the end, as before. */
+  if(fresh&&!window.__s1NoHeadFirst&&!rep.map.has('_head~0')&&_bgRoom('r')>0){   /* __s1NoHeadFirst: test-only (the old order) */
+    try{
+      const hs=await recsC.doc('_head~0').get({source:'server'}); if(gen!==_s1RdGen){ pg.active=false; return false; }
+      _bgAdd('r',1);
+      if(hs.exists){ const hd=hs.data(), sn={size:1, docChanges:()=>[{type:'added', doc:{id:'_head~0', metadata:{}, data:()=>hd}}]};
+        await (_s1RdChain=_s1RdChain.then(()=>_s1OnSnap(gen,sn,nbRef,{noCursor:true})).catch(e=>{ console.warn('S1 read: the head could not be taken first',e); })); }
+    }catch(e){ console.warn('S1 read: the head could not be read first',e); }
+    if(gen!==_s1RdGen){ pg.active=false; return false; }
+  }
   let last=null, fails=0; const PN=window.__s1Page>0?(window.__s1Page|0):_S1_PAGE;   /* v06.04 · J188 — test hook for the page size */
   const fin=(whole)=>{ if(!whole&&!fresh) return; if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true; };
   for(;;){

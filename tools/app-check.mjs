@@ -13143,7 +13143,7 @@ await r.block('162-speed-j117d', async () => {
   for (const row of rows) r.check(row.ok, '162: ' + row.label, row.detail);
   r.check(out.status === 0, 'the speed-j117d.mjs check exits cleanly', `exit ${out.status}`);
 });
-/* 163 — v06.04, J188: a new device that reads the whole notebook says so (a card: N of about M, the estimate after 2 pages, gone at the end; 390/820/1440), shows notes as they arrive on a FRESH device only (a device that holds notes merges at the end; nothing is written to the cloud before the end), says when the window keeps nothing, resumes from the marker; the measurement table is printed. tools/firstread-j188.mjs runs 163a–163e. */
+/* 163 — v06.04, J188: a new device that reads the whole notebook says so (a card: N of about M, the estimate after 2 pages, gone at the end; 390/820/1440), shows notes as they arrive on a FRESH device only (a device that holds notes merges at the end; nothing is written to the cloud before the end), says when the window keeps nothing, resumes from the marker; the measurement table is printed. tools/firstread-j188.mjs runs 163a–163f (163f, v06.32: the head is the newest record, as on a real cloud, and is read first). */
 await r.block('163-firstread-j188', async () => {
   const { spawnSync } = await import('node:child_process');
   const out = spawnSync(process.execPath, [new URL('./firstread-j188.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 1500000, maxBuffer: 1 << 28 });

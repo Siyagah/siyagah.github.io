@@ -218,6 +218,36 @@ if (want('163e')) {
   } catch (e) { check(false, `163e threw: ${String(e && e.message || e).split('\n')[0]}`); }
   check(errs.length === 0, '163e no page errors at 390/820/1440', errs.slice(0, 3).join(' | '));
 }
+/* ══ 163f — v06.32, J225: the head (`_head~0`) is the NEWEST record, as on a real cloud, so it is in the last page: a fresh device must read it first,
+   or it shows nothing until the end and holds every page's text meanwhile. Two devices: this build, and the same build in the old order (the oracle). ══ */
+if (want('163f')) {
+  const run = async (name, vp, init) => {
+    const { cloud, nf } = synthCloud(R); cloud.pageDelay = 300;
+    const hk = `${NB}/recs/_head~0`, late = Math.floor(Date.now() / 1000) - 5; cloud.store.get(hk).at = { __ts: [late, 0] };
+    let d = null;
+    try {
+      d = await mk(cloud, srv, name, vp, emptySeed(), { init: `(()=>{ window.__txt=0; setInterval(()=>{ try{ if(!_s1Rep) return; let n=0; _s1Rep.map.forEach((e,k)=>{ if(k!=='_head~0'&&typeof e.rec==='string') n++; }); window.__txt=Math.max(window.__txt,n); }catch(e){} },40); })();` + init });
+      const early = await earlyWrites(cloud, d, 0);
+      await waitFor((k) => DB.articles.length >= k, 60000, d, R - nf - 2);
+      const S = await samples(d);
+      const st = await on(d, () => ({ n: DB.articles.length, f: DB.folders.length, held: window.__txt, cur: _s1Rep.cursor, preset: DB.theme && DB.theme.preset }));
+      const o = { ...st, nf, early, late: late * 1000, heads: cloud.reads.filter((x) => x.p === hk).length, mid: S.filter((x) => x.active && x.art > 0 && x.art < R - nf - 200).length };
+      errs.push(...d.errors); return o;
+    } finally { if (d) await d.ctx.close().catch(() => {}); }
+  };
+  try {
+    const [a, b, old] = await Promise.all([run('HP', VPS[0], ''), run('HD', VPS[2], ''), run('HO', VPS[2], 'window.__s1NoHeadFirst=true;')]);
+    for (const [w, x] of [['390', a], ['1440', b]]) {
+      check(x.mid >= 3, `163f ${w}: with the head in the last page, notes still showed while the read went on (${x.mid} samples)`);
+      check(x.n >= R - x.nf - 2 && x.f >= x.nf, `163f ${w}: the whole notebook arrived (${x.n} notes, ${x.f} folders)`);
+      check(x.early === 0, `163f ${w}: nothing was written to the cloud before the read ended (${x.early})`);
+      check(x.heads === 1, `163f ${w}: the head was read once ahead of the pages (${x.heads})`);
+      check(x.held < R * 0.75, `163f ${w}: the cloud copy's text was let go on the way (at most ${x.held} of ${R} held at once)`);
+      check(x.cur > x.late - 120000 && x.cur <= x.late, `163f ${w}: the cursor ended at the newest record`, `${x.cur} vs ${x.late}`);
+    }
+    check(old.mid === 0 && old.held > R * 0.9, `163f in the old order nothing showed until the end and every text was held (${old.mid} samples, ${old.held} of ${R}): the check sees the fault`);
+  } catch (e) { check(false, `163f threw: ${String(e && e.message || e).split('\n')[0]}`); }
+}
 await srv.close(); await browser.close();
 const n = results.length, bad = results.filter((x) => !x.ok).length;
 console.log(`\n${n - bad}/${n} passed`);
