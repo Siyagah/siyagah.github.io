@@ -45,9 +45,12 @@ try {
     const b2 = chunkReads(cloud, 'B') - b1, why = await on(B, () => _blobStat.skipped);
     check(b2 === 0 && /already merged/.test(why), `182b on reopening it reads none of it (${b2} pieces): "${why}"`);
     /* a device that closed half-way through the blob: not tried again */
-    const C = await addDevice(browser, srv.base, cloud, 'C', PC, false, seed(), { builtinOff: true, init: `window.__blobNoClear = true; try{ localStorage.setItem('siyagah-blob-v1', JSON.stringify({nb:'nb-s1',done:[],tryG:${JSON.stringify(m0.g)}})); }catch(e){}` });
+    /* v06.29: the memory is in the device's database (`s1blob`), so the mark of a crash is put there and the page opened again */
+    const C = await addDevice(browser, srv.base, cloud, 'C', PC, false, seed(), { builtinOff: true, init: 'window.__blobNoClear = true;' });
     await sleep(3000); await quiet(cloud, C, 120000);
-    const c1 = chunkReads(cloud, 'C'), cwhy = await on(C, () => _blobStat.skipped);
+    await on(C, (g) => _idbPut('s1blob', { nb: 'nb-s1', done: [], tryG: g }), m0.g); const c0 = chunkReads(cloud, 'C'); await reopen(C);
+    await sleep(3000); await quiet(cloud, C, 120000);
+    const c1 = chunkReads(cloud, 'C') - c0, cwhy = await on(C, () => _blobStat.skipped);
     check(c1 === 0 && /closed while reading/.test(cwhy), `182c a device that closed while reading this copy last time does not try it again (${c1} pieces): "${cwhy}"`);
     check(await waitFor((n) => DB.articles.length >= n, 120000, C, N), '182c … and still gets every note through the per-note copy');
     /* a phone, a big fallback blob: not read whole */
@@ -89,14 +92,16 @@ try {
     const N = await addDevice(browser, srv.base, cloud, 'N', PC, false, seed(), { builtinOff: true, init: 'window.__blobNoClear = true;' });
     check(await waitFor(() => DB.articles.filter((a) => /^bo\d$/.test(a.id)).length === 5, 120000, N), '182i a new device gets the 5 notes from the blob');
     check(await waitFor((g) => _blobMem().done.includes(g), 30000, N, m0.g), '182i … and marks the copy merged once its notebook is saved');
-    await on(N, () => { localStorage.removeItem('siyagah-blob-v1'); _idbPutDB = () => Promise.reject(new Error('save failed (test)')); _ljSave = () => Promise.reject(new Error('save failed (test)')); _lastAppliedVer = 0; _pullRemote(_syncDocRef, _syncLastMd); });
+    await on(N, async () => { await _blobMemPut({ nb: 'nb-s1', done: [], tryG: '' }); _idbPutDB = () => Promise.reject(new Error('save failed (test)')); _ljSave = () => Promise.reject(new Error('save failed (test)')); _lastAppliedVer = 0; _pullRemote(_syncDocRef, _syncLastMd); });
     await sleep(4000); await quiet(cloud, N, 60000);
     check(!(await on(N, (g) => _blobMem().done.includes(g), m0.g)), '182i when the save after the merge fails, the copy is NOT marked merged');
     const n1 = chunkReads(cloud, 'N');
     await reopen(N); await sleep(3000); await quiet(cloud, N, 120000);
     check(chunkReads(cloud, 'N') - n1 >= m0.n && (await bo(N)) === 5, `182i … so the next opening reads it again (${chunkReads(cloud, 'N') - n1} pieces) and the 5 notes are there`);
     /* a copy marked merged in an EARLIER session never clears the cloud's mark */
-    const M = await addDevice(browser, srv.base, cloud, 'M', PC, false, seed(), { builtinOff: true, init: `try{ localStorage.setItem('siyagah-blob-v1', JSON.stringify({nb:'nb-s1',done:[${JSON.stringify(m0.g)}],tryG:''})); }catch(e){}` });
+    const M = await addDevice(browser, srv.base, cloud, 'M', PC, false, seed(), { builtinOff: true, init: 'window.__blobNoClear = true;' });
+    check(await waitFor((g) => _blobMem().done.includes(g), 60000, M, m0.g), '182i set-up: M merged the copy in its first session');
+    await quiet(cloud, M, 120000); await reopen(M); await on(M, () => { window.__blobNoClear = false; });
     await sleep(3000); await quiet(cloud, M, 120000);
     await on(M, () => { _s1Dirty.full = true; pushToCloud(); }); await sleep(3000); await quiet(cloud, M, 120000);
     check(md(cloud).s1fb && (await on(M, () => _blobStat.cleared)) === 0, '182i a device whose copy was marked merged in an earlier session does not clear the cloud\'s fallback mark');
@@ -156,6 +161,18 @@ try {
     const row = await on(B, () => _syncDiagnosticsHTML());
     check(/Whole-notebook copy/.test(row), '182h 🩺 Diagnostics has the "Whole-notebook copy" row');
     errs.push(...B.errors);
+  }
+  /* 182j (v06.29) — localStorage full: the memory still works (v06.28 kept it only there, so every opening read the whole blob and the mark was never cleared) */
+  {
+    const { cloud, A } = await fallbackCloud(); const m0 = md(cloud);
+    const J = await addDevice(browser, srv.base, cloud, 'J', PC, false, seed(), { builtinOff: true, init: "window.__blobNoClear = true; { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (String(k).startsWith('siyagah-blob')) throw new DOMException('full', 'QuotaExceededError'); return o.call(this, k, v); }; }" });
+    await waitFor((n) => DB.articles.length >= n, 120000, J, N); await quiet(cloud, J, 120000);
+    const j1 = chunkReads(cloud, 'J'); await reopen(J); await sleep(3000); await quiet(cloud, J, 120000);
+    check(j1 >= m0.n && chunkReads(cloud, 'J') === j1, `182j with localStorage full, a copy read once (${j1} pieces) is not read again on reopening (${chunkReads(cloud, 'J') - j1})`);
+    const K = await addDevice(browser, srv.base, cloud, 'K', PC, false, seed(), { builtinOff: true, init: "{ const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (String(k).startsWith('siyagah-blob')) throw new DOMException('full', 'QuotaExceededError'); return o.call(this, k, v); }; }" });
+    await waitFor((n) => DB.articles.length >= n, 120000, K, N); await on(K, () => { _s1Dirty.full = true; pushToCloud(); }); await sleep(3000); await quiet(cloud, K, 120000);
+    check(md(cloud).s1fb === 0 && (await on(K, () => _blobStat.cleared)) === 1, '182j … and the fallback mark is cleared from the cloud');
+    errs.push(...[A, J, K].flatMap((d) => d.errors)); for (const d of [A, J, K]) await d.ctx.close();
   }
 } catch (e) { check(false, 'threw: ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); }
 check(errs.length === 0, '182h no page errors', [...new Set(errs)].slice(0, 3).join(' · '));

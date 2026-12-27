@@ -28,12 +28,14 @@ const dec = (d, doc) => on(d, (doc) => _pkDec(doc), doc);
 const keep = async (d, o = { force: true }, tries = 25) => { let ok = false; for (let i = 0; i < tries && !ok; i++) { ok = await on(d, (o) => _pkKeep(o), o); if (!ok) await sleep(1500); } return ok; };
 const reads = (cloud, dev, from) => { const r = cloud.reads.slice(from).filter((x) => x.dev === dev); const packs = r.filter((x) => /\/packs\/\d|\/packs\/h/.test(x.p)).length, parts = r.filter((x) => /parts\//.test(x.p)).length, cnt = r.filter((x) => /\*count/.test(x.p)).length;
   const rows = (cloud.pageLog || []).filter((x) => x.dev === dev).reduce((a, x) => a + x.n, 0); return { packs, parts, cnt, rows, total: packs + parts + cnt + rows }; };
-const rep = (d) => on(d, () => { const w = _s1Rep.cursor, o = {}; _s1Rep.map.forEach((e, k) => { if (e.at <= w) o[k] = [e.gone ? 'gone' : e.sig, e.at]; }); return { w, o }; });
+/* v06.31: at the packs' own w, not the cursor: a push may land while the keeper runs, and no longer stops it */
+const rep = (d) => on(d, () => { const w = _pkStat.kept ? _pkStat.kept.w : _s1Rep.cursor, o = {}; _s1Rep.map.forEach((e, k) => { if (e.at <= w) o[k] = [e.gone ? 'gone' : e.sig, e.at]; }); return { w, o, later: [..._s1Rep.map].filter((x) => x[1].at > w).map((x) => x[0]) }; });
 try {
   const cloud = makeCloud();
   const A = await mk(cloud, 'A');
   await fill(A, 600, true); await push(cloud, A); await waitSeeded(cloud, A, 300000); await quiet(cloud, A);
   await on(A, () => trashArt('x5')); await edit(A, 'x7', 'edited'); await push(cloud, A); await quiet(cloud, A);
+  await sleep(2600); await edit(A, 'x8', 'later'); await push(cloud, A); await quiet(cloud, A);   /* the cursor stays 2 s behind the newest record: this puts the deletion of x5 below it */
   /* 184a — switch off */
   const O = await mk(cloud, 'O');
   check(await waitFor((n) => DB.articles.length >= n, 120000, O, 600), '184a switch off: new device O reads every note from recs');
@@ -49,8 +51,10 @@ try {
   check(pd.length > 0 && docs.every((x) => x.v === 2 && typeof x.w === 'number' && typeof x.old === 'number'), '184b every pack is v:2 with a numeric w and old');
   const R = await rep(A); const got = {}; let bad = 0;
   for (const k of pd) { const b = await dec(A, cloud.store.get(k)); for (const [key, e] of Object.entries(b.r)) { got[key] = [e.sig, e.t]; if (typeof e.t !== 'number' || !e.b) bad++; } }
+  /* a record pushed again while the keeper ran: its pack may hold the version from before (time ≤ w); the new one is over w and comes from recs */
+  for (const k of R.later) if (got[k] && got[k][1] <= R.w) delete got[k];
   const same = Object.keys(R.o).length === Object.keys(got).length && Object.keys(R.o).every((k) => got[k] && got[k][0] === R.o[k][0] && got[k][1] === R.o[k][1]);
-  check(same && bad === 0 && R.o['articles~x5'] && R.o['articles~x5'][0] === 'gone' || (same && bad === 0 && Object.values(R.o).some((v) => v[0] === 'gone')), `184b the packs hold exactly the replica's keys, sigs and times (${Object.keys(got).length}), gone ones and the head included`);
+  check(same && bad === 0 && Object.values(R.o).some((v) => v[0] === 'gone'), `184b the packs hold exactly the replica's keys, sigs and times (${Object.keys(got).length}), gone ones and the head included`);
   { const hd = cloud.store.get(NB + '/packs/h'), hIn = R.o['_head~0']; check(hd && hd.v === 2 && !!hIn === ('_head~0' in got), `184b pack h is a v2 doc; the head ${hIn ? 'is in it' : 'was written after w, so it comes from recs'}`); }
   /* 184c — a new device reads whole from the packs */
   const N0 = cloud.reads.length;
@@ -123,6 +127,22 @@ try {
   const sj = await on(J, () => _pkStat.whole);
   check(bigOk && sj && !sj.fail && sj.reads > 257, `184j the big note (pieces in recparts) is whole; J read ${sj && sj.reads} docs incl. spilled pieces`);
   for (const d of [A2, S2, J]) errs.push(...d.errors);
+  /* 184m (review) — the owner edits while the keeper runs: it still finishes, 'h' last, and a new device gets the edit; a run cut short is due again at once */
+  {
+    const c4 = makeCloud(); const A4 = await mk(c4, 'A4', { pk: true }); await push(c4, A4); await waitSeeded(c4, A4, 120000); await quiet(c4, A4); await caught(A4);
+    const L = c4.log.length; await on(A4, () => { const o = _syncFsDb.runTransaction.bind(_syncFsDb); _syncFsDb.runTransaction = async (f) => { await new Promise((r) => setTimeout(r, 25)); return o(f); }; window.__pk4 = _pkKeep({ force: true }); });
+    await waitFor(() => _pkStat.wr.packs >= 20, 60000, A4);
+    await on(A4, () => { const a = DB.articles.find((x) => x.id === 'a1'); a.content += '<p>edited mid run</p>'; a.updatedAt = new Date().toISOString(); persist(); }); await push(c4, A4); const ok4 = await on(A4, () => window.__pk4), k4 = await on(A4, () => _pkStat.kept || _pkStat.keep);
+    const order = c4.log.slice(L).filter((o) => /\/packs\//.test(o.p)).map((o) => o.p.split('/').pop());
+    const lg = c4.log.slice(L), p1 = lg.findIndex((o) => /\/packs\//.test(o.p)), pn = lg.map((o) => /\/packs\//.test(o.p)).lastIndexOf(true), ed = lg.findIndex((o) => /\/recs\/articles~a1$/.test(o.p)), at = lg.slice(0, ed).filter((o) => /\/packs\//.test(o.p)).length;
+    check(ed > p1 && ed < pn && ok4 === true && k4.wrote === 257 && order[order.length - 1] === 'h', `184m an edit pushed while the keeper runs (at pack ${at}) does not stop it; 'h' is written last`, JSON.stringify(k4) + ' ' + order.slice(-2));
+    await quiet(c4, A4); const N4 = await mk(c4, 'N4', { pk: true });
+    check(await waitFor(() => { const a = DB.articles.find((x) => x.id === 'a1'); return !!a && /edited mid run/.test(a.content) && _s1RdCaught; }, 120000, N4) && (await view(N4)) === (await view(A4)) && !(await on(N4, () => _pkStat.whole.fail)), '184m a new device reading those packs has the edit and everything else');
+    await quiet(c4, A4); let c0 = -1; for (let i = 0; i < 20; i++) { const c = await on(A4, () => _s1Rep.cursor); if (c === c0) break; c0 = c; await sleep(1500); }
+    const idle = await on(A4, async () => { window.__pkCheckMs = 0; window.__pkDueMs = 0; await _pkKeep({ force: true }); const w0 = _pkStat.rd.packs; await _pkKeep(); return [_pkStat.rd.packs - w0, _pkStat.keep]; });
+    check(idle[0] === 1 && /up to date/.test(idle[1]), `184m nothing new since the last run: one read, not 257 (${idle.join(' · ')})`);
+    for (const d of [A4, N4]) { errs.push(...d.errors); await d.ctx.close(); }
+  }
   /* 184k — 30,000 records */
   const c3 = makeCloud(); const T0 = Date.now(); const NREC = 30000, base = Math.floor(Date.now() / 1000) - 100000;
   const headRec = cloud.store.get(NB + '/recs/_head~0'); const store = c3.store; const at = (s) => ({ __ts: [s, 0] });

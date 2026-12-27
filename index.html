@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.30">
+<meta name="app-version" content="06.31">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4604,7 +4604,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.30</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.31</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -32650,9 +32650,14 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
-  {v:'06.30', d:'27 Dec 2026', t:[
+  {v:'06.31', d:'27 Dec 2026', t:[
     'Groundwork for a faster sync, switched off for now.'
   ]},
+  {v:'06.30', d:'27 Dec 2026', t:[
+    'The table in a note now has 485 of Excel’s functions (it had about 115): statistics, finance, engineering, dates and times, text, lookups and more. Edit a note, tap in a table, then ƒx Functions to search them.',
+    'New: one formula can fill many cells, for example =SORT(A1:A20), =FILTER(…), =UNIQUE(…) or =SEQUENCE(10). Text such as 9:30 now counts as a time in a calculation.']},
+  {v:'06.29', d:'27 Dec 2026', t:[
+    'A sync repair: a device whose browser storage is full now also remembers which copy of your notebook it has already read, so it no longer reads the whole notebook again at every opening.']},
   {v:'06.28', d:'26 Dec 2026', t:[
     'Sync no longer reads or sends your whole notebook in one go. Opening Siyagah on a phone no longer loads everything at once, which made it crash.',
     'Your computer, tablet and phone now use far less of Firebase’s free daily limit, so a device that falls behind catches up instead of stopping. While it catches up, your changes are kept on that device and go out once it has.',
@@ -35041,11 +35046,11 @@ async function _pkWrite(nb, work, xo){
     await _yieldTask();
   }
 }
-/* v06.30 · J208 R1c — packs as a WHOLE-READ copy (switched off: only while _pkOn()). The KEEPER rewrites each of the 257 packs whole, from this
+/* v06.31 · J208 R1c — packs as a WHOLE-READ copy (switched off: only while _pkOn()). The KEEPER rewrites each of the 257 packs whole, from this
    device's complete replica, as a v2 doc {z|j,n,at,b,v:2,w,old}: "this pack holds every record of its bucket whose recs server time is <= w". A device
    that must read the whole notebook reads the packs (257 reads), then recs only for what is newer than the lowest w. recs stays the everyday channel. */
 function _pkEvery(){ return window.__pkEvery===true; }   /* the everyday per-push pack writer (R1b): R2 only */
-function _pkIds(){ const a=['h']; for(let i=0;i<_PK_N;i++) a.push(String(i)); return a; }
+function _pkIds(){ const a=[]; for(let i=0;i<_PK_N;i++) a.push(String(i)); a.push('h'); return a; }   /* 'h' LAST: the keeper's "is it due?" looks at 'h' alone, so its w must mean that the whole run ended */
 function _pkTime(t){ try{ return new Date(t).toLocaleString(); }catch(e){ return String(t); } }
 function _pkTs(ms){ const s=Math.floor(ms/1000); return new firebase.firestore.Timestamp(s, Math.max(0,Math.round((ms-s*1000)*1e6))); }
 let _pkKeepBusy=false, _pkKeepNext=0;
@@ -35067,7 +35072,7 @@ async function _pkKeep(opts){
   const rd=_s1Stat.rd||{}, pg=rd.paging;
   const gateOk=()=>_s1WriteGate()&&_s1RdCaught&&!_frPartial()&&_s1RdPending.size===0&&_s1RdGaveUp.size===0&&_s1RepUnsaved.size===0&&!(pg&&pg.active)&&!rd.pass;
   if(!gateOk()) return no('the reader has not caught up');
-  _pkKeepBusy=true;
+  _pkKeepBusy=true; let due=false, whole=false;
   try{
     const rep=_s1Rep, nb=rep.nb, gen=_s1RdGen, seq=_s1MergeSeq, nbRef=_syncFsDb.collection('notebooks').doc(nb);
     await _bgLoad();
@@ -35079,7 +35084,8 @@ async function _pkKeep(opts){
       try{ await _idbPut('pkkeep:'+nb,{chk:Date.now()}); }catch(e){}
       const hs=await packs.doc('h').get({source:'server'}); S.rd.packs++; _bgAdd('r',1);
       const hd=hs.exists?hs.data():null, age=(window.__pkDueMs!=null?window.__pkDueMs:(_blobSmallDev()?72:20)*3600000);
-      if(hd&&hd.v===2&&typeof hd.w==='number'&&Date.now()-hd.w<age) return no('up to date ('+_pkTime(hd.w)+')');
+      if(hd&&hd.v===2&&typeof hd.w==='number'&&(Date.now()-hd.w<age||hd.w>=rep.cursor)) return no('up to date ('+_pkTime(hd.w)+')');   /* nothing new since: an idle notebook is not downloaded again */
+      due=true;
     }
     if(!gateOk()||gen!==_s1RdGen) return no('the reader moved');
     /* the completeness proof */
@@ -35090,12 +35096,13 @@ async function _pkKeep(opts){
     if(srv!==mine) return no('this device\'s copy is not complete (cloud '+srv+', here '+mine+'): nothing written');
     if(!gateOk()||gen!==_s1RdGen||seq!==_s1MergeSeq) return no('the reader moved');
     const by=new Map(); _pkIds().forEach(p=>by.set(p,[]));
-    rep.map.forEach((e,k)=>{ if(e&&e.at<=w) by.get(_pkOf(k)).push([k,e]); });
+    rep.map.forEach((e,k)=>{ if(e&&e.at<=w) by.get(_pkOf(k)).push(k); });
     const cache=new Map(); let wrote=0, skipped=0;
     for(const p of _pkIds()){
-      if(!gateOk()||gen!==_s1RdGen||seq!==_s1MergeSeq||!_pkOn()) return no('stopped: the reader moved ('+wrote+' packs written)');
-      const list=by.get(p);
-      if(list.some(([k,e])=>rep.map.get(k)!==e)) return no('stopped: a record changed ('+wrote+' packs written)');
+      if(gen!==_s1RdGen||_s1Rep!==rep||!_pkOn()||document.visibilityState!=='visible') return no('stopped: the reader moved ('+wrote+' packs written)');
+      /* the records as they stand NOW. One that changed since the run began has a server time over w: it is left out here and reaches a new device through recs
+         (its old version is no longer in recs either), so the owner's own editing never stops a run; each pack still holds every record up to w. */
+      const list=[]; for(const k of by.get(p)){ const e=rep.map.get(k); if(!e) return no('stopped: a record left the copy ('+wrote+' packs written)'); if(e.at<=w) list.push([k,e]); }
       const need=list.filter(([k,e])=>!e.gone&&e.lz&&!(e.n&&e.g));
       let texts=null;
       if(need.length){
@@ -35131,13 +35138,13 @@ async function _pkKeep(opts){
       if(did){ S.wr.packs++; _bgAdd('w',1); wrote++; } else skipped++;
       await _yieldTask();
     }
-    S.keep=null; S.kept={at:Date.now(),w:w,wrote:wrote,skipped:skipped};
+    whole=true; S.keep=null; S.kept={at:Date.now(),w:w,wrote:wrote,skipped:skipped};
     return true;
   }catch(e){ S.keep='failed: '+String((e&&(e.message||e.code))||e).slice(0,100); S.err=S.keep; return false; }
-  finally{ _pkKeepBusy=false; }
+  finally{ _pkKeepBusy=false; if(due&&!whole){ const c=getSyncConfig(); if(c) _idbPut('pkkeep:'+c.notebookId,null).catch(()=>{}); } }   /* a run cut short is tried again at the next tick, not after 6 h */
 }
 function _pkKeepTick(){
-  if(!_jobOk('pkk')||!_pkOn()) return;
+  if(!_pkOn()||!_jobOk('pkk')) return;
   if(!_s1RdCaught){ _pkKeepNext=0; return; }
   const now=Date.now();
   if(!_pkKeepNext){ _pkKeepNext=now+(window.__pkFirstMs>=0?window.__pkFirstMs:60000); return; }
@@ -35722,7 +35729,7 @@ async function _s1PagedRead(cfg, gen, nbRef, recsC, st){
   const rr=(mk0&&typeof mk0==='object'&&'rr' in mk0)?!!mk0.rr:rep.map.size>0;   /* v06.23 — a RE-read: this device's copy already held records when the read began (kept across a reload) */
   pg.fresh=fresh; pg.rr=rr; pg.pages=0; pg.hist=[[Date.now(),0]]; pg.mergeAt=Date.now(); pg.mergePg=0; _frKeepCheck(pg); _frPaint();
   try{ await _idbPut('s1page:'+nb,{at:Date.now(),fresh:fresh,rr:rr}); }catch(e){}
-  if(_pkOn()&&rep.cursor===0&&!st.pass){ const wr=await _pkWholeRead(cfg,gen,nbRef,st,{pg:pg,fresh:fresh,fin:()=>{ if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true; }}); if(gen!==_s1RdGen){ pg.active=false; return false; } }   /* v06.30 · J208 R1c */
+  if(_pkOn()&&rep.cursor===0&&!st.pass){ const wr=await _pkWholeRead(cfg,gen,nbRef,st,{pg:pg,fresh:fresh,fin:()=>{ if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true; }}); if(gen!==_s1RdGen){ pg.active=false; return false; } }   /* v06.31 · J208 R1c */
   let last=null, fails=0; const PN=window.__s1Page>0?(window.__s1Page|0):_S1_PAGE;   /* v06.04 · J188 — test hook for the page size */
   const fin=(whole)=>{ if(!whole&&!fresh) return; if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true; };
   for(;;){
@@ -36037,7 +36044,7 @@ async function _s1OnSnap(gen, snap, nbRef, paging){   /* paging (v05.97 · J176)
   if(st.pass) st.pass.snaps++;   /* v05.89 · J159 — a counting re-read: every live key the cloud delivers is counted, held already or not */
   for(const ch of snap.docChanges()){
     if(ch.type==='removed'||ch.doc.metadata.hasPendingWrites) continue;   /* its `at` is not a server time yet */
-    if(!(paging&&paging.noCursor)) _pkStat.rd.recs++;   /* v06.30 — entries read from the packs are not recs reads */
+    if(!(paging&&paging.noCursor)) _pkStat.rd.recs++;   /* v06.31 — entries read from the packs are not recs reads */
     const key=ch.doc.id; let d=ch.doc.data(), at=_s1AtMs(d.at);
     if(at==null) continue;
     if(st.pass&&!d.gone&&key!=='_head~0') st.pass.live.add(key);
@@ -36078,7 +36085,7 @@ async function _s1OnSnap(gen, snap, nbRef, paging){   /* paging (v05.97 · J176)
   /* skipMin is this snapshot's own failures (they schedule the retry); `hold` also
      counts earlier snapshots' pending ones, which the cursor must not pass either. */
   let hold=skipMin; _s1RdPending.forEach(a=>{ if(a<hold) hold=a; });
-  const base=(paging&&paging.noCursor)?rep.cursor:Math.max(rep.cursor, maxAt?Math.min(maxAt-_S1_OVERLAP_MS, hold-1):0);   /* v06.30 — packs come in hash order: the cursor is set once, by _pkWholeRead */
+  const base=(paging&&paging.noCursor)?rep.cursor:Math.max(rep.cursor, maxAt?Math.min(maxAt-_S1_OVERLAP_MS, hold-1):0);   /* v06.31 — packs come in hash order: the cursor is set once, by _pkWholeRead */
   if(!puts.length&&base===rep.cursor&&hold===Infinity){ if(!paging) _s1RdCaught=true; return; }
   /* v06.22 · J206 — a replica that cannot be SAVED (the device's storage full, a moment's failure) no longer switches the reader off for the
      page: that left a device sending (the old way) but never receiving again, with nothing on screen ("Quick Links" differed on three devices).
@@ -40985,22 +40992,30 @@ async function _repairCloudCopy(docRef, md){
       went, their readers stopped, and they began writing whole blobs too.
    Now: (a) a marked or fallback blob waits until the per-note reader has started (`_blobWait`, flushed by _blobFlush); (b) a fallback blob this device
    merged or wrote is never read again (its generation `g` never changes), and one that this device was still reading when it closed (or crashed) is
-   not tried again while the per-note reader is on (`siyagah-blob-v1` in localStorage); (c) a big fallback blob is not read on a phone or tablet whose
+   not tried again while the per-note reader is on (key `s1blob` in the device's database); (c) a big fallback blob is not read on a phone or tablet whose
    reader is on: its notes reach it through recs; (d) a device that merged (or wrote) the fallback blob the main doc names and has since written a
    complete per-note copy clears the main doc's `s1fb` (one transaction), so no device reads it again; (e) a big notebook whose reader has not caught
    up never writes a whole fallback blob: the edit waits on this device (saved) and goes out through recs once the reader has caught up. ── */
-const _BLOB_LS='siyagah-blob-v1', _BLOB_BIG_N=40, _BLOB_HOLD_RECS=3000;
+const _BLOB_BIG_N=40, _BLOB_HOLD_RECS=3000;
 let _blobWait=null, _blobWaitT=null; const _blobStat={waits:0, skipped:'', skipAt:0, cleared:0, held:0, clrErr:''};
 const _blobSeqOf=new Map();   /* g → _s1MergeSeq right after this session merged (or wrote) it: a per-note copy taken before that does not hold it */
-function _blobMem(){ try{ const v=JSON.parse(localStorage.getItem(_BLOB_LS)||'null'); return (v&&typeof v==='object'&&Array.isArray(v.done))?v:{nb:'',done:[],tryG:''}; }catch(e){ return {nb:'',done:[],tryG:''}; } }
-function _blobMemPut(v){ try{ localStorage.setItem(_BLOB_LS,JSON.stringify(v)); }catch(e){} }
+/* v06.29 — this memory was kept in localStorage, which is full on the owner's devices: the write failed silently, so no copy was ever "merged here", the whole
+   blob was read at every opening again and `s1fb` was never cleared. Now it is kept in the device's own database beside the notebook (key `s1blob`), so it also
+   goes when the notebook goes: a mark can never outlive the notes it speaks for. _blobMemV is the page's copy, read once before the first decision (_blobMemLoad). */
+let _blobMemV=null, _blobMemP=null;
+function _blobMem(){ return _blobMemV||{nb:'',done:[],tryG:''}; }
+function _blobMemLoad(){
+  if(!_blobMemP) _blobMemP=(async()=>{ let d=null; try{ d=await _idbGet('s1blob'); }catch(e){} if(!_blobMemV&&d&&typeof d==='object'&&Array.isArray(d.done)) _blobMemV=d; try{ localStorage.removeItem('siyagah-blob-v1'); }catch(e){} })();
+  return _blobMemP;
+}
+function _blobMemPut(v){ _blobMemV=v; let p; try{ p=_idbPut('s1blob',{nb:v.nb,done:v.done.slice(),tryG:v.tryG}); }catch(e){} return Promise.resolve(p).catch(()=>{}); }
 function _blobMemNb(){ const c=getSyncConfig(), nb=(c&&c.notebookId)||'', m=_blobMem(); if(m.nb!==nb){ m.nb=nb; m.done=[]; m.tryG=''; } return m; }
 function _blobDone(md,seq){
   if(!md||!md.g) return;
   const m=_blobMemNb(); if(m.done.indexOf(md.g)<0) m.done.push(md.g); if(m.done.length>8) m.done=m.done.slice(-8); if(m.tryG===md.g) m.tryG=''; _blobMemPut(m);
   _blobSeqOf.set(md.g,seq!=null?seq:_s1MergeSeq);
 }
-function _blobTry(md){ if(!md||!md.g) return; const m=_blobMemNb(); m.tryG=md.g; _blobMemPut(m); }
+function _blobTry(md){ if(!md||!md.g) return; const m=_blobMemNb(); m.tryG=md.g; return _blobMemPut(m); }
 function _blobTryEnd(md){ if(!md||!md.g) return; const m=_blobMemNb(); if(m.tryG===md.g){ m.tryG=''; _blobMemPut(m); } }
 function _blobSmallDev(){ try{ return (window.matchMedia&&matchMedia('(pointer:coarse)').matches)||window.innerWidth<900; }catch(e){ return false; } }
 /* '' = read it as before · 'wait' = not yet (the reader is starting) · any other text = leave it unread, and why */
@@ -41069,13 +41084,13 @@ async function _pullRemote(docRef, md, retry){
      per-note reader is still loading this device's copy, so _s1CanSkipBlob() was false and EVERY device read the whole blob (the whole notebook: about
      180 pieces at 120 MB, all held in memory at once) on EVERY opening, even a blob marked as held by recs. Now a marked or fallback blob waits until the
      reader has started (or is off for good), and a fallback blob this device already merged (or wrote) is never read again (_blobSkip). */
-  if(md&&md.s1c){ const why=_blobSkip(md); if(why==='wait'&&!_blobForce){ _blobWait={docRef,md}; _blobStat.waits++; if(!_blobWaitT) _blobWaitT=setTimeout(()=>{ _blobWaitT=null; if(!_s1Stat.rd) _blobFlush(true); },60000); return; } if(why&&why!=='wait'){ if(md.ver!=null) _lastAppliedVer=md.ver; _blobStat.skipped=why; _blobStat.skipAt=Date.now(); setSyncStatus('live'); return; } }
+  if(md&&md.s1c){ await _blobMemLoad(); const why=_blobSkip(md); if(why==='wait'&&!_blobForce){ _blobWait={docRef,md}; _blobStat.waits++; if(!_blobWaitT) _blobWaitT=setTimeout(()=>{ _blobWaitT=null; if(!_s1Stat.rd) _blobFlush(true); },60000); return; } if(why&&why!=='wait'){ if(md.ver!=null) _lastAppliedVer=md.ver; _blobStat.skipped=why; _blobStat.skipAt=Date.now(); setSyncStatus('live'); return; } }
   if(_pullInFlight){ _pullQueued={docRef,md}; return; }
   _pullInFlight=true;
   clearTimeout(_pullRetryTimer); _pullRetryTimer=null;
   try{
     const remoteT=(md&&md.deviceUpdatedAt)||0;
-    _blobTry(md);   /* v06.28 — remembered until the merge ends: a device that closed (or crashed) while reading this blob never tries it again */
+    await _blobTry(md);   /* v06.29 — on the device before the read starts (a crash must find it) */ /* v06.28 — remembered until the merge ends: a device that closed (or crashed) while reading this blob never tries it again */
     const remoteDB=await _readCloudDB(docRef, md);
     if(!remoteDB){
       /* A genuinely empty/legacy document has nothing to retry for; a chunked
@@ -42822,6 +42837,11 @@ function startRenameArtTitle(aid){
    the document) never act on a keystroke meant for a cell. */
 const SGE=(function(){
   let S=null,cache=new Map();const BUSY={};const astCache=new Map();
+  /* v06.30 · J07 — results that fill several cells ("spill"), as in Excel. SP.own: cell -> the formula cell whose result covers it; SP.arr: formula cell -> its whole
+     result; SP.bad: formula cells whose result has no room. CUR = the cell being worked out (ROW(), CELL()); ENV = the names of LET and LAMBDA.
+     LIFT: functions that work cell by cell when given a range (1 = every argument, [i] = only those); ARRF: functions whose result is meant to spill. */
+  const newSP=()=>({own:new Map(),arr:new Map(),bad:new Map()});let SP=newSP(),CUR={r:0,c:0},ENV=null,DEPTH=0;const LIFT={},ARRF={};
+  const bigM=x=>isM(x)&&(x.m.length>1||x.m[0].length>1);
   const colName=c=>{let s='';c++;while(c>0){const m=(c-1)%26;s=String.fromCharCode(65+m)+s;c=Math.floor((c-1)/26);}return s;};
   const colIndex=s=>{let n=0;for(const ch of s.toUpperCase())n=n*26+(ch.charCodeAt(0)-64);return n-1;};
   const addr=(r,c)=>colName(c)+(r+1);
@@ -42847,10 +42867,13 @@ const SGE=(function(){
     m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);if(m)return serial(+m[1],+m[2]-1,+m[3]);
     return s;
   }
-  function autoFmt(raw){const s=String(raw).trim();if(/^-?\$/.test(s))return'currency';if(/%$/.test(s))return'percent';if(/^\d{1,2}\/\d{1,2}\/\d{4}$|^\d{4}-\d{1,2}-\d{1,2}$/.test(s))return'date';return null;}
+  function autoFmt(raw){const s=String(raw).trim();if(/^=\s*(TODAY|DATE|EDATE|EOMONTH|WORKDAY|WORKDAY\.INTL|DATEVALUE|COUPPCD|COUPNCD)\s*\((?:[^()]|\([^()]*\))*\)$/i.test(s))return'date';if(/^-?\$/.test(s))return'currency';if(/%$/.test(s))return'percent';if(/^\d{1,2}\/\d{1,2}\/\d{4}$|^\d{4}-\d{1,2}-\d{1,2}$/.test(s))return'date';return null;}
   function gen(x){if(Number.isInteger(x)&&Math.abs(x)<1e15)return String(x);const a=Math.abs(x);if(a!==0&&(a<1e-9||a>=1e15))return x.toExponential(4);return String(parseFloat(x.toPrecision(10)));}
   function str(v){if(v===null||v===undefined)return'';if(typeof v==='boolean')return v?'TRUE':'FALSE';if(typeof v==='number')return gen(v);return String(v);}
-  function num(v){if(isErr(v))return v;if(v===null||v==='')return 0;if(typeof v==='number')return v;if(typeof v==='boolean')return v?1:0;const l=literal(v);return typeof l==='number'?l:ERR('#VALUE!');}
+  /* v06.30 — "9:30", "2:15 pm", "1/2/2026 9:30" typed as text count as times in a calculation (they were #VALUE!); what a cell shows does not change */
+  function timeOf(s){s=String(s).trim();let d=0;const w=/^(\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{1,2}-\d{1,2})[ T]+(.+)$/.exec(s);if(w){d=literal(w[1]);s=w[2];}
+    const m=/^(\d{1,4}):(\d{2})(?::(\d{2}(?:\.\d+)?))?\s*(am|pm)?$/i.exec(s);if(!m)return null;let h=+m[1];if(m[4]){if(h<1||h>12)return null;h=h%12+(/p/i.test(m[4])?12:0);}if(+m[2]>59||+(m[3]||0)>=60)return null;return d+(h*3600+m[2]*60+ +(m[3]||0))/86400;}
+  function num(v){if(isErr(v))return v;if(v===null||v==='')return 0;if(typeof v==='number')return v;if(typeof v==='boolean')return v?1:0;if(typeof v==='object')return ERR('#VALUE!');const l=literal(v);if(typeof l==='number')return l;const t=timeOf(v);return t===null?ERR('#VALUE!'):t;}
   function bool(v){if(isErr(v))return v;if(v===null)return false;if(typeof v==='boolean')return v;if(typeof v==='number')return v!==0;const s=String(v).toUpperCase();if(s==='TRUE')return true;if(s==='FALSE')return false;return ERR('#VALUE!');}
   const sc=x=>isM(x)?(x.m[0]&&x.m[0].length?x.m[0][0]:null):x;
   const rank=v=>typeof v==='number'?0:typeof v==='string'?1:typeof v==='boolean'?2:0;
@@ -42879,6 +42902,28 @@ const SGE=(function(){
     if(comma){const [i,f]=s.split('.');s=i.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(f?'.'+f:'');}
     return(neg?'-':'')+(cur?'$':'')+s+(pct?'%':'');
   }
+  /* v06.30 — TEXT(): Excel's number formats: sections (;), "text", leading zeros, #.##, thousands, %, E+00, and times (hh:mm:ss am/pm, [h]:mm) */
+  function fmtText(v,f){
+    if(/^general$/i.test(f)||f==='')return f===''?'':gen(v);if(f==='@')return gen(v);
+    const secs=[];let q=false,cu='';for(let i=0;i<f.length;i++){const ch=f[i];if(ch==='"')q=!q;if(ch==='\\'&&!q){cu+=ch+(f[++i]||'');continue;}if(ch===';'&&!q){secs.push(cu);cu='';}else cu+=ch;}secs.push(cu);
+    let p=secs[0],x=v,sg=v<0;if(secs.length>1&&v<0){p=secs[1];x=-v;sg=false;}else if(secs.length>2&&v===0)p=secs[2];
+    p=p.replace(/\[(?!h+\]|m+\]|s+\])[^\]]*\]/gi,'');const bare=p.replace(/"[^"]*"|\\./g,'');
+    if(/[ymdhs]/i.test(bare)&&!/[0#?]/.test(bare.replace(/s\.0+/gi,''))){
+      const T=p.match(/"[^"]*"|\\.|\[h+\]|\[m+\]|\[s+\]|am\/pm|a\/p|y+|m+|d+|h+|s+(?:\.0+)?|[\s\S]/gi)||[],ap=T.some(t=>/^(am\/pm|a\/p)$/i.test(t));
+      const sd=T.map(t=>/^s+\.0+$/i.exec(t)?t.split('.')[1].length:0).reduce((a,b)=>Math.max(a,b),0),pw=Math.pow(10,sd);const tot=Math.round(x*86400*pw)/pw,day=Math.floor(tot/86400),se=tot-day*86400;const H=Math.floor(se/3600),Mi=Math.floor(se/60)%60,Se=se-Math.floor(se/60)*60,d=fromSerial(day);
+      const p2=(n,t)=>t.length>1?String(n).padStart(2,'0'):String(n);let prevH=false;
+      return T.map((t,i)=>{const l=t.toLowerCase();if(t[0]==='"')return t.slice(1,-1);if(t[0]==='\\')return t[1];if(/^\[h/.test(l)){prevH=true;return String(Math.floor(tot/3600)).padStart(t.length-2,'0');}if(/^\[m/.test(l))return String(Math.floor(tot/60));if(/^\[s/.test(l))return String(Math.floor(tot));
+        if(l==='am/pm')return H<12?'AM':'PM';if(l==='a/p')return H<12?'A':'P';if(l[0]==='h'){prevH=true;return p2(ap?(H%12||12):H,t);}if(l[0]==='s')return sd&&t.includes('.')?Se.toFixed(sd).padStart((l.split('.')[0].length>1?3:2)+sd,'0'):p2(Math.floor(Se),t);
+        if(l[0]==='m'&&/^m+$/.test(l)){const nx=T.slice(i+1).find(y=>/^[a-z\[]/i.test(y));if(l.length<3&&(prevH||(nx&&/^\[?s/i.test(nx)))){prevH=false;return p2(Mi,t);}return l.length>4?MON[d.getUTCMonth()][0]:l.length===4?MON[d.getUTCMonth()]:l.length===3?MON[d.getUTCMonth()].slice(0,3):p2(d.getUTCMonth()+1,t);}
+        if(l[0]==='y'&&/^y+$/.test(l))return l.length>2?String(d.getUTCFullYear()):String(d.getUTCFullYear()).slice(-2);if(l[0]==='d'&&/^d+$/.test(l))return l.length>3?DAY[d.getUTCDay()]:l.length===3?DAY[d.getUTCDay()].slice(0,3):p2(d.getUTCDate(),t);return t;}).join('');}
+    const lit=[];const z=p.replace(/"([^"]*)"|\\(.)/g,(m,a,b)=>{lit.push(a!==undefined?a:b);return'\u0002';}).replace(/_./g,' ').replace(/\*./g,'');let li=0;const back=t=>t.replace(/\u0002/g,()=>lit[li++]);
+    const m=/[#0?](?:[#0?,]*)(?:\.[#0?]*)?(?:e[+-]0+)?|\.[#0?]+(?:e[+-]0+)?/i.exec(z);if(!m)return(sg?'-':'')+back(z);
+    const pre=z.slice(0,m.index),post=z.slice(m.index+m[0].length);let core=m[0];x=Math.abs(x)*Math.pow(100,(z.match(/%/g)||[]).length);
+    const ex=/e([+-])(0+)$/i.exec(core);if(ex)core=core.slice(0,ex.index);let [ip,dp='']=core.split('.');const k=/,+$/.exec(ip);if(k){x/=Math.pow(1000,k[0].length);ip=ip.slice(0,k.index);}const mn=(dp.match(/0/g)||[]).length,mx=dp.length;let e=0;
+    if(ex){e=x?Math.floor(Math.log10(x)):0;x/=Math.pow(10,e);if(Number(x.toFixed(Math.min(mx,15)))>=10){x/=10;e++;}}
+    let t=roundTo(x,mx).toFixed(Math.min(mx,100)),[a,b='']=t.split('.');while(b.length>mn&&b.endsWith('0'))b=b.slice(0,-1);const w=(ip.match(/0/g)||[]).length;if(a==='0'&&!w)a='';a=a.padStart(w,'0');if(ip.includes(','))a=a.replace(/\B(?=(\d{3})+(?!\d))/g,',');
+    const body=a+(mx?(b||core.endsWith('.')||/[0]/.test(dp)?'.':''):'')+b;return(sg&&/[1-9]/.test(body)?'-':'')+back(pre)+body+(ex?'E'+(e<0?'-':ex[1]==='+'?'+':'')+String(Math.abs(e)).padStart(ex[2].length,'0'):'')+back(post);
+  }
   const PRESET={number:'#,##0.00',int:'#,##0',currency:'$#,##0.00',percent:'0.0%',date:'dd/mm/yyyy'};
   function display(v,fmt){
     if(isErr(v))return v.err;if(v===null)return'';
@@ -42895,15 +42940,15 @@ const SGE=(function(){
       if(ch==='"'){let j=i+1,out='';for(;;){if(j>=s.length)throw perr('#ERROR!');if(s[j]==='"'){if(s[j+1]==='"'){out+='"';j+=2;continue;}break;}out+=s[j++];}t.push({k:'str',v:out});i=j+1;continue;}
       const rest=s.slice(i);let m;
       if((m=/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(rest))){t.push({k:'num',v:parseFloat(m[0])});i+=m[0].length;continue;}
-      if((m=/^#(DIV\/0!|N\/A|NAME\?|REF!|VALUE!|NUM!|NULL!|CIRC!)/.exec(rest))){t.push({k:'err',v:m[0]});i+=m[0].length;continue;}
+      if((m=/^#(DIV\/0!|N\/A|NAME\?|REF!|VALUE!|NUM!|NULL!|CIRC!|SPILL!|CALC!)/.exec(rest))){t.push({k:'err',v:m[0]});i+=m[0].length;continue;}
       if((m=/^(\$?[A-Za-z]{1,3}\$?\d+)(?::(\$?[A-Za-z]{1,3}\$?\d+))?(?![A-Za-z0-9_(.])/.exec(rest))){
         const a=parseRef(m[1]);
         if(m[2]){const b=parseRef(m[2]);t.push({k:'range',r1:Math.min(a.r,b.r),c1:Math.min(a.c,b.c),r2:Math.max(a.r,b.r),c2:Math.max(a.c,b.c)});}
-        else t.push({k:'ref',r:a.r,c:a.c});
+        else{t.push({k:'ref',r:a.r,c:a.c});if(s[i+m[0].length]==='#'){t[t.length-1].k='sref';i++;}}
         i+=m[0].length;continue;
       }
       if((m=/^[A-Za-z_][A-Za-z0-9_.]*/.exec(rest))){t.push({k:'id',v:m[0].toUpperCase()});i+=m[0].length;continue;}
-      if((m=/^(<>|<=|>=|[-+*\/^&=<>%(),])/.exec(rest))){t.push({k:'op',v:m[0]});i+=m[0].length;continue;}
+      if((m=/^(<>|<=|>=|[-+*\/^&=<>%(),{};])/.exec(rest))){t.push({k:'op',v:m[0]});i+=m[0].length;continue;}
       throw perr('#ERROR!');
     }
     return t;
@@ -42918,26 +42963,25 @@ const SGE=(function(){
       return left;
     }
     function unary(){const t=peek();if(isOp(t,'-')||isOp(t,'+')){next();return{t:'un',op:t.v,a:unary()};}return postfix(primary());}
-    function postfix(n){while(isOp(peek(),'%')){next();n={t:'pct',a:n};}return n;}
+    function postfix(n){for(;;){if(isOp(peek(),'%')){next();n={t:'pct',a:n};}else if(isOp(peek(),'(')&&(n.t==='call'||(n.t==='fn'&&n.name==='LAMBDA'))){next();n={t:'call',f:n,args:argList()};}else return n;}}
+    function argList(){const args=[];if(isOp(peek(),')')){next();return args;}for(;;){if(isOp(peek(),',')||isOp(peek(),')'))args.push({t:'blank'});else args.push(expr(1));const s=next();if(!s)throw perr('#ERROR!');if(isOp(s,')'))return args;if(!isOp(s,','))throw perr('#ERROR!');}}
+    /* {1,2;3,4} — constants only, as in Excel */
+    function arrConst(){const m=[[]];for(;;){let g=1,t=next();while(isOp(t,'-')||isOp(t,'+')){if(t.v==='-')g=-g;t=next();}if(!t)throw perr('#ERROR!');const row=m[m.length-1];
+      if(t.k==='num')row.push(g*t.v);else if(t.k==='str')row.push(t.v);else if(t.k==='err')row.push(ERR(t.v));else if(t.k==='id'&&(t.v==='TRUE'||t.v==='FALSE'))row.push(t.v==='TRUE');else throw perr('#ERROR!');
+      const s=next();if(isOp(s,'}'))break;if(isOp(s,';'))m.push([]);else if(!isOp(s,','))throw perr('#ERROR!');}if(m.some(x=>x.length!==m[0].length))throw perr('#ERROR!');return{t:'arr',m};}
     function primary(){
       const t=next();if(!t)throw perr('#ERROR!');
       switch(t.k){
         case'num':return{t:'num',v:t.v};case'str':return{t:'str',v:t.v};case'err':return{t:'err',v:t.v};
-        case'ref':return{t:'ref',r:t.r,c:t.c};case'range':return{t:'range',r1:t.r1,c1:t.c1,r2:t.r2,c2:t.c2};
+        case'sref':return{t:'sref',r:t.r,c:t.c};case'ref':return{t:'ref',r:t.r,c:t.c};case'range':return{t:'range',r1:t.r1,c1:t.c1,r2:t.r2,c2:t.c2};
         case'id':
           if(isOp(peek(),'(')){
-            next();const args=[];
-            if(isOp(peek(),')')){next();return{t:'fn',name:t.v,args};}
-            for(;;){
-              if(isOp(peek(),',')||isOp(peek(),')'))args.push({t:'blank'});else args.push(expr(1));
-              const s=next();if(!s)throw perr('#ERROR!');
-              if(isOp(s,')'))break;if(!isOp(s,','))throw perr('#ERROR!');
-            }
+            next();const args=argList();
             return{t:'fn',name:t.v,args};
           }
           if(t.v==='TRUE'||t.v==='FALSE')return{t:'bool',v:t.v==='TRUE'};
           return{t:'name',v:t.v};
-        case'op':if(t.v==='('){const e=expr(1);if(!isOp(next(),')'))throw perr('#ERROR!');return e;}
+        case'op':if(t.v==='{')return arrConst();if(t.v==='('){const e=expr(1);if(!isOp(next(),')'))throw perr('#ERROR!');return e;}
       }
       throw perr('#ERROR!');
     }
@@ -42947,35 +42991,51 @@ const SGE=(function(){
     if(r<0||c<0||r>=S.rows||c>=S.cols)return ERR('#REF!');
     const k=K(r,c);
     if(cache.has(k)){const v=cache.get(k);return v===BUSY?ERR('#CIRC!'):v;}
-    const o=S.cells[k];if(!o||!o.raw){cache.set(k,null);return null;}
+    const o=S.cells[k];
+    if(!o||!o.raw){let v=null;const w=SP.own.get(k);if(w){cache.set(k,BUSY);const top=cellValue(w[0],w[1]),A=SP.arr.get(K(w[0],w[1]));v=A?(A.m[r-w[0]]?A.m[r-w[0]][c-w[1]]:null):isErr(top)?top:null;if(v===undefined)v=null;if(v===null&&A)v=0;v=outOf(v);}cache.set(k,v);return v;}
     cache.set(k,BUSY);
-    const v=(o.raw[0]==='='&&o.raw.length>1)?evalFormula(o.raw.slice(1)):literal(o.raw);
+    let v;if(o.raw[0]==='='&&o.raw.length>1){const kc=CUR,ke=ENV;CUR={r,c};ENV=null;try{const x=evalRaw(o.raw.slice(1));if(bigM(x)){SP.arr.set(k,x);if(SP.bad.has(k)&&SP.bad.get(k))v=ERR(SP.bad.get(k));}if(v===undefined)v=outOf(sc(x)===null?0:sc(x));}finally{CUR=kc;ENV=ke;}}else v=literal(o.raw);
     cache.set(k,v);return v;
   }
-  function evalFormula(src){
+  const outOf=v=>v!==null&&typeof v==='object'&&!isErr(v)?ERR('#CALC!'):typeof v==='number'&&!isFinite(v)?ERR('#NUM!'):v;
+  function evalRaw(src){
     let ast=astCache.get(src);
     if(ast===undefined){try{ast=parse(tokenize(src));}catch(e){ast={t:'err',v:e.code||'#ERROR!'};}if(astCache.size>5000)astCache.clear();astCache.set(src,ast);}
     let v;try{v=ev(ast);}catch(e){v=ERR(e.code||'#VALUE!');}
-    v=sc(v);if(v===null)v=0;
-    if(typeof v==='number'&&!isFinite(v))v=ERR('#NUM!');
     return v;
   }
+  function evalFormula(src){const v=sc(evalRaw(src));return outOf(v===null?0:v);}
+  /* the same calculation on every cell of the ranges in `idx` (a single row, column or value is repeated; no partner = #N/A) */
+  function each(args,idx,f){const ms=args.map((x,i)=>idx.includes(i)&&isM(x)?x.m:null);let R=1,C=1;for(const m of ms)if(m){R=Math.max(R,m.length);C=Math.max(C,m[0].length);}
+    const at=(m,i,j)=>{if(m.length===1)i=0;if(m[0].length===1)j=0;return i<m.length&&j<m[0].length?m[i][j]:ERR('#N/A');};
+    const out=[];for(let i=0;i<R;i++){const row=[];for(let j=0;j<C;j++)row.push(sc(f(args.map((x,k)=>ms[k]?at(ms[k],i,j):x))));out.push(row);}return{m:out};}
+  /* the cell or range a piece of a formula points at (null = it is not a reference) */
+  function refOf(n){if(!n)return null;if(n.t==='ref'||n.t==='sref')return{r1:n.r,c1:n.c,r2:n.r,c2:n.c};if(n.t==='range')return{r1:n.r1,c1:n.c1,r2:n.r2,c2:n.c2};if(n.t==='fn'&&n.name==='OFFSET')return offRef(n.args);if(n.t==='fn'&&n.name==='INDIRECT')return indRef(n.args);return null;}
+  const inGrid=x=>x.r1<0||x.c1<0||x.r2>=S.rows||x.c2>=S.cols?ERR('#REF!'):x;
+  function offRef(a){const b=refOf(a[0]);if(!b)return ERR('#VALUE!');if(isErr(b))return b;const g=(i,d)=>a[i]&&a[i].t!=='blank'?num(sc(ev(a[i]))):d;const dr=g(1,0),dc=g(2,0),h=g(3,b.r2-b.r1+1),w=g(4,b.c2-b.c1+1);for(const x of[dr,dc,h,w])if(isErr(x))return x;const H=Math.trunc(h),W=Math.trunc(w);if(!H||!W)return ERR('#REF!');
+    let r=b.r1+Math.trunc(dr),c=b.c1+Math.trunc(dc);if(H<0)r+=H+1;if(W<0)c+=W+1;return inGrid({r1:r,c1:c,r2:r+Math.abs(H)-1,c2:c+Math.abs(W)-1});}
+  function indRef(a){const t=sc(ev(a[0]));if(isErr(t))return t;const p=str(t).trim().split(':');const x=parseRef(p[0]),y=p.length>1?parseRef(p[1]):x;if(!x||!y||p.length>2)return ERR('#REF!');return inGrid({r1:Math.min(x.r,y.r),c1:Math.min(x.c,y.c),r2:Math.max(x.r,y.r),c2:Math.max(x.c,y.c)});}
   function ev(n){
     switch(n.t){
       case'num':case'str':case'bool':return n.v;
       case'blank':return null;
       case'err':return ERR(n.v);
-      case'name':return ERR('#NAME?');
+      case'name':{for(let e=ENV;e;e=e.up)if(e.k===n.v)return e.v&&e.v.om?null:e.v;return ERR('#NAME?');}
+      case'arr':return{m:n.m};
+      case'sref':{const v=cellValue(n.r,n.c);return SP.arr.get(K(n.r,n.c))||(isErr(v)?v:ERR('#REF!'));}
+      case'call':{const f=ev(n.f);if(isErr(f))return f;return f&&f.lam?f.lam(n.args.map(ev)):ERR('#VALUE!');}
       case'ref':return cellValue(n.r,n.c);
       case'range':{if(n.r2>=S.rows||n.c2>=S.cols)return ERR('#REF!');const m=[];for(let r=n.r1;r<=n.r2;r++){const row=[];for(let c=n.c1;c<=n.c2;c++)row.push(cellValue(r,c));m.push(row);}return{m};}
-      case'un':{const v=num(sc(ev(n.a)));if(isErr(v))return v;return n.op==='-'?-v:v;}
-      case'pct':{const v=num(sc(ev(n.a)));if(isErr(v))return v;return v/100;}
-      case'bin':return bin(n.op,sc(ev(n.a)),sc(ev(n.b)));
+      case'un':case'pct':{const f=x=>{if(n.op==='+')return x;const v=num(x);return isErr(v)?v:n.t==='pct'?v/100:-v;};const x=ev(n.a);return bigM(x)?each([x],[0],a=>f(a[0])):f(sc(x));}
+      case'bin':{const x=ev(n.a),y=ev(n.b);return bigM(x)||bigM(y)?each([x,y],[0,1],a=>bin(n.op,a[0],a[1])):bin(n.op,sc(x),sc(y));}
       case'fn':{
-        const f=FN[n.name];if(!f)return ERR('#NAME?');
+        for(let e=ENV;e;e=e.up)if(e.k===n.name&&e.v&&e.v.lam)return e.v.lam(n.args.map(ev));
+        const f=Object.prototype.hasOwnProperty.call(FN,n.name)?FN[n.name]:null;if(!f)return ERR('#NAME?');
         if(n.args.length<f.min||(f.max>=0&&n.args.length>f.max))return ERR('#N/A');
-        if(f.lazy)return f.fn(n.args.map(a=>()=>ev(a)));
-        return f.fn(n.args.map(ev));
+        if(f.raw)return f.fn(n.args);
+        if(f.lazy){const x=ev(n.args[0]);if(bigM(x)&&LAZYL[n.name]){const v=n.args.map((a,i)=>i?ev(a):x);return each(v,v.map((_,i)=>i),a=>f.fn(a.map(y=>()=>y)));}return f.fn(n.args.map((a,i)=>i?()=>ev(a):()=>x));}
+        const v=n.args.map(ev),L=LIFT[n.name];if(L){const ix=v.map((_,i)=>i).filter(i=>(L===1||L.includes(i))&&bigM(v[i]));if(ix.length)return each(v,ix,f.fn);}
+        return f.fn(v);
       }
     }
     return ERR('#ERROR!');
@@ -42993,6 +43053,9 @@ const SGE=(function(){
   }
   const FN={};
   function def(cat,name,min,max,sig,desc,fn,lazy){FN[name]={cat,min,max,sig,desc,fn,lazy:!!lazy};}
+  const LAZYL={IF:1,IFERROR:1,IFNA:1,IFS:1,SWITCH:1};
+  function ADEF(cat,name,min,max,sig,desc,fn){def(cat,name,min,max,sig,desc,fn);ARRF[name]=1;}   /* the result may fill several cells */
+  function RDEF(cat,name,min,max,sig,desc,fn,arr){def(cat,name,min,max,sig,desc,fn);FN[name].raw=true;if(arr)ARRF[name]=1;}   /* gets the pieces of the formula, not their values */
   function flat(args){const out=[];for(const a of args){if(isM(a))for(const row of a.m)for(const v of row)out.push({v,rng:true});else out.push({v:a,rng:false});}return out;}
   function nums(args){const out=[];for(const {v,rng} of flat(args)){if(isErr(v))return v;if(rng){if(typeof v==='number')out.push(v);}else{if(v===null)continue;const x=num(v);if(isErr(x))return x;out.push(x);}}return out;}
   const asM=x=>isM(x)?x:{m:[[x]]};
@@ -43136,7 +43199,7 @@ const SGE=(function(){
   def('Text','SEARCH',2,3,'find, within, [start]','Position of text (ignores capitals, allows * and ?)',a=>{const f=textOf(a[0]),s=textOf(a[1]),st=N(a[2],1);if(isErr(s))return s;
     const re=new RegExp(String(f).replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.'),'i');const m=re.exec(s.slice(st-1));return m?m.index+st:ERR('#VALUE!');});
   def('Text','REPT',2,2,'text, times','Repeats text',a=>{const s=textOf(a[0]),n=N(a[1]);return isErr(s)?s:n<0?ERR('#VALUE!'):s.repeat(Math.min(1000,Math.floor(n)));});
-  def('Text','TEXT',2,2,'value, format','Formats a number as text — e.g. "0.00", "$#,##0", "dd mmm yyyy"',a=>{const v=sc(a[0]),f=textOf(a[1]);if(isErr(v))return v;const x=num(v);if(isErr(x))return str(v);return fmtPattern(x,f);});
+  def('Text','TEXT',2,2,'value, format','Formats a number as text — e.g. "0.00", "$#,##0", "dd mmm yyyy"',a=>{const v=sc(a[0]),f=textOf(a[1]);if(isErr(v))return v;const x=num(v);if(isErr(x))return str(v);return isErr(f)?f:fmtText(x,f);});
   def('Text','VALUE',1,1,'text','Turns text that looks like a number into a number',a=>{const v=sc(a[0]);if(typeof v==='number')return v;const l=literal(str(v));return typeof l==='number'?l:ERR('#VALUE!');});
   def('Text','EXACT',2,2,'text1, text2','TRUE if two texts match exactly',a=>textOf(a[0])===textOf(a[1]));
   def('Text','CHAR',1,1,'number','The character for a code',a=>{const n=N(a[0]);return isErr(n)?n:String.fromCharCode(n);});
@@ -43164,7 +43227,7 @@ const SGE=(function(){
     const s=toDate(a[0]),e=toDate(a[1]),u=String(textOf(a[2])).toUpperCase();if(isErr(s))return s;if(isErr(e))return e;if(e<s)return ERR('#NUM!');
     let mo=(e.getUTCFullYear()-s.getUTCFullYear())*12+e.getUTCMonth()-s.getUTCMonth();if(e.getUTCDate()<s.getUTCDate())mo--;
     if(u==='Y')return Math.floor(mo/12);if(u==='M')return mo;if(u==='D')return Math.round((e-s)/864e5);return ERR('#NUM!');});
-  def('Date','NETWORKDAYS',2,2,'start, end','Working days (Mon–Fri) between dates',a=>{const s=N(a[0]),e=N(a[1]);if(isErr(s))return s;if(isErr(e))return e;let n=0;const st=Math.min(s,e),en=Math.max(s,e);if(en-st>40000)return ERR('#NUM!');for(let x=Math.floor(st);x<=en;x++){const w=fromSerial(x).getUTCDay();if(w&&w<6)n++;}return e<s?-n:n;});
+  def('Date','NETWORKDAYS',2,3,'start, end','Working days (Mon–Fri) between dates',a=>{const s=N(a[0]),e=N(a[1]);if(isErr(s))return s;if(isErr(e))return e;let n=0;const st=Math.min(s,e),en=Math.max(s,e);if(en-st>40000)return ERR('#NUM!');for(let x=Math.floor(st);x<=en;x++){const w=fromSerial(x).getUTCDay();if(w&&w<6)n++;}return e<s?-n:n;});
   def('Date','DATEVALUE',1,1,'text','Turns a date written as text into a date',a=>{const l=literal(textOf(a[0]));return typeof l==='number'?l:ERR('#VALUE!');});
   const fin=(a,i,d)=>N(a[i],d);
   def('Finance','PMT',3,5,'rate, periods, present_value, [future_value], [type]','The repayment each period for a loan',a=>{const r=fin(a,0),n=fin(a,1),pv=fin(a,2),fv=fin(a,3,0),t=fin(a,4,0);if(!n)return ERR('#NUM!');if(r===0)return-(pv+fv)/n;const q=Math.pow(1+r,n);return-(r*(fv+pv*q))/((1+r*t)*(q-1));});
@@ -43174,6 +43237,363 @@ const SGE=(function(){
   const ERRTXT={'#DIV/0!':'Divided by zero: the bottom number is 0 or empty.','#NAME?':'Unknown function or name. Check the spelling, or put text in "quotes".',
     '#REF!':'Points at a cell that no longer exists.','#VALUE!':'Wrong kind of value, e.g. text where a number is needed.','#N/A':'Not found: the value isn’t in the list.',
     '#CIRC!':'This formula depends on its own result.','#NUM!':'The number is out of range.','#ERROR!':'The formula can’t be read. Check the brackets, commas and quotes.'};
+  /* ══ v06.30 · J07 — the rest of Excel's functions. NF = a numeric function that also works on a whole range at once (LIFT). ══ */
+  const E_N=()=>ERR('#NUM!'),E_V=()=>ERR('#VALUE!'),E_D=()=>ERR('#DIV/0!'),E_A=()=>ERR('#N/A');
+  const fix=v=>typeof v==='number'&&!isFinite(v)?E_N():v;
+  function NF(cat,name,min,max,sig,desc,f,dv){LIFT[name]=1;def(cat,name,min,max,sig,desc,a=>{const v=[];const n=Math.max(a.length,max);for(let i=0;i<n;i++){const d=dv&&dv[i]!==undefined?dv[i]:0;const x=N(a[i],d);if(isErr(x))return x;v.push(x);}return fix(f(...v));});}
+  function TF(cat,name,min,max,sig,desc,f){LIFT[name]=1;def(cat,name,min,max,sig,desc,a=>{for(const x of a){const y=sc(x);if(isErr(y))return y;}return f(...a.map(sc));});}
+  function AF(cat,name,min,max,sig,desc,f){def(cat,name,min,max,sig,desc,a=>{const n=nums(a);return isErr(n)?n:fix(f(n));});}
+  function alias(name,of,cat){const f=FN[of];FN[name]=Object.assign({},f,{cat:cat||f.cat});if(LIFT[of])LIFT[name]=LIFT[of];if(ARRF[of])ARRF[name]=1;}
+  const mean=n=>sum(n)/n.length,asc=n=>[...n].sort((x,y)=>x-y),range=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+  const M=m=>m.length&&m[0].length?{m}:ERR('#CALC!');
+  const firstErr=xs=>xs.find(isErr);
+  const snap15=x=>Number(x.toPrecision(15));
+  /* ── maths ── */
+  const T1=(n,d,f)=>NF('Maths',n,1,1,'number',d,f);
+  T1('SIN','Sine of an angle in radians',Math.sin);T1('COS','Cosine of an angle in radians',Math.cos);T1('TAN','Tangent of an angle in radians',Math.tan);
+  T1('ASIN','Angle whose sine this is, in radians',Math.asin);T1('ACOS','Angle whose cosine this is, in radians',Math.acos);T1('ATAN','Angle whose tangent this is, in radians',Math.atan);
+  T1('SINH','Hyperbolic sine',Math.sinh);T1('COSH','Hyperbolic cosine',Math.cosh);T1('TANH','Hyperbolic tangent',Math.tanh);
+  T1('ASINH','Inverse hyperbolic sine',Math.asinh);T1('ACOSH','Inverse hyperbolic cosine',Math.acosh);T1('ATANH','Inverse hyperbolic tangent',Math.atanh);
+  const rec=f=>x=>{const y=f(x);return y===0?E_D():1/y;};
+  T1('COT','Cotangent of an angle',rec(Math.tan));T1('SEC','Secant of an angle',rec(Math.cos));T1('CSC','Cosecant of an angle',rec(Math.sin));
+  T1('COTH','Hyperbolic cotangent',rec(Math.tanh));T1('SECH','Hyperbolic secant',rec(Math.cosh));T1('CSCH','Hyperbolic cosecant',rec(Math.sinh));
+  T1('ACOT','Angle whose cotangent this is',x=>Math.PI/2-Math.atan(x));T1('ACOTH','Inverse hyperbolic cotangent',x=>Math.abs(x)<=1?E_N():Math.atanh(1/x));
+  NF('Maths','ATAN2',2,2,'x, y','Angle of the point x, y in radians',(x,y)=>x===0&&y===0?E_D():Math.atan2(y,x));
+  T1('RADIANS','Turns degrees into radians',x=>x*Math.PI/180);T1('DEGREES','Turns radians into degrees',x=>x*180/Math.PI);
+  T1('SQRTPI','Square root of a number times π',x=>Math.sqrt(x*Math.PI));
+  T1('EVEN','Rounds away from zero to an even number',x=>Math.sign(x)*Math.ceil(snap15(Math.abs(x)/2))*2+0);
+  T1('ODD','Rounds away from zero to an odd number',x=>x===0?1:Math.sign(x)*(Math.ceil((snap15(Math.abs(x))-1)/2)*2+1));
+  const fact=n=>{n=Math.floor(n);if(n<0||n>170)return NaN;let r=1;for(let i=2;i<=n;i++)r*=i;return r;};
+  const comb=(n,k)=>{n=Math.trunc(n);k=Math.trunc(k);if(n<0||k<0||k>n)return NaN;k=Math.min(k,n-k);let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r<9e15?Math.round(r):r;};
+  T1('FACT','Factorial: 1 × 2 × 3 …',fact);
+  T1('FACTDOUBLE','Double factorial: every second number multiplied',n=>{n=Math.floor(n);if(n<-1)return NaN;let r=1;for(let i=n;i>1;i-=2)r*=i;return r;});
+  NF('Maths','COMBIN',2,2,'number, chosen','Ways to choose items, order ignored',comb);
+  NF('Maths','COMBINA',2,2,'number, chosen','Ways to choose items with repeats',(n,k)=>{n=Math.trunc(n);k=Math.trunc(k);return n===0&&k===0?1:comb(n+k-1,k);});
+  NF('Statistics','PERMUT',2,2,'number, chosen','Ways to arrange items, order matters',(n,k)=>{n=Math.trunc(n);k=Math.trunc(k);if(n<0||k<0||k>n)return NaN;let r=1;for(let i=0;i<k;i++)r*=n-i;return r;});
+  NF('Statistics','PERMUTATIONA',2,2,'number, chosen','Arrangements with repeats',(n,k)=>n<0||k<0?NaN:Math.pow(Math.trunc(n),Math.trunc(k)));
+  const gcd=(a,b)=>{while(b){const t=a%b;a=b;b=t;}return a;};
+  AF('Maths','GCD',1,-1,'number1, [number2], …','Greatest common divisor',n=>n.some(x=>x<0)?NaN:n.map(Math.trunc).reduce(gcd,0));
+  AF('Maths','LCM',1,-1,'number1, [number2], …','Least common multiple',n=>n.some(x=>x<0)?NaN:n.map(Math.trunc).reduce((a,b)=>a&&b?a/gcd(a,b)*b:0,1));
+  AF('Maths','MULTINOMIAL',1,-1,'number1, [number2], …','Factorial of the sum over the product of factorials',n=>{let r=1,t=0;for(let x of n){x=Math.trunc(x);if(x<0)return NaN;t+=x;r*=comb(t,x);}return Math.round(r);});
+  NF('Maths','QUOTIENT',2,2,'number, divisor','Whole part of a division',(x,y)=>y===0?E_D():Math.trunc(x/y));
+  const ceilM=(x,s)=>s===0?0:Math.ceil(snap15(x/s))*s+0,floorM=(x,s)=>s===0?0:Math.floor(snap15(x/s))*s+0;
+  NF('Maths','CEILING.MATH',1,3,'number, [significance], [mode]','Rounds up to a multiple (mode 1: away from zero)',(x,s,m)=>{s=Math.abs(s);return x<0&&m?-ceilM(-x,s):ceilM(x,s);},[0,1,0]);
+  NF('Maths','FLOOR.MATH',1,3,'number, [significance], [mode]','Rounds down to a multiple (mode 1: towards zero)',(x,s,m)=>{s=Math.abs(s);return x<0&&m?-floorM(-x,s):floorM(x,s);},[0,1,0]);
+  NF('Maths','CEILING.PRECISE',1,2,'number, [significance]','Rounds up to a multiple, sign ignored',(x,s)=>ceilM(x,Math.abs(s)),[0,1]);alias('ISO.CEILING','CEILING.PRECISE');
+  NF('Maths','FLOOR.PRECISE',1,2,'number, [significance]','Rounds down to a multiple, sign ignored',(x,s)=>floorM(x,Math.abs(s)),[0,1]);
+  const RN=[['M',1000],['CM',900],['D',500],['CD',400],['C',100],['XC',90],['L',50],['XL',40],['X',10],['IX',9],['V',5],['IV',4],['I',1]];
+  NF('Maths','ROMAN',1,2,'number, [form]','Roman numerals (classic form)',x=>{x=Math.trunc(x);if(x<0||x>3999)return E_V();let s='';for(const [t,v] of RN)while(x>=v){s+=t;x-=v;}return s;});
+  TF('Maths','ARABIC',1,1,'text','Roman numerals as a number',t=>{let s=str(t).trim().toUpperCase(),g=1;if(s[0]==='-'){g=-1;s=s.slice(1);}if(!/^[MDCLXVI]*$/.test(s))return E_V();const V={M:1000,D:500,C:100,L:50,X:10,V:5,I:1};let r=0;for(let i=0;i<s.length;i++)r+=V[s[i]]<(V[s[i+1]]||0)?-V[s[i]]:V[s[i]];return g*r;});
+  NF('Maths','BASE',2,3,'number, base, [min_length]','A number written in another base',(x,b,l)=>x<0||b<2||b>36?E_N():Math.trunc(x).toString(Math.trunc(b)).toUpperCase().padStart(l,'0'));
+  TF('Maths','DECIMAL',2,2,'text, base','Reads a number written in another base',(t,b)=>{b=num(b);if(isErr(b))return b;const s=str(t).trim().toLowerCase();let r=0;for(const ch of s){const d=parseInt(ch,36);if(!(d<b))return E_N();r=r*b+d;}return r;});
+  def('Maths','SERIESSUM',4,4,'x, first_power, step, coefficients','Sum of a power series',a=>{const x=N(a[0]),n=N(a[1]),m=N(a[2]);const e=firstErr([x,n,m]);if(e)return e;return fix(sum(onlyNums(cells(a[3])).map((c,i)=>c*Math.pow(x,n+i*m))));});
+  const pairs=(a,f)=>{const x=cells(a[0]),y=cells(a[1]);if(x.length!==y.length)return E_A();const e=firstErr(x.concat(y));if(e)return e;const p=[];x.forEach((v,i)=>{if(typeof v==='number'&&typeof y[i]==='number')p.push([v,y[i]]);});return fix(f(p));};
+  const PF=(cat,n,d,f)=>def(cat,n,2,2,'array1, array2',d,a=>pairs(a,f));
+  PF('Maths','SUMX2MY2','Sum of the differences of squares',p=>sum(p.map(([x,y])=>x*x-y*y)));PF('Maths','SUMX2PY2','Sum of the sums of squares',p=>sum(p.map(([x,y])=>x*x+y*y)));PF('Maths','SUMXMY2','Sum of the squares of the differences',p=>sum(p.map(([x,y])=>(x-y)*(x-y))));
+  const nm=x=>{const m=asM(x).m;for(const r of m)for(const v of r){if(isErr(v))return v;if(typeof v!=='number')return E_V();}return m.map(r=>[...r]);};
+  function gauss(A,B){const n=A.length;let det=1;A=A.map(r=>[...r]);B=B.map(r=>[...r]);
+    for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;if(Math.abs(A[p][i])<1e-300)return{det:0,X:null};
+      if(p!==i){[A[p],A[i]]=[A[i],A[p]];[B[p],B[i]]=[B[i],B[p]];det=-det;}det*=A[i][i];
+      for(let r=0;r<n;r++){if(r===i)continue;const f=A[r][i]/A[i][i];if(!f)continue;for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];for(let c=0;c<B[0].length;c++)B[r][c]-=f*B[i][c];}}
+    return{det,X:B.map((r,i)=>r.map(v=>v/A[i][i]))};}
+  const ident=n=>range(n,i=>range(n,j=>i===j?1:0));
+  def('Maths','MDETERM',1,1,'array','Determinant of a square matrix',a=>{const m=nm(a[0]);if(isErr(m))return m;if(m.length!==m[0].length)return E_V();return snap15(gauss(m,ident(m.length)).det);});
+  ADEF('Maths','MINVERSE',1,1,'array','Inverse of a square matrix',a=>{const m=nm(a[0]);if(isErr(m))return m;if(m.length!==m[0].length)return E_V();const g=gauss(m,ident(m.length));return g.X?M(g.X):E_N();});
+  ADEF('Maths','MMULT',2,2,'array1, array2','Matrix product',a=>{const x=nm(a[0]),y=nm(a[1]);if(isErr(x))return x;if(isErr(y))return y;if(x[0].length!==y.length)return E_V();return M(x.map(r=>y[0].map((_,j)=>sum(r.map((v,k)=>v*y[k][j])))));});
+  ADEF('Maths','MUNIT',1,1,'size','The unit matrix',a=>{const n=N(a[0]);return isErr(n)?n:n<1||n>500?E_V():M(ident(Math.trunc(n)));});
+  const big=(r,c)=>r<1||c<1?ERR('#CALC!'):r*c>30000?E_V():null;
+  ADEF('Maths','SEQUENCE',1,4,'rows, [columns], [start], [step]','A list of numbers in order',a=>{const r=N(a[0],1),c=N(a[1],1),s=N(a[2],1),d=N(a[3],1);const e=firstErr([r,c,s,d])||big(r,c);if(e)return e;const C=Math.trunc(c);return M(range(Math.trunc(r),i=>range(C,j=>s+(i*C+j)*d)));});
+  ADEF('Maths','RANDARRAY',0,5,'[rows], [columns], [min], [max], [whole]','A block of random numbers',a=>{const r=N(a[0],1),c=N(a[1],1),lo=N(a[2],0),hi=N(a[3],1),w=N(a[4],0);const e=firstErr([r,c,lo,hi,w])||big(r,c);if(e)return e;if(lo>hi)return E_V();return M(range(Math.trunc(r),()=>range(Math.trunc(c),()=>w?Math.floor(Math.random()*(hi-lo+1))+lo:Math.random()*(hi-lo)+lo)));});
+  /* ── statistics: summaries ── */
+  const pct=(s,p)=>{const k=p*(s.length-1),i=Math.floor(k);return i+1<s.length?s[i]+(k-i)*(s[i+1]-s[i]):s[i];};
+  const pctX=(s,p)=>{const k=p*(s.length+1);if(k<1||k>s.length)return NaN;const i=Math.floor(k);return i<s.length?s[i-1]+(k-i)*(s[i]-s[i-1]):s[i-1];};
+  const KF=(n,sig,d,f)=>def('Statistics',n,2,2,sig,d,a=>{const c=cells(a[0]),e=firstErr(c);if(e)return e;const s=asc(onlyNums(c)),k=N(a[1]);return isErr(k)?k:s.length?fix(f(s,k)):E_N();});
+  KF('PERCENTILE','array, k','Value below which a share k (0–1) falls',(s,k)=>k<0||k>1?NaN:pct(s,k));alias('PERCENTILE.INC','PERCENTILE');KF('PERCENTILE.EXC','array, k','Percentile, ends excluded',(s,k)=>pctX(s,k));
+  KF('QUARTILE','array, quarter','Quartile (0 = min, 2 = median, 4 = max)',(s,k)=>k<0||k>4?NaN:pct(s,Math.trunc(k)/4));alias('QUARTILE.INC','QUARTILE');KF('QUARTILE.EXC','array, quarter','Quartile, ends excluded',(s,k)=>pctX(s,Math.trunc(k)/4));
+  KF('TRIMMEAN','array, share','Average without the extreme values',(s,p)=>{if(p<0||p>=1)return NaN;const k=Math.floor(snap15(s.length*p/2));return mean(s.slice(k,s.length-k));});
+  const prank=x=>a=>{const s=asc(onlyNums(cells(a[0]))),v=N(a[1]),d=N(a[2],3);const e=firstErr([v,d]);if(e)return e;if(!s.length)return E_N();if(v<s[0]||v>s[s.length-1])return E_A();
+    let i=s.filter(y=>y<v).length;if(s[i]!==v){const lo=s[i-1],hi=s[i];i=i-1+(v-lo)/(hi-lo);}const r=x?(i+1)/(s.length+1):s.length===1?1:i/(s.length-1),p=Math.pow(10,Math.trunc(d));return Math.floor(snap15(r*p))/p;};
+  def('Statistics','PERCENTRANK',2,3,'array, value, [digits]','Rank of a value as a share',prank(false));alias('PERCENTRANK.INC','PERCENTRANK');def('Statistics','PERCENTRANK.EXC',2,3,'array, value, [digits]','Rank as a share, ends excluded',prank(true));
+  def('Statistics','RANK.AVG',2,3,'number, range, [ascending]','Position in a list; ties share the average',a=>{const x=N(a[0]),n=onlyNums(cells(a[1])),o=N(a[2],0);if(isErr(x))return x;const t=n.filter(v=>v===x).length;return t?1+n.filter(v=>o?v<x:v>x).length+(t-1)/2:E_A();});
+  AF('Statistics','AVEDEV',1,-1,'number1, …','Average distance from the mean',n=>{if(!n.length)return NaN;const m=mean(n);return mean(n.map(x=>Math.abs(x-m)));});
+  const dsq=n=>{const m=mean(n);return sum(n.map(x=>(x-m)*(x-m)));};
+  AF('Statistics','DEVSQ',1,-1,'number1, …','Sum of squared distances from the mean',n=>n.length?dsq(n):NaN);
+  AF('Statistics','GEOMEAN',1,-1,'number1, …','Geometric mean',n=>!n.length||n.some(x=>x<=0)?NaN:Math.exp(mean(n.map(Math.log))));
+  AF('Statistics','HARMEAN',1,-1,'number1, …','Harmonic mean',n=>!n.length||n.some(x=>x<=0)?NaN:1/mean(n.map(x=>1/x)));
+  AF('Statistics','SKEW',1,-1,'number1, …','How lopsided the numbers are (sample)',n=>{const k=n.length;if(k<3)return E_D();const m=mean(n),s=Math.sqrt(dsq(n)/(k-1));return s?k/((k-1)*(k-2))*sum(n.map(x=>Math.pow((x-m)/s,3))):E_D();});
+  AF('Statistics','SKEW.P',1,-1,'number1, …','How lopsided the numbers are (population)',n=>{const k=n.length;if(k<3)return E_D();const m=mean(n),s=Math.sqrt(dsq(n)/k);return s?mean(n.map(x=>Math.pow((x-m)/s,3))):E_D();});
+  AF('Statistics','KURT',1,-1,'number1, …','How heavy the tails are',n=>{const k=n.length;if(k<4)return E_D();const m=mean(n),s=Math.sqrt(dsq(n)/(k-1));return s?k*(k+1)/((k-1)*(k-2)*(k-3))*sum(n.map(x=>Math.pow((x-m)/s,4)))-3*(k-1)*(k-1)/((k-2)*(k-3)):E_D();});
+  const aNums=a=>{const o=[];for(const {v,rng} of flat(a)){if(isErr(v))return v;if(v===null)continue;if(typeof v==='number')o.push(v);else if(typeof v==='boolean')o.push(+v);else if(rng)o.push(0);else{const x=num(v);if(isErr(x))return x;o.push(x);}}return o;};
+  const A2=(n,d,f)=>def('Statistics',n,1,-1,'value1, [value2], …',d,a=>{const x=aNums(a);return isErr(x)?x:fix(f(x));});
+  A2('AVERAGEA','Average, counting text as 0 and TRUE as 1',n=>n.length?mean(n):E_D());A2('MAXA','Largest, counting text as 0 and TRUE as 1',n=>n.length?Math.max(...n):0);A2('MINA','Smallest, counting text as 0 and TRUE as 1',n=>n.length?Math.min(...n):0);
+  A2('VARA','Sample variance, counting text as 0',n=>variance(n,true));A2('VARPA','Population variance, counting text as 0',n=>variance(n,false));
+  const rt=v=>isErr(v)?v:Math.sqrt(v);A2('STDEVA','Sample standard deviation, counting text as 0',n=>rt(variance(n,true)));A2('STDEVPA','Population standard deviation, counting text as 0',n=>rt(variance(n,false)));
+  alias('STDEV.S','STDEV');alias('STDEV.P','STDEVP');alias('VAR.S','VAR');alias('VAR.P','VARP');alias('MODE.SNGL','MODE');alias('RANK.EQ','RANK');
+  ADEF('Statistics','MODE.MULT',1,-1,'number1, …','Every most frequent number',a=>{const n=nums(a);if(isErr(n))return n;const f=new Map();n.forEach(x=>f.set(x,(f.get(x)||0)+1));const b=Math.max(0,...f.values());return b<2?E_A():M([...f].filter(e=>e[1]===b).map(e=>[e[0]]));});
+  ADEF('Statistics','FREQUENCY',2,2,'data, bins','How many numbers fall in each bin',a=>{const d=onlyNums(cells(a[0])),b=onlyNums(cells(a[1]));const s=asc(b),c=new Map();let prev=-Infinity;s.forEach(x=>{if(!c.has(x)){const p=prev;c.set(x,d.filter(v=>v>p&&v<=x).length);prev=x;}});const seen=new Set();return M(b.map(x=>{if(seen.has(x))return[0];seen.add(x);return[c.get(x)];}).concat([[d.filter(v=>v>prev).length]]));});
+  NF('Statistics','STANDARDIZE',3,3,'x, mean, standard_dev','How many deviations from the mean',(x,m,s)=>s<=0?NaN:(x-m)/s);
+  NF('Statistics','FISHER',1,1,'x','Fisher transformation',x=>Math.abs(x)>=1?NaN:Math.atanh(x));NF('Statistics','FISHERINV',1,1,'y','Inverse Fisher transformation',Math.tanh);
+  /* ── statistics: pairs and lines ── */
+  const PQ=p=>{const x=p.map(e=>e[0]),y=p.map(e=>e[1]),mx=mean(x),my=mean(y);return{n:p.length,mx,my,xy:sum(p.map(e=>(e[0]-mx)*(e[1]-my))),xx:dsq(x),yy:dsq(y)};};
+  const cor=p=>{if(p.length<2)return E_D();const q=PQ(p),d=Math.sqrt(q.xx*q.yy);return d?q.xy/d:E_D();};
+  PF('Statistics','CORREL','Correlation of two lists (-1 to 1)',cor);alias('PEARSON','CORREL');PF('Statistics','RSQ','Correlation squared',p=>{const c=cor(p);return isErr(c)?c:c*c;});
+  PF('Statistics','COVARIANCE.P','Covariance of a population',p=>p.length?PQ(p).xy/p.length:E_D());alias('COVAR','COVARIANCE.P');PF('Statistics','COVARIANCE.S','Covariance of a sample',p=>p.length>1?PQ(p).xy/(p.length-1):E_D());
+  const LF=(n,d,f)=>def('Statistics',n,2,2,'known_ys, known_xs',d,a=>pairs([a[1],a[0]],p=>{if(p.length<2)return E_D();const q=PQ(p);return q.xx?f(q):E_D();}));
+  LF('SLOPE','Slope of the best straight line',q=>q.xy/q.xx);LF('INTERCEPT','Where the best line crosses the y axis',q=>q.my-q.xy/q.xx*q.mx);LF('STEYX','Typical error of the best line',q=>q.n<3?E_D():Math.sqrt((q.yy-q.xy*q.xy/q.xx)/(q.n-2)));
+  def('Statistics','FORECAST',3,3,'x, known_ys, known_xs','Predicts a value on the best straight line',a=>{const x=N(a[0]);return isErr(x)?x:pairs([a[2],a[1]],p=>{const q=PQ(p);return q.xx?q.my+q.xy/q.xx*(x-q.mx):E_D();});});alias('FORECAST.LINEAR','FORECAST');
+  function fitPrep(a,log){const Y=nm(a[0]);if(isErr(Y))return Y;let y=[].concat(...Y);if(log){if(y.some(v=>v<=0))return E_N();y=y.map(Math.log);}const n=y.length;let X;
+    if(has(a,1)){const x=nm(a[1]);if(isErr(x))return x;if(x.length*x[0].length===n)X=[].concat(...x).map(v=>[v]);else if(Y[0].length===1&&x.length===n)X=x;else if(Y.length===1&&x[0].length===n)X=x[0].map((_,j)=>x.map(r=>r[j]));else return ERR('#REF!');}else X=range(n,i=>[i+1]);return{X,y};}
+  function fit(X,y,c){const n=y.length,k=X[0].length,mx=c?range(k,j=>mean(X.map(r=>r[j]))):range(k,()=>0),my=c?mean(y):0;const Z=X.map(r=>r.map((v,j)=>v-mx[j])),w=y.map(v=>v-my);
+    const A=range(k,i=>range(k,j=>sum(Z.map(r=>r[i]*r[j])))),B=range(k,i=>[sum(Z.map((r,t)=>r[i]*w[t]))]);const inv=gauss(A,ident(k)).X;if(!inv)return null;const b=inv.map(r=>sum(r.map((v,j)=>v*B[j][0])));
+    const b0=my-sum(b.map((v,j)=>v*mx[j])),res=sum(Z.map((r,t)=>Math.pow(w[t]-sum(r.map((v,j)=>v*b[j])),2))),tot=sum(w.map(v=>v*v)),df=n-k-(c?1:0),s2=df>0?res/df:NaN;
+    return{b,b0,res,tot,df,s2,se:inv.map((r,i)=>Math.sqrt(s2*r[i])),se0:c?Math.sqrt(s2*(1/n+sum(range(k,i=>sum(range(k,j=>mx[i]*inv[i][j]*mx[j])))))):NaN};}
+  const linest=log=>a=>{const p=fitPrep(a,log);if(isErr(p))return p;const c=has(a,2)?bool(sc(a[2])):true,st=has(a,3)?bool(sc(a[3])):false;const f=fit(p.X,p.y,c);if(!f)return E_N();const g=log?Math.exp:(x=>x);
+    const top=[...f.b].reverse().map(g).concat([c?g(f.b0):log?1:0]);if(!st)return M([top]);const pad=(x,y)=>[x,y].concat(range(top.length-2,()=>E_A())).slice(0,top.length);const v=x=>isFinite(x)?x:E_A(),k=f.b.length,reg=f.tot-f.res;
+    return M([top,[...f.se].reverse().map(v).concat([v(f.se0)]),pad(1-f.res/f.tot,v(Math.sqrt(f.s2))),pad(f.s2?reg/k/f.s2:E_N(),f.df),pad(reg,f.res)]);};
+  ADEF('Statistics','LINEST',1,4,'known_ys, [known_xs], [const], [stats]','Best straight line: slope, then intercept',linest(false));ADEF('Statistics','LOGEST',1,4,'known_ys, [known_xs], [const], [stats]','Best exponential curve',linest(true));
+  const trend=log=>a=>{const p=fitPrep(a,log);if(isErr(p))return p;const f=fit(p.X,p.y,has(a,3)?bool(sc(a[3])):true);if(!f)return E_N();const g=log?Math.exp:(x=>x),pr=r=>g(f.b0+sum(r.map((v,j)=>v*f.b[j])));
+    if(has(a,2)){const z=nm(a[2]);if(isErr(z))return z;if(f.b.length===1)return M(z.map(r=>r.map(v=>pr([v]))));if(z[0].length===f.b.length)return M(z.map(r=>[pr(r)]));return ERR('#REF!');}
+    const o=p.X.map(pr),Y=asM(a[0]).m;return M(Y.length===1?[o]:o.map(v=>[v]));};
+  ADEF('Statistics','TREND',1,4,'known_ys, [known_xs], [new_xs], [const]','Values along the best straight line',trend(false));ADEF('Statistics','GROWTH',1,4,'known_ys, [known_xs], [new_xs], [const]','Values along the best exponential curve',trend(true));
+  def('Statistics','PROB',3,4,'values, chances, lower, [upper]','Chance that a value lies between two limits',a=>{const lo=N(a[2]),hi=has(a,3)?N(a[3]):lo;const e=firstErr([lo,hi]);if(e)return e;return pairs(a,p=>Math.abs(sum(p.map(x=>x[1]))-1)>1e-9?NaN:sum(p.filter(x=>x[0]>=lo&&x[0]<=hi).map(x=>x[1])));});
+  /* ── statistics: distributions (incomplete gamma / beta; inverses by bisection) ── */
+  function lgam(x){if(x<0.5)return Math.log(Math.PI/Math.abs(Math.sin(Math.PI*x)))-lgam(1-x);x-=1;const g=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];let s=g[0];for(let i=1;i<9;i++)s+=g[i]/(x+i);const t=x+7.5;return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(s);}
+  const gam=x=>Number.isInteger(x)?(x<=0?NaN:fact(x-1)):(x<0.5?Math.PI/(Math.sin(Math.PI*x)*gam(1-x)):Math.exp(lgam(x)));
+  function gq(a,x){if(x<=0)return[0,1];const l=Math.exp(-x+a*Math.log(x)-lgam(a));if(x<a+1){let s=1/a,t=s;for(let n=1;n<5000;n++){t*=x/(a+n);s+=t;if(t<s*1e-17)break;}const p=s*l;return[p,1-p];}
+    let b=x+1-a,c=1e300,d=1/b,h=d;for(let i=1;i<5000;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const q=d*c;h*=q;if(Math.abs(q-1)<1e-16)break;}const q=h*l;return[1-q,q];}
+  function bcf(a,b,x){let c=1,d=1-(a+b)*x/(a+1);if(Math.abs(d)<1e-300)d=1e-300;d=1/d;let h=d;for(let m=1;m<5000;m++){const m2=2*m;let q=m*(b-m)*x/((a+m2-1)*(a+m2));d=1+q*d;if(Math.abs(d)<1e-300)d=1e-300;c=1+q/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;h*=d*c;q=-(a+m)*(a+b+m)*x/((a+m2)*(a+m2+1));d=1+q*d;if(Math.abs(d)<1e-300)d=1e-300;c=1+q/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const e=d*c;h*=e;if(Math.abs(e-1)<1e-16)break;}return h;}
+  function ib(a,b,x){if(x<=0)return 0;if(x>=1)return 1;const l=Math.exp(lgam(a+b)-lgam(a)-lgam(b)+a*Math.log(x)+b*Math.log1p(-x));return x<(a+1)/(a+b+2)?l*bcf(a,b,x)/a:1-l*bcf(b,a,1-x)/b;}
+  const erfc=x=>{const q=gq(0.5,x*x);return x>=0?q[1]:1+q[0];},erf=x=>{const q=gq(0.5,x*x);return x>=0?q[0]:-q[0];};
+  const nc=z=>0.5*erfc(-z/Math.SQRT2),nd=z=>Math.exp(-z*z/2)/Math.sqrt(2*Math.PI);
+  function inv(f,p,lo,hi){while(isFinite(hi)&&f(hi)<p&&hi<1e300)hi*=2;for(let i=0;i<1100;i++){const m=(lo+hi)/2;if(m===lo||m===hi)break;if(f(m)<p)lo=m;else hi=m;}return(lo+hi)/2;}
+  const ni=p=>p<=0||p>=1?NaN:p===0.5?0:p>0.5?-ni(1-p):-inv(z=>-nc(-z),-p,0,40);
+  const tc=(t,v)=>{const x=ib(v/2,0.5,v/(v+t*t))/2;return t>0?1-x:x;},t2=(t,v)=>ib(v/2,0.5,v/(v+t*t)),t2i=(p,v)=>p<=0||p>1?NaN:inv(t=>-t2(t,v),-p,0,1);
+  const fr=(x,a,b)=>x<=0?1:ib(b/2,a/2,b/(b+a*x)),fc=(x,a,b)=>x<=0?0:ib(a/2,b/2,a*x/(a*x+b));
+  const SF=(n,min,max,sig,d,f,dv)=>NF('Statistics',n,min,max,sig,d,f,dv);
+  SF('NORM.DIST',4,4,'x, mean, standard_dev, cumulative','Normal distribution',(x,m,s,c)=>s<=0?NaN:c?nc((x-m)/s):nd((x-m)/s)/s);alias('NORMDIST','NORM.DIST');
+  SF('NORM.INV',3,3,'probability, mean, standard_dev','Value at a chance on a normal curve',(p,m,s)=>s<=0?NaN:m+s*ni(p));alias('NORMINV','NORM.INV');
+  SF('NORM.S.DIST',1,2,'z, cumulative','Standard normal distribution',(z,c)=>c?nc(z):nd(z),[0,1]);SF('NORMSDIST',1,1,'z','Standard normal distribution',nc);SF('NORM.S.INV',1,1,'probability','Inverse of the standard normal curve',ni);alias('NORMSINV','NORM.S.INV');
+  SF('PHI',1,1,'x','Height of the standard normal curve',nd);SF('GAUSS',1,1,'z','Chance of falling between the mean and z deviations',z=>nc(z)-0.5);
+  SF('GAMMA',1,1,'x','The gamma function',gam);SF('GAMMALN',1,1,'x','Natural log of the gamma function',x=>x<=0?NaN:lgam(x));alias('GAMMALN.PRECISE','GAMMALN');
+  SF('T.DIST',3,3,'x, deg_freedom, cumulative','Student’s t distribution',(x,v,c)=>{v=Math.trunc(v);return v<1?NaN:c?tc(x,v):Math.exp(lgam((v+1)/2)-lgam(v/2))/Math.sqrt(v*Math.PI)*Math.pow(1+x*x/v,-(v+1)/2);});
+  SF('T.DIST.2T',2,2,'x, deg_freedom','t distribution, both tails',(x,v)=>x<0||v<1?NaN:t2(x,Math.trunc(v)));SF('T.DIST.RT',2,2,'x, deg_freedom','t distribution, right tail',(x,v)=>v<1?NaN:tc(-x,Math.trunc(v)));
+  SF('TDIST',3,3,'x, deg_freedom, tails','t distribution (older name)',(x,v,t)=>x<0||v<1||(t!==1&&t!==2)?NaN:t2(x,Math.trunc(v))*t/2);
+  SF('T.INV',2,2,'probability, deg_freedom','Inverse of the t distribution',(p,v)=>p<=0||p>=1||v<1?NaN:p===0.5?0:p<0.5?-t2i(2*p,Math.trunc(v)):t2i(2*(1-p),Math.trunc(v)));SF('T.INV.2T',2,2,'probability, deg_freedom','Inverse of the t distribution, both tails',(p,v)=>v<1?NaN:p===1?0:t2i(p,Math.trunc(v)));alias('TINV','T.INV.2T');
+  SF('F.DIST',4,4,'x, deg1, deg2, cumulative','F distribution',(x,a,b,c)=>x<0||a<1||b<1?NaN:c?fc(x,a,b):Math.exp(lgam((a+b)/2)-lgam(a/2)-lgam(b/2)+a/2*Math.log(a/b)+(a/2-1)*Math.log(x)-(a+b)/2*Math.log1p(a*x/b)));
+  SF('F.DIST.RT',3,3,'x, deg1, deg2','F distribution, right tail',(x,a,b)=>x<0||a<1||b<1?NaN:fr(x,a,b));alias('FDIST','F.DIST.RT');SF('F.INV',3,3,'probability, deg1, deg2','Inverse of the F distribution',(p,a,b)=>p<0||p>=1||a<1||b<1?NaN:inv(x=>fc(x,a,b),p,0,1));
+  SF('F.INV.RT',3,3,'probability, deg1, deg2','Inverse of the F distribution, right tail',(p,a,b)=>p<=0||p>1||a<1||b<1?NaN:inv(x=>-fr(x,a,b),-p,0,1));alias('FINV','F.INV.RT');
+  SF('CHISQ.DIST',3,3,'x, deg_freedom, cumulative','Chi-squared distribution',(x,k,c)=>x<0||k<1?NaN:c?gq(k/2,x/2)[0]:Math.exp((k/2-1)*Math.log(x)-x/2-k/2*Math.LN2-lgam(k/2)));SF('CHISQ.DIST.RT',2,2,'x, deg_freedom','Chi-squared distribution, right tail',(x,k)=>x<0||k<1?NaN:gq(k/2,x/2)[1]);alias('CHIDIST','CHISQ.DIST.RT');
+  SF('CHISQ.INV',2,2,'probability, deg_freedom','Inverse chi-squared',(p,k)=>p<0||p>=1||k<1?NaN:inv(x=>gq(k/2,x/2)[0],p,0,1));SF('CHISQ.INV.RT',2,2,'probability, deg_freedom','Inverse chi-squared, right tail',(p,k)=>p<=0||p>1||k<1?NaN:inv(x=>-gq(k/2,x/2)[1],-p,0,1));alias('CHIINV','CHISQ.INV.RT');
+  SF('GAMMA.DIST',4,4,'x, alpha, beta, cumulative','Gamma distribution',(x,a,b,c)=>x<0||a<=0||b<=0?NaN:c?gq(a,x/b)[0]:Math.exp((a-1)*Math.log(x)-x/b-a*Math.log(b)-lgam(a)));alias('GAMMADIST','GAMMA.DIST');SF('GAMMA.INV',3,3,'probability, alpha, beta','Inverse gamma distribution',(p,a,b)=>p<0||p>=1||a<=0||b<=0?NaN:b*inv(x=>gq(a,x)[0],p,0,1));alias('GAMMAINV','GAMMA.INV');
+  SF('BETA.DIST',4,6,'x, alpha, beta, cumulative, [low], [high]','Beta distribution',(x,a,b,c,l,h)=>{const z=(x-l)/(h-l);return a<=0||b<=0||z<0||z>1?NaN:c?ib(a,b,z):Math.exp(lgam(a+b)-lgam(a)-lgam(b)+(a-1)*Math.log(z)+(b-1)*Math.log(1-z))/(h-l);},[0,0,0,1,0,1]);SF('BETADIST',3,5,'x, alpha, beta, [low], [high]','Beta distribution (older name)',(x,a,b,l,h)=>{const z=(x-l)/(h-l);return a<=0||b<=0||z<0||z>1?NaN:ib(a,b,z);},[0,0,0,0,1]);
+  SF('BETA.INV',3,5,'probability, alpha, beta, [low], [high]','Inverse beta distribution',(p,a,b,l,h)=>{if(p<=0||p>=1||a<=0||b<=0)return NaN;let lo=0,hi=1;for(let i=0;i<200;i++){const m=(lo+hi)/2;if(ib(a,b,m)<p)lo=m;else hi=m;}return l+(h-l)*(lo+hi)/2;},[0,0,0,0,1]);alias('BETAINV','BETA.INV');
+  SF('EXPON.DIST',3,3,'x, lambda, cumulative','Exponential distribution',(x,l,c)=>x<0||l<=0?NaN:c?-Math.expm1(-l*x):l*Math.exp(-l*x));alias('EXPONDIST','EXPON.DIST');SF('WEIBULL.DIST',4,4,'x, alpha, beta, cumulative','Weibull distribution',(x,a,b,c)=>x<0||a<=0||b<=0?NaN:c?-Math.expm1(-Math.pow(x/b,a)):a/b*Math.pow(x/b,a-1)*Math.exp(-Math.pow(x/b,a)));alias('WEIBULL','WEIBULL.DIST');
+  SF('LOGNORM.DIST',4,4,'x, mean, standard_dev, cumulative','Log-normal distribution',(x,m,s,c)=>{if(x<=0||s<=0)return NaN;const z=(Math.log(x)-m)/s;return c?nc(z):nd(z)/(x*s);});SF('LOGNORMDIST',3,3,'x, mean, standard_dev','Log-normal distribution (older name)',(x,m,s)=>x<=0||s<=0?NaN:nc((Math.log(x)-m)/s));SF('LOGNORM.INV',3,3,'probability, mean, standard_dev','Inverse log-normal distribution',(p,m,s)=>s<=0?NaN:Math.exp(m+s*ni(p)));alias('LOGINV','LOGNORM.INV');
+  const pois=(k,m)=>m===0?(k===0?1:0):Math.exp(k*Math.log(m)-m-lgam(k+1));SF('POISSON.DIST',3,3,'x, mean, cumulative','Poisson distribution',(k,m,c)=>{k=Math.trunc(k);return k<0||m<0?NaN:c?gq(k+1,m)[1]:pois(k,m);});alias('POISSON','POISSON.DIST');
+  const bpm=(k,n,p)=>k<0||k>n?0:p===0?+(k===0):p===1?+(k===n):n<1000?comb(n,k)*Math.pow(p,k)*Math.pow(1-p,n-k):Math.exp(lgam(n+1)-lgam(k+1)-lgam(n-k+1)+k*Math.log(p)+(n-k)*Math.log1p(-p)),bcdf=(k,n,p)=>k>=n?1:k<0?0:1-ib(k+1,n-k,p);
+  SF('BINOM.DIST',4,4,'successes, trials, probability, cumulative','Binomial distribution',(k,n,p,c)=>{k=Math.trunc(k);n=Math.trunc(n);return k<0||k>n||p<0||p>1?NaN:c?bcdf(k,n,p):bpm(k,n,p);});alias('BINOMDIST','BINOM.DIST');
+  SF('BINOM.DIST.RANGE',3,4,'trials, probability, from, [to]','Chance of a number of successes in a range',(n,p,a,b)=>{n=Math.trunc(n);a=Math.trunc(a);b=b===-1?a:Math.trunc(b);return p<0||p>1||a<0||b<a||b>n?NaN:bcdf(b,n,p)-bcdf(a-1,n,p);},[0,0,0,-1]);
+  SF('BINOM.INV',3,3,'trials, probability, alpha','Smallest number of successes reaching a chance',(n,p,a)=>{n=Math.trunc(n);if(n<0||p<0||p>1||a<0||a>1)return NaN;let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;if(bcdf(m,n,p)>=a)hi=m;else lo=m+1;}return lo;});alias('CRITBINOM','BINOM.INV');
+  SF('NEGBINOM.DIST',4,4,'failures, successes, probability, cumulative','Negative binomial distribution',(f,s,p,c)=>f<0||s<1||p<=0||p>1?NaN:c?ib(s,Math.trunc(f)+1,p):comb(f+s-1,s-1)*Math.pow(p,s)*Math.pow(1-p,f));SF('NEGBINOMDIST',3,3,'failures, successes, probability','Negative binomial (older name)',(f,s,p)=>f<0||s<1||p<=0||p>1?NaN:comb(f+s-1,s-1)*Math.pow(p,s)*Math.pow(1-p,f));
+  const hyp=(k,n,m,t)=>k<0||k>m||k>n||n-k>t-m?0:Math.exp(lgam(m+1)-lgam(k+1)-lgam(m-k+1)+lgam(t-m+1)-lgam(n-k+1)-lgam(t-m-n+k+1)-lgam(t+1)+lgam(n+1)+lgam(t-n+1));
+  SF('HYPGEOM.DIST',5,5,'sample_hits, sample_size, hits, population, cumulative','Hypergeometric distribution',(k,n,m,t,c)=>k<0||n>t||m>t||k>n?NaN:c?sum(range(Math.trunc(k)+1,i=>hyp(i,n,m,t))):hyp(k,n,m,t));SF('HYPGEOMDIST',4,4,'sample_hits, sample_size, hits, population','Hypergeometric distribution (older name)',(k,n,m,t)=>k<0||n>t||m>t||k>n?NaN:hyp(k,n,m,t));
+  SF('CONFIDENCE.NORM',3,3,'alpha, standard_dev, size','Half-width of a confidence interval',(a,s,n)=>a<=0||a>=1||s<=0||n<1?NaN:-ni(a/2)*s/Math.sqrt(Math.trunc(n)));alias('CONFIDENCE','CONFIDENCE.NORM');SF('CONFIDENCE.T',3,3,'alpha, standard_dev, size','Confidence interval using t',(a,s,n)=>n<2?E_D():a<=0||a>=1||s<=0?NaN:t2i(a,Math.trunc(n)-1)*s/Math.sqrt(Math.trunc(n)));
+  def('Statistics','T.TEST',4,4,'array1, array2, tails, type','Chance that two lists share a mean (type 1 paired, 2 equal, 3 unequal variance)',a=>{const x=onlyNums(cells(a[0])),y=onlyNums(cells(a[1])),t=N(a[2]),k=N(a[3]);const e=firstErr([t,k]);if(e)return e;if((t!==1&&t!==2)||k<1||k>3)return E_N();let T,v;
+    if(k===1)return pairs(a,p=>{const d=p.map(q=>q[0]-q[1]);const s=variance(d,true);return isErr(s)?s:s===0?E_D():t2(Math.abs(mean(d)/Math.sqrt(s/d.length)),d.length-1)*t/2;});
+    const n=x.length,m=y.length;if(n<2||m<2)return E_D();const p=variance(x,true),q=variance(y,true);if(k===2){v=n+m-2;T=(mean(x)-mean(y))/Math.sqrt(((n-1)*p+(m-1)*q)/v*(1/n+1/m));}else{const A=p/n,B=q/m;v=(A+B)*(A+B)/(A*A/(n-1)+B*B/(m-1));T=(mean(x)-mean(y))/Math.sqrt(A+B);}return fix(t2(Math.abs(T),v)*t/2);});alias('TTEST','T.TEST');
+  def('Statistics','F.TEST',2,2,'array1, array2','Chance that two lists share a variance',a=>{const x=onlyNums(cells(a[0])),y=onlyNums(cells(a[1])),p=variance(x,true),q=variance(y,true);if(isErr(p))return p;if(isErr(q))return q;if(!p||!q)return E_D();const r=fr(p/q,x.length-1,y.length-1);return 2*Math.min(r,1-r);});alias('FTEST','F.TEST');
+  def('Statistics','Z.TEST',2,3,'array, x, [sigma]','One-tailed chance for a z test',a=>{const n=onlyNums(cells(a[0])),x=N(a[1]);if(isErr(x))return x;if(!n.length)return E_A();const s=has(a,2)?N(a[2]):rt(variance(n,true));if(isErr(s))return s;return fix(1-nc((mean(n)-x)/(s/Math.sqrt(n.length))));});alias('ZTEST','Z.TEST');
+  def('Statistics','CHISQ.TEST',2,2,'actual, expected','Chi-squared test of independence',a=>{const x=nm(a[0]),y=nm(a[1]);if(isErr(x))return x;if(isErr(y))return y;const r=x.length,c=x[0].length;if(y.length!==r||y[0].length!==c||r*c<2)return E_A();let s=0;for(let i=0;i<r;i++)for(let j=0;j<c;j++){if(!y[i][j])return E_D();s+=Math.pow(x[i][j]-y[i][j],2)/y[i][j];}return gq((r>1&&c>1?(r-1)*(c-1):r*c-1)/2,s/2)[1];});alias('CHITEST','CHISQ.TEST');
+  /* ── engineering ── */
+  const EF=(n,min,max,sig,d,f,dv)=>NF('Engineering',n,min,max,sig,d,f,dv),BASES={BIN:[2,10],OCT:[8,10],HEX:[16,10]};
+  const fromB=(t,k)=>{const [b,w]=BASES[k];const s=str(t).trim().toLowerCase();if(s.length>w||(s&&![...s].every(ch=>parseInt(ch,36)<b)))return E_N();const v=s?parseInt(s,b):0,full=Math.pow(b,w);return v>=full/2?v-full:v;};
+  const toB=(v,k,p)=>{const [b,w]=BASES[k];v=Math.trunc(v);const full=Math.pow(b,w);if(v<-full/2||v>=full/2)return E_N();if(v<0)return(v+full).toString(b).toUpperCase();const s=v.toString(b).toUpperCase();if(p===undefined||p===null)return s;p=num(p);if(isErr(p))return p;p=Math.trunc(p);return p<s.length||p>10?E_N():s.padStart(p,'0');};
+  const BN={BIN:'binary',OCT:'octal',HEX:'hexadecimal'};
+  for(const k of['BIN','OCT','HEX']){TF('Engineering',k+'2DEC',1,1,'number',BN[k]+' to decimal',t=>fromB(t,k));TF('Engineering','DEC2'+k,1,2,'number, [places]','Decimal to '+BN[k],(t,p)=>{const v=num(t);return isErr(v)?v:toB(v,k,p);});for(const j of['BIN','OCT','HEX'])if(j!==k)TF('Engineering',k+'2'+j,1,2,'number, [places]',BN[k]+' to '+BN[j],(t,p)=>{const v=fromB(t,k);return isErr(v)?v:toB(v,j,p);});}
+  const bit=(n,d,f)=>EF(n,2,2,'number1, number2',d,(x,y)=>{if(x<0||y<0||x>=281474976710656||y>=281474976710656||x%1||y%1)return NaN;return Number(f(BigInt(x),BigInt(y)));});bit('BITAND','Bitwise and',(x,y)=>x&y);bit('BITOR','Bitwise or',(x,y)=>x|y);bit('BITXOR','Bitwise exclusive or',(x,y)=>x^y);
+  const shft=(x,s)=>{if(x<0||x%1||Math.abs(s)>53)return NaN;const r=Math.floor(x*Math.pow(2,Math.trunc(s)));return r>=281474976710656?NaN:r;};EF('BITLSHIFT',2,2,'number, shift','Shifts bits left',shft);EF('BITRSHIFT',2,2,'number, shift','Shifts bits right',(x,s)=>shft(x,-s));
+  EF('DELTA',1,2,'number1, [number2]','1 if the two numbers are equal',(x,y)=>+(x===y));EF('GESTEP',1,2,'number, [step]','1 if the number is at least the step',(x,y)=>+(x>=y));
+  EF('ERF',1,2,'lower, [upper]','Error function',(x,y)=>y===null?erf(x):erf(y)-erf(x),[0,null]);
+  FN.ERF.fn=a=>{const x=N(a[0]),y=has(a,1)?N(a[1]):null;const e=firstErr([x,y]);return e||(y===null?erf(x):erf(y)-erf(x));};EF('ERF.PRECISE',1,1,'x','Error function',erf);EF('ERFC',1,1,'x','Complementary error function',erfc);alias('ERFC.PRECISE','ERFC');
+  const integ=(f,a,b,n)=>{const h=(b-a)/n;let s=f(a)+f(b);for(let i=1;i<n;i++)s+=f(a+i*h)*(i%2?4:2);return s*h/3;},PI=Math.PI;
+  EF('BESSELJ',2,2,'x, n','Bessel function Jn(x)',(x,n)=>{n=Math.trunc(n);return n<0?NaN:integ(t=>Math.cos(n*t-x*Math.sin(t)),0,PI,2000)/PI;});EF('BESSELI',2,2,'x, n','Modified Bessel function In(x)',(x,n)=>{n=Math.trunc(n);return n<0?NaN:integ(t=>Math.exp(x*Math.cos(t))*Math.cos(n*t),0,PI,2000)/PI;});
+  EF('BESSELK',2,2,'x, n','Modified Bessel function Kn(x)',(x,n)=>{n=Math.trunc(n);return n<0||x<=0?NaN:integ(t=>Math.exp(-x*Math.cosh(t))*Math.cosh(n*t),0,Math.acosh(1+(750+40*n)/x),20000);});
+  EF('BESSELY',2,2,'x, n','Bessel function Yn(x)',(x,n)=>{n=Math.trunc(n);if(n<0||x<=0)return NaN;const s=n%2?-1:1;return integ(t=>Math.sin(x*Math.sin(t)-n*t),0,PI,4000)/PI-integ(t=>(Math.exp(n*t-x*Math.sinh(t))+s*Math.exp(-n*t-x*Math.sinh(t))),0,Math.asinh((750+40*n)/x),40000)/PI;});
+  const CX=/^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)?(?:([+-]?(?:(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)?)([ij]))?$/i;
+  function cx(v){v=sc(v);if(isErr(v))return v;if(v===null)return{x:0,y:0,s:'i'};if(typeof v==='number')return{x:v,y:0,s:'i'};if(typeof v==='boolean')return E_V();const t=String(v).replace(/\s/g,'');let m;
+    if((m=/^([+-]?(?:(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)?)([ij])$/i.exec(t)))return{x:0,y:m[1]===''||m[1]==='+'?1:m[1]==='-'?-1:+m[1],s:m[2]};m=CX.exec(t);if(!m||!t||(m[3]&&m[1]&&!/^[+-]/.test(m[2])))return E_N();return{x:+(m[1]||0),y:m[3]?(m[2]==='+'?1:m[2]==='-'?-1:+m[2]):0,s:m[3]||'i'};}
+  const g15=x=>String(snap15(x)).toUpperCase().replace('E+','E+'),cs=(x,y,s)=>{if(!isFinite(x)||!isFinite(y))return E_N();x=snap15(x);y=snap15(y);if(!y)return g15(x);const i=(y===1?'':y===-1?'-':g15(y))+(s||'i');return x?g15(x)+(y>0?'+':'')+i:i;};
+  def('Engineering','COMPLEX',2,3,'real, imaginary, [suffix]','Builds a complex number',a=>{const x=N(a[0]),y=N(a[1]),s=has(a,2)?textOf(a[2]):'i';const e=firstErr([x,y,s]);return e||(s!=='i'&&s!=='j'?E_V():cs(x,y,s));});
+  const C1=(n,d,f)=>{LIFT[n]=1;def('Engineering',n,1,1,'complex',d,a=>{const z=cx(a[0]);if(isErr(z))return z;const r=f(z.x,z.y,z.s);return Array.isArray(r)?cs(r[0],r[1],z.s):fix(r);});};
+  const cm=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cd=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d];},csin=(x,y)=>[Math.sin(x)*Math.cosh(y),Math.cos(x)*Math.sinh(y)],ccos=(x,y)=>[Math.cos(x)*Math.cosh(y),-Math.sin(x)*Math.sinh(y)],csh=(x,y)=>[Math.sinh(x)*Math.cos(y),Math.cosh(x)*Math.sin(y)],cch=(x,y)=>[Math.cosh(x)*Math.cos(y),Math.sinh(x)*Math.sin(y)];
+  C1('IMREAL','Real part of a complex number',x=>x);C1('IMAGINARY','Imaginary part of a complex number',(x,y)=>y);C1('IMABS','Size of a complex number',(x,y)=>Math.hypot(x,y));C1('IMARGUMENT','Angle of a complex number',(x,y)=>x===0&&y===0?E_D():Math.atan2(y,x));C1('IMCONJUGATE','Complex conjugate',(x,y)=>[x,-y]);
+  C1('IMSQRT','Square root of a complex number',(x,y)=>{const r=Math.sqrt(Math.hypot(x,y)),t=Math.atan2(y,x)/2;return[r*Math.cos(t),r*Math.sin(t)];});C1('IMEXP','e to a complex power',(x,y)=>[Math.exp(x)*Math.cos(y),Math.exp(x)*Math.sin(y)]);
+  for(const [n,k,d] of[['IMLN',1,'Natural log'],['IMLOG10',Math.LN10,'Base-10 log'],['IMLOG2',Math.LN2,'Base-2 log']])C1(n,d+' of a complex number',(x,y)=>x===0&&y===0?E_N():[Math.log(Math.hypot(x,y))/k,Math.atan2(y,x)/k]);
+  C1('IMSIN','Sine of a complex number',csin);C1('IMCOS','Cosine of a complex number',ccos);C1('IMTAN','Tangent of a complex number',(x,y)=>cd(csin(x,y),ccos(x,y)));C1('IMCOT','Cotangent of a complex number',(x,y)=>cd(ccos(x,y),csin(x,y)));C1('IMSEC','Secant of a complex number',(x,y)=>cd([1,0],ccos(x,y)));C1('IMCSC','Cosecant of a complex number',(x,y)=>cd([1,0],csin(x,y)));C1('IMSINH','Hyperbolic sine of a complex number',csh);C1('IMCOSH','Hyperbolic cosine of a complex number',cch);C1('IMSECH','Hyperbolic secant of a complex number',(x,y)=>cd([1,0],cch(x,y)));C1('IMCSCH','Hyperbolic cosecant of a complex number',(x,y)=>cd([1,0],csh(x,y)));
+  def('Engineering','IMPOWER',2,2,'complex, power','A complex number to a power',a=>{const z=cx(a[0]),p=N(a[1]);const e=firstErr([z,p]);if(e)return e;const r=Math.pow(Math.hypot(z.x,z.y),p),t=Math.atan2(z.y,z.x)*p;return z.x===0&&z.y===0&&p<=0?E_N():cs(r*Math.cos(t),r*Math.sin(t),z.s);});
+  const C2=(n,d,f)=>def('Engineering',n,2,2,'complex1, complex2',d,a=>{const p=cx(a[0]),q=cx(a[1]);const e=firstErr([p,q]);if(e)return e;const r=f([p.x,p.y],[q.x,q.y]);return cs(r[0],r[1],p.y?p.s:q.s);});C2('IMSUB','Difference of two complex numbers',(p,q)=>[p[0]-q[0],p[1]-q[1]]);C2('IMDIV','Quotient of two complex numbers',cd);
+  const CN=(n,d,z0,f)=>def('Engineering',n,1,-1,'complex1, [complex2], …',d,a=>{let r=z0,s='i';for(const {v} of flat(a)){if(v===null)continue;const z=cx(v);if(isErr(z))return z;if(z.y)s=z.s;r=f(r,[z.x,z.y]);}return cs(r[0],r[1],s);});CN('IMSUM','Sum of complex numbers',[0,0],(p,q)=>[p[0]+q[0],p[1]+q[1]]);CN('IMPRODUCT','Product of complex numbers',[1,0],cm);
+  const UN={g:['m',1],sg:['m',14593.902937206364],lbm:['m',453.59237],u:['m',1.66053906660e-24],ozm:['m',28.349523125],grain:['m',0.06479891],cwt:['m',45359.237],stone:['m',6350.29318],ton:['m',907184.74],uk_ton:['m',1016046.9088],
+    m:['l',1],mi:['l',1609.344],Nmi:['l',1852],in:['l',.0254],ft:['l',.3048],yd:['l',.9144],ang:['l',1e-10],ell:['l',1.143],ly:['l',9.4607304725808e15],pc:['l',3.085677581491367e16],parsec:['l',3.085677581491367e16],Pica:['l',.0254/72],pica:['l',.0254/6],survey_mi:['l',1609.3472186944373],
+    yr:['t',31557600],day:['t',86400],d:['t',86400],hr:['t',3600],mn:['t',60],min:['t',60],sec:['t',1],s:['t',1],Pa:['p',1],p:['p',1],atm:['p',101325],at:['p',101325],mmHg:['p',133.322],psi:['p',6894.757293168361],Torr:['p',101325/760],
+    N:['f',1],dyn:['f',1e-5],dy:['f',1e-5],lbf:['f',4.4482216152605],pond:['f',.00980665],J:['e',1],e:['e',1e-7],c:['e',4.184],cal:['e',4.1868],eV:['e',1.602176634e-19],ev:['e',1.602176634e-19],HPh:['e',2684519.537696173],hh:['e',2684519.537696173],Wh:['e',3600],wh:['e',3600],flb:['e',1.3558179483314004],BTU:['e',1055.05585262],btu:['e',1055.05585262],
+    HP:['w',745.6998715822702],h:['w',745.6998715822702],PS:['w',735.49875],W:['w',1],w:['w',1],T:['b',1],ga:['b',1e-4],
+    l:['v',1],L:['v',1],lt:['v',1],tsp:['v',.00492892159375],tspm:['v',.005],tbs:['v',.01478676478125],oz:['v',.0295735295625],cup:['v',.2365882365],pt:['v',.473176473],us_pt:['v',.473176473],uk_pt:['v',.56826125],qt:['v',.946352946],uk_qt:['v',1.1365225],gal:['v',3.785411784],uk_gal:['v',4.54609],m3:['v',1000],ft3:['v',28.316846592],in3:['v',.016387064],yd3:['v',764.554857984],barrel:['v',158.987294928],bushel:['v',35.23907016688],
+    m2:['a',1],ha:['a',1e4],ar:['a',100],us_acre:['a',4046.872609874252],uk_acre:['a',4046.8564224],ft2:['a',.09290304],in2:['a',.00064516],yd2:['a',.83612736],mi2:['a',2589988.110336],Morgen:['a',2500],bit:['i',1],byte:['i',8],'m/s':['s',1],'m/sec':['s',1],'m/h':['s',1/3600],'m/hr':['s',1/3600],mph:['s',.44704],kn:['s',1852/3600],admkn:['s',.514773333]};
+  UN['m^2']=UN.m2;UN['m^3']=UN.m3;UN['ft^2']=UN.ft2;UN['ft^3']=UN.ft3;UN['in^2']=UN.in2;UN['in^3']=UN.in3;UN['yd^2']=UN.yd2;UN['yd^3']=UN.yd3;UN['mi^2']=UN.mi2;
+  const PX={Y:1e24,Z:1e21,E:1e18,P:1e15,T:1e12,G:1e9,M:1e6,k:1e3,h:100,da:10,e:10,d:.1,c:.01,m:1e-3,u:1e-6,n:1e-9,p:1e-12,f:1e-15,a:1e-18,z:1e-21,y:1e-24},BX={ki:1024,Mi:1048576,Gi:1073741824,Ti:1099511627776,Pi:Math.pow(2,50)},MET=new Set(['g','u','m','ang','ly','pc','parsec','sec','s','Pa','p','atm','at','mmHg','N','dyn','dy','pond','J','e','c','cal','eV','ev','Wh','wh','W','w','T','ga','l','L','lt','m2','m3','m^2','m^3','ar','bit','byte','m/s','m/sec','m/h','m/hr']);
+  const TU={C:x=>x,cel:x=>x,F:x=>(x-32)/1.8,fah:x=>(x-32)/1.8,K:x=>x-273.15,kel:x=>x-273.15,Rank:x=>x/1.8-273.15,Reau:x=>x*1.25},TO={C:x=>x,cel:x=>x,F:x=>x*1.8+32,fah:x=>x*1.8+32,K:x=>x+273.15,kel:x=>x+273.15,Rank:x=>(x+273.15)*1.8,Reau:x=>x*.8};
+  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k)?o[k]:undefined;
+  const unit=u=>{if(own(UN,u))return UN[u];for(const n of[2,1]){const b=u.slice(n),q=u.slice(0,n);if(MET.has(b)&&own(PX,q)){const pw=/2$/.test(b)?2:/3$/.test(b)?3:1;return[UN[b][0],UN[b][1]*Math.pow(PX[q],pw)];}if((b==='bit'||b==='byte')&&own(BX,q))return['i',UN[b][1]*BX[q]];}return null;};
+  TF('Engineering','CONVERT',3,3,'number, from_unit, to_unit','Converts units, e.g. "km" to "mi", "C" to "F"',(x,f,t)=>{x=num(x);if(isErr(x))return x;f=str(f);t=str(t);if(own(TU,f)&&own(TU,t))return snap15(TO[t](TU[f](x)));const a=unit(f),b=unit(t);return!a||!b||a[0]!==b[0]?E_A():snap15(x*a[1]/b[1]);});
+  /* ── dates and times ── */
+  const DF=(n,min,max,sig,d,f,dv)=>NF('Date',n,min,max,sig,d,f,dv);
+  const tsec=x=>Math.round((x-Math.floor(x))*86400)%86400;
+  DF('TIME',3,3,'hour, minute, second','Builds a time (a share of a day)',(h,m,s)=>{const t=(Math.trunc(h)*3600+Math.trunc(m)*60+Math.trunc(s))/86400;return t<0?NaN:t-Math.floor(t);});
+  DF('HOUR',1,1,'time','The hour of a time (0–23)',x=>x<0?NaN:Math.floor(tsec(x)/3600));DF('MINUTE',1,1,'time','The minute of a time',x=>x<0?NaN:Math.floor(tsec(x)/60)%60);DF('SECOND',1,1,'time','The second of a time',x=>x<0?NaN:tsec(x)%60);
+  TF('Date','TIMEVALUE',1,1,'text','Turns a time written as text into a time',t=>{const x=timeOf(str(t));return x===null?E_V():x-Math.floor(x);});
+  const ymd=s=>{const d=fromSerial(s);return[d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()];},dim=(y,m)=>new Date(Date.UTC(y,m+1,0)).getUTCDate(),leap=y=>y%4===0&&(y%100!==0||y%400===0);
+  function d360(a,b,eu){let [y1,m1,d1]=ymd(a),[y2,m2,d2]=ymd(b);if(eu){d1=Math.min(d1,30);d2=Math.min(d2,30);}else{if(m1===1&&d1===dim(y1,m1)){if(m2===1&&d2===dim(y2,m2))d2=30;d1=30;}if(d2===31&&d1>=30)d2=30;if(d1===31)d1=30;}return(y2-y1)*360+(m2-m1)*30+d2-d1;}
+  DF('DAYS360',2,3,'start, end, [european]','Days between dates in a 360-day year',(a,b,e)=>{if(e)return d360(a,b,true);let [y1,m1,d1]=ymd(a),[y2,m2,d2]=ymd(b);if(d1===dim(y1,m1))d1=30;if(d2===31){if(d1<30){d2=1;m2++;}else d2=30;}return(y2-y1)*360+(m2-m1)*30+d2-d1;});
+  function yf(a,b,k){a=Math.floor(a);b=Math.floor(b);k=Math.trunc(k);if(k<0||k>4)return NaN;if(a>b){const t=a;a=b;b=t;}if(a===b)return 0;if(k===0)return d360(a,b,false)/360;if(k===4)return d360(a,b,true)/360;if(k===2)return(b-a)/360;if(k===3)return(b-a)/365;
+    const [y1,m1,d1]=ymd(a),[y2,m2,d2]=ymd(b);if(y1===y2||(y2===y1+1&&(m1>m2||(m1===m2&&d1>=d2)))){let l=365;if(y1===y2){if(leap(y1))l=366;}else{for(const y of[y1,y2])if(leap(y)){const f=serial(y,1,29);if(f>=a&&f<=b)l=366;}}return(b-a)/l;}let t=0;for(let y=y1;y<=y2;y++)t+=leap(y)?366:365;return(b-a)/(t/(y2-y1+1));}
+  DF('YEARFRAC',2,3,'start, end, [basis]','Share of a year between two dates',yf);
+  DF('ISOWEEKNUM',1,1,'date','Week of the year (ISO: weeks start on Monday)',s=>{s=Math.floor(s);const w=(fromSerial(s).getUTCDay()+6)%7,th=s-w+3,y=ymd(th)[0];return Math.floor((th-serial(y,0,1))/7)+1;});
+  DF('WEEKNUM',1,2,'date, [type]','Week of the year',(s,t)=>{s=Math.floor(s);if(t===21)return FN.ISOWEEKNUM.fn([s]);const st={1:0,2:1,11:1,12:2,13:3,14:4,15:5,16:6,17:0}[t];if(st===undefined)return NaN;const j=serial(ymd(s)[0],0,1),o=(fromSerial(j).getUTCDay()-st+7)%7;return Math.floor((s-j+o)/7)+1;},[0,1]);
+  const wkend=v=>{v=v===undefined||v===null?1:sc(v);if(typeof v==='string'&&/^[01]{7}$/.test(v)){const s=new Set();[...v].forEach((c,i)=>{if(c==='1')s.add((i+1)%7);});return s.size===7?null:s;}v=num(v);if(isErr(v))return null;if(v>=1&&v<=7)return new Set([(v+5)%7,(v+6)%7]);if(v>=11&&v<=17)return new Set([v-11]);return null;};
+  const hol=x=>{const s=new Set();if(x!==undefined&&x!==null)for(const v of cells(x)){const n=v===null?null:num(v);if(typeof n==='number')s.add(Math.floor(n));}return s;};
+  const off=(x,w,h)=>w.has(fromSerial(x).getUTCDay())||h.has(x);
+  function netw(s,e,w,h){s=Math.floor(s);e=Math.floor(e);const a=Math.min(s,e),b=Math.max(s,e);if(b-a>200000)return E_N();let n=0;for(let x=a;x<=b;x++)if(!off(x,w,h))n++;return e<s?-n:n;}
+  function workd(s,n,w,h){let x=Math.floor(s);n=Math.trunc(n);const d=n<0?-1:1;let k=Math.abs(n);if(k>100000)return E_N();while(k>0){x+=d;if(!off(x,w,h))k--;}return x;}
+  const WD=(name,mx,sig,d,f)=>def('Date',name,2,mx,sig,d,a=>{const s=N(a[0]),e=N(a[1]);const er=firstErr([s,e]);if(er)return er;const intl=mx===4,w=intl?wkend(a[2]):new Set([0,6]);if(!w)return E_N();return f(s,e,w,hol(a[intl?3:2]));});
+  WD('NETWORKDAYS',3,'start, end, [holidays]','Working days (Mon–Fri) between dates',netw);WD('NETWORKDAYS.INTL',4,'start, end, [weekend], [holidays]','Working days with your own weekend',netw);WD('WORKDAY',3,'start, days, [holidays]','The date some working days away',workd);WD('WORKDAY.INTL',4,'start, days, [weekend], [holidays]','Working days away, with your own weekend',workd);
+  /* ── finance ── */
+  const FF=(n,min,max,sig,d,f,dv)=>NF('Finance',n,min,max,sig,d,f,dv);
+  const pmt=(r,n,pv,fv,t)=>{if(r===0)return-(pv+fv)/n;const q=Math.pow(1+r,n);return-(r*(fv+pv*q))/((1+r*t)*(q-1));},fvf=(r,n,p,pv,t)=>{if(r===0)return-(pv+p*n);const q=Math.pow(1+r,n);return-(pv*q+p*(1+r*t)*(q-1)/r);};
+  const ipmt=(r,k,n,pv,fv,t)=>{if(k<1||k>n)return NaN;const p=pmt(r,n,pv,fv,t);if(k===1)return t?0:-pv*r;return(t?(fvf(r,k-2,p,pv,1)-p):fvf(r,k-1,p,pv,0))*r;};
+  FF('IPMT',4,6,'rate, period, periods, present_value, [future_value], [type]','The interest part of one repayment',ipmt,[0,0,0,0,0,0]);FF('PPMT',4,6,'rate, period, periods, present_value, [future_value], [type]','The part of one repayment that reduces the loan',(r,k,n,pv,fv,t)=>pmt(r,n,pv,fv,t)-ipmt(r,k,n,pv,fv,t),[0,0,0,0,0,0]);
+  const cum=(r,n,pv,a,b,t,pr)=>{if(r<=0||n<=0||pv<=0||a<1||b<a||b>n||(t!==0&&t!==1))return NaN;let s=0;for(let k=Math.ceil(a);k<=b;k++){const i=ipmt(r,k,n,pv,0,t);s+=pr?pmt(r,n,pv,0,t)-i:i;}return s;};
+  FF('CUMIPMT',6,6,'rate, periods, loan, first, last, type','Interest paid between two periods',(r,n,pv,a,b,t)=>cum(r,n,pv,a,b,t,false));FF('CUMPRINC',6,6,'rate, periods, loan, first, last, type','Loan paid off between two periods',(r,n,pv,a,b,t)=>cum(r,n,pv,a,b,t,true));
+  FF('NPER',3,5,'rate, payment, present_value, [future_value], [type]','How many periods a loan or saving takes',(r,p,pv,fv,t)=>{if(r===0)return p===0?NaN:-(pv+fv)/p;const k=p*(1+r*t)/r;return Math.log((k-fv)/(k+pv))/Math.log(1+r);},[0,0,0,0,0]);
+  function root(f,g,lo){let a=g,fa=f(a);if(fa===0)return a;let st=Math.max(Math.abs(g)*.1,.01);for(let i=0;i<200;i++){for(const b0 of[a+st,a-st]){const b=Math.max(b0,lo),fb=f(b);if(isFinite(fb)&&fa*fb<=0){let x=Math.min(a,b),y=Math.max(a,b),fx=f(x);for(let k=0;k<300;k++){const m=(x+y)/2,fm=f(m);if(m===x||m===y)return m;if(fx*fm<=0)y=m;else{x=m;fx=fm;}}return(x+y)/2;}}st*=1.3;}return NaN;}
+  FF('RATE',3,6,'periods, payment, present_value, [future_value], [type], [guess]','The interest rate per period',(n,p,pv,fv,t,g)=>{const f=r=>Math.abs(r)<1e-12?pv+p*n+fv:pv*Math.pow(1+r,n)+p*(1+r*t)*(Math.pow(1+r,n)-1)/r+fv;return root(f,g,-.999999);},[0,0,0,0,0,.1]);
+  const npv0=(r,v)=>v.reduce((s,x,i)=>s+x/Math.pow(1+r,i),0);
+  def('Finance','IRR',1,2,'values, [guess]','Rate of return of regular cash flows',a=>{const v=nums([asM(a[0])]),g=N(a[1],.1);const e=firstErr([v,g]);if(e)return e;if(!v.some(x=>x>0)||!v.some(x=>x<0))return E_N();return fix(root(r=>npv0(r,v),g,-.999999));});
+  def('Finance','MIRR',3,3,'values, finance_rate, reinvest_rate','Rate of return with separate borrowing and saving rates',a=>{const v=nums([asM(a[0])]),f=N(a[1]),r=N(a[2]);const e=firstErr([v,f,r]);if(e)return e;const n=v.length,P=npv0(r,v.map(x=>Math.max(x,0)))*Math.pow(1+r,n-1),Q=npv0(f,v.map(x=>Math.min(x,0)));return P&&Q?fix(Math.pow(-P/Q,1/(n-1))-1):E_D();});
+  const xn=(r,p)=>{const d0=Math.floor(p[0][1]);return sum(p.map(([v,d])=>v/Math.pow(1+r,(Math.floor(d)-d0)/365)));};
+  def('Finance','XNPV',3,3,'rate, values, dates','Present value of cash flows on dates',a=>{const r=N(a[0]);return isErr(r)?r:pairs([a[1],a[2]],p=>p.length&&r>-1?xn(r,p):NaN);});
+  def('Finance','XIRR',2,3,'values, dates, [guess]','Rate of return of cash flows on dates',a=>{const g=N(a[2],.1);return isErr(g)?g:pairs(a,p=>p.some(x=>x[0]>0)&&p.some(x=>x[0]<0)?root(r=>xn(r,p),g,-.999999):NaN);});
+  FF('SLN',3,3,'cost, salvage, life','Straight-line depreciation',(c,s,l)=>l===0?E_D():(c-s)/l);FF('SYD',4,4,'cost, salvage, life, period','Sum-of-years depreciation',(c,s,l,p)=>p<1||p>l?NaN:(c-s)*(l-p+1)*2/(l*(l+1)));
+  FF('DB',4,5,'cost, salvage, life, period, [months]','Fixed declining-balance depreciation',(c,s,l,p,m)=>{if(c<0||s<0||l<=0||p<1||m<1||m>12||p>l+(m<12?1:0))return NaN;if(c===0)return 0;const r=roundTo(1-Math.pow(s/c,1/l),3);let t=c*r*m/12;if(p===1)return t;let d=0;for(let k=2;k<=p;k++){d=k===Math.trunc(l)+1?(c-t)*r*(12-m)/12:(c-t)*r;t+=d;}return d;},[0,0,0,0,12]);
+  const ddb=(c,s,l,p,f)=>{const r=Math.min(1,f/l);const o=r===1?(p<=1?c:0):c*Math.pow(1-r,p-1),n=c*Math.pow(1-r,p);return Math.max(0,o-Math.max(n,s));};
+  FF('DDB',4,5,'cost, salvage, life, period, [factor]','Double declining-balance depreciation',(c,s,l,p,f)=>c<0||s<0||l<=0||p<=0||p>l||f<=0?NaN:ddb(c,s,l,p,f),[0,0,0,0,2]);
+  FF('VDB',5,7,'cost, salvage, life, start, end, [factor], [no_switch]','Depreciation between two periods',(c,s,l,a,b,f,ns)=>{if(c<0||s<0||l<=0||a<0||b<a||b>l||f<=0)return NaN;const r=Math.min(1,f/l);let bk=c,t=0;for(let i=0;i<Math.ceil(b);i++){let d=Math.min(bk*r,Math.max(0,bk-s));if(!ns){const q=Math.max(0,bk-s)/(l-i);if(q>d)d=q;}t+=d*Math.max(0,Math.min(b,i+1)-Math.max(a,i));bk-=d;}return t;},[0,0,0,0,0,2,0]);
+  FF('EFFECT',2,2,'nominal_rate, periods','Effective yearly rate',(r,n)=>{n=Math.trunc(n);return r<=0||n<1?NaN:Math.pow(1+r/n,n)-1;});FF('NOMINAL',2,2,'effective_rate, periods','Nominal yearly rate',(r,n)=>{n=Math.trunc(n);return r<=0||n<1?NaN:n*(Math.pow(1+r,1/n)-1);});
+  FF('RRI',3,3,'periods, present_value, future_value','Growth rate needed to reach a value',(n,p,f)=>n<=0||p===0?NaN:Math.pow(f/p,1/n)-1);FF('PDURATION',3,3,'rate, present_value, future_value','Periods needed to reach a value',(r,p,f)=>r<=0||p<=0||f<=0?NaN:Math.log(f/p)/Math.log(1+r));FF('ISPMT',4,4,'rate, period, periods, present_value','Interest with even principal payments',(r,k,n,pv)=>n===0?E_D():pv*r*(k/n-1));
+  def('Finance','FVSCHEDULE',2,2,'principal, rates','Future value with changing rates',a=>{const p=N(a[0]),n=nums([asM(a[1])]);return isErr(p)?p:isErr(n)?n:n.reduce((s,r)=>s*(1+r),p);});
+  FF('DOLLARDE',2,2,'price, fraction','Fraction price to decimal',(x,f)=>{f=Math.trunc(f);if(f<0)return NaN;if(f<1)return E_D();const i=Math.trunc(x);return i+(x-i)*Math.pow(10,Math.ceil(Math.log10(f)))/f;});FF('DOLLARFR',2,2,'price, fraction','Decimal price to fraction',(x,f)=>{f=Math.trunc(f);if(f<0)return NaN;if(f<1)return E_D();const i=Math.trunc(x);return i+(x-i)*f/Math.pow(10,Math.ceil(Math.log10(f)));});
+  /* bonds */
+  const dys=(a,b,k)=>k===0?d360(a,b,false):k===4?d360(a,b,true):b-a,okb=(s,m,b)=>s<m&&b>=0&&b<=4,yb=k=>k===3?365:360;
+  FF('DISC',4,5,'settlement, maturity, price, redemption, [basis]','Discount rate of a security',(s,m,p,r,b)=>!okb(s,m,b)||p<=0||r<=0?NaN:(r-p)/r/yf(s,m,b),[0,0,0,0,0]);FF('INTRATE',4,5,'settlement, maturity, investment, redemption, [basis]','Interest rate of a fully invested security',(s,m,i,r,b)=>!okb(s,m,b)||i<=0||r<=0?NaN:(r-i)/i/yf(s,m,b),[0,0,0,0,0]);
+  FF('RECEIVED',4,5,'settlement, maturity, investment, discount, [basis]','Amount received at maturity',(s,m,i,d,b)=>!okb(s,m,b)||i<=0||d<=0?NaN:i/(1-d*yf(s,m,b)),[0,0,0,0,0]);FF('PRICEDISC',4,5,'settlement, maturity, discount, redemption, [basis]','Price of a discounted security',(s,m,d,r,b)=>!okb(s,m,b)||d<=0||r<=0?NaN:r-d*r*yf(s,m,b),[0,0,0,0,0]);
+  FF('YIELDDISC',4,5,'settlement, maturity, price, redemption, [basis]','Yearly yield of a discounted security',(s,m,p,r,b)=>!okb(s,m,b)||p<=0||r<=0?NaN:(r/p-1)/yf(s,m,b),[0,0,0,0,0]);FF('ACCRINTM',4,5,'issue, settlement, rate, [par], [basis]','Interest paid at maturity',(i,s,r,p,b)=>!okb(i,s,b)||r<=0||p<=0?NaN:p*r*yf(i,s,b),[0,0,0,1000,0]);
+  FF('PRICEMAT',5,6,'settlement, maturity, issue, rate, yield, [basis]','Price of a security paying at maturity',(s,m,i,r,y,b)=>{if(!okb(s,m,b)||r<0||y<0)return NaN;const a=yf(i,s,b);return(100+yf(i,m,b)*r*100)/(1+yf(s,m,b)*y)-a*r*100;},[0,0,0,0,0,0]);FF('YIELDMAT',5,6,'settlement, maturity, issue, rate, price, [basis]','Yield of a security paying at maturity',(s,m,i,r,p,b)=>{if(!okb(s,m,b)||r<0||p<=0)return NaN;const A=yf(i,s,b),d=p/100+A*r;return((1+yf(i,m,b)*r)-d)/d/yf(s,m,b);},[0,0,0,0,0,0]);
+  const tb=(s,m)=>m<=s||m-s>366;FF('TBILLPRICE',3,3,'settlement, maturity, discount','Price of a Treasury bill',(s,m,d)=>tb(s,m)||d<=0?NaN:100*(1-d*(m-s)/360));FF('TBILLYIELD',3,3,'settlement, maturity, price','Yield of a Treasury bill',(s,m,p)=>tb(s,m)||p<=0?NaN:(100-p)/p*360/(m-s));FF('TBILLEQ',3,3,'settlement, maturity, discount','Bond-equivalent yield of a Treasury bill',(s,m,d)=>{const n=m-s;if(tb(s,m)||d<=0)return NaN;if(n<=182)return 365*d/(360-d*n);const p=1-d*n/360,t=n/365;return(-2*t+2*Math.sqrt(t*t-(2*t-1)*(1-1/p)))/(2*t-1);});
+  const cpAt=(m,f,k)=>{const [y,mo,d]=ymd(m),eom=d===dim(y,mo),t=mo-k*12/f,Y=y+Math.floor(t/12),Mo=((t%12)+12)%12,L=dim(Y,Mo);return serial(Y,Mo,eom?L:Math.min(d,L));};
+  function cp(s,m,f,b){s=Math.floor(s);m=Math.floor(m);f=Math.trunc(f);b=Math.trunc(b);if(!okb(s,m,b)||![1,2,4].includes(f))return null;let k=1;while(cpAt(m,f,k)>s)k++;const pc=cpAt(m,f,k),nx=cpAt(m,f,k-1);const E=b===1?nx-pc:b===3?365/f:360/f,A=dys(pc,s,b);return{pc,nx,n:k,E,A,D:b===0||b===4?E-A:nx-s};}
+  const CPF=(n,d,g)=>FF(n,3,4,'settlement, maturity, frequency, [basis]',d,(s,m,f,b)=>{const c=cp(s,m,f,b);return c?g(c):NaN;},[0,0,0,0]);CPF('COUPPCD','Coupon date before settlement',c=>c.pc);CPF('COUPNCD','Coupon date after settlement',c=>c.nx);CPF('COUPNUM','Coupons still to be paid',c=>c.n);CPF('COUPDAYS','Days in the coupon period',c=>c.E);CPF('COUPDAYBS','Days from the coupon period start to settlement',c=>c.A);CPF('COUPDAYSNC','Days from settlement to the next coupon',c=>c.D);
+  const prc=(c,r,y,R,f)=>{const q=100*r/f,w=c.D/c.E;if(c.n===1)return(R+q)/(1+w*y/f)-q*c.A/c.E;let s=R/Math.pow(1+y/f,c.n-1+w);for(let k=0;k<c.n;k++)s+=q/Math.pow(1+y/f,k+w);return s-q*c.A/c.E;};
+  FF('PRICE',6,7,'settlement, maturity, rate, yield, redemption, frequency, [basis]','Price per 100 of a bond',(s,m,r,y,R,f,b)=>{const c=cp(s,m,f,b);return!c||r<0||y<0||R<=0?NaN:prc(c,r,y,R,f);},[0,0,0,0,0,0,0]);FF('YIELD',6,7,'settlement, maturity, rate, price, redemption, frequency, [basis]','Yield of a bond',(s,m,r,p,R,f,b)=>{const c=cp(s,m,f,b);return!c||r<0||p<=0||R<=0?NaN:root(y=>prc(c,r,y,R,f)-p,.05,-.99*f);},[0,0,0,0,0,0,0]);
+  const dur=(s,m,r,y,f,b)=>{const c=cp(s,m,f,b);if(!c||r<0||y<0)return NaN;const w=c.D/c.E,q=100*r/f;let P=0,T=0;for(let k=0;k<c.n;k++){const t=k+w,v=(q+(k===c.n-1?100:0))/Math.pow(1+y/f,t);P+=v;T+=v*t;}return T/P/f;};
+  FF('DURATION',5,6,'settlement, maturity, coupon, yield, frequency, [basis]','Macaulay duration of a bond',dur,[0,0,0,0,0,0]);FF('MDURATION',5,6,'settlement, maturity, coupon, yield, frequency, [basis]','Modified duration of a bond',(s,m,r,y,f,b)=>dur(s,m,r,y,f,b)/(1+y/f),[0,0,0,0,0,0]);
+  /* ── text ── */
+  TF('Text','CLEAN',1,1,'text','Removes characters that cannot be printed',t=>str(t).replace(/[\x00-\x1f]/g,''));TF('Text','T',1,1,'value','The text of a value, or nothing',v=>typeof v==='string'?v:'');
+  NF('Text','UNICHAR',1,1,'number','The Unicode character for a number',n=>n<1||n>0x10ffff?E_V():String.fromCodePoint(Math.trunc(n)));TF('Text','UNICODE',1,1,'text','The Unicode number of the first character',t=>{const s=str(t);return s?s.codePointAt(0):E_V();});
+  const fxd=(x,d,nc)=>{d=Math.trunc(d);const v=roundTo(x,d);return fmtPattern(v,(nc?'0':'#,##0')+(d>0?'.'+'0'.repeat(Math.min(d,100)):''));};
+  NF('Text','FIXED',1,3,'number, [digits], [no_commas]','A number as text with fixed decimals',fxd,[0,2,0]);NF('Text','DOLLAR',1,2,'number, [digits]','A number as currency text',(x,d)=>{const s='$'+fxd(Math.abs(x),d,0);return x<0?'('+s+')':s;},[0,2]);
+  TF('Text','NUMBERVALUE',1,3,'text, [decimal], [group]','Text to number with your own separators',(t,d,g)=>{d=d?str(d)[0]:'.';g=g?str(g)[0]:',';let s=str(t).replace(/\s/g,'').split(g).join('').replace(d,'.');let p=0;while(s.endsWith('%')){s=s.slice(0,-1);p++;}if(s==='')return 0;const n=Number(s);return isNaN(n)?E_V():n/Math.pow(100,p);});
+  const dl=x=>{const l=cells(x).map(str).filter(s=>s!=='');return l;},fnd=(s,ds,from,ci)=>{let b=null;const S=ci?s.toLowerCase():s;for(const d of ds){const i=S.indexOf(ci?d.toLowerCase():d,from);if(i>=0&&(!b||i<b.i||(i===b.i&&d.length>b.d.length)))b={i,d};}return b;};
+  const tba=after=>a=>{const s=textOf(a[0]);if(isErr(s))return s;const ds=dl(a[1]),n=N(a[2],1),ci=N(a[3],0),end=N(a[4],0);const e=firstErr([n,ci,end]);if(e)return e;if(!n)return E_V();if(!ds.length)return after?(n>0?s:''):(n>0?'':s);const h=[];let p=0,x;while((x=fnd(s,ds,p,ci))){h.push(x);p=x.i+x.d.length;}if(end){if(n>0)h.push({i:s.length,d:''});else h.unshift({i:0,d:''});}const k=h[n>0?n-1:h.length+n];if(!k)return has(a,5)?sc(a[5]):E_A();return after?s.slice(k.i+k.d.length):s.slice(0,k.i);};
+  LIFT['TEXTBEFORE']=[0];LIFT['TEXTAFTER']=[0];def('Text','TEXTBEFORE',2,6,'text, delimiter, [which], [ignore_case], [match_end], [if_not_found]','Text before a separator',tba(false));def('Text','TEXTAFTER',2,6,'text, delimiter, [which], [ignore_case], [match_end], [if_not_found]','Text after a separator',tba(true));
+  ADEF('Text','TEXTSPLIT',2,6,'text, column_delimiter, [row_delimiter], [ignore_empty], [ignore_case], [pad_with]','Splits text into columns and rows',a=>{const s=textOf(a[0]);if(isErr(s))return s;const ig=N(a[3],0),ci=N(a[4],0),pad=has(a,5)?sc(a[5]):E_A();const sp=(t,ds)=>{if(!ds.length)return[t];const o=[];let p=0,x;while((x=fnd(t,ds,p,ci))){o.push(t.slice(p,x.i));p=x.i+x.d.length;}o.push(t.slice(p));return ig?o.filter(y=>y!==''):o;};const c=has(a,1)?dl(a[1]):[],r=has(a,2)?dl(a[2]):[];if(!c.length&&!r.length)return E_V();const m=sp(s,r).map(t=>sp(t,c)),w=Math.max(0,...m.map(x=>x.length));return M(m.map(x=>x.concat(range(w-x.length,()=>pad))));});
+  const v2t=(v,f)=>isErr(v)?v.err:f&&typeof v==='string'?'"'+v.replace(/"/g,'""')+'"':str(v);def('Text','VALUETOTEXT',1,2,'value, [format]','Any value as text',a=>v2t(sc(a[0]),N(a[1],0)));def('Text','ARRAYTOTEXT',1,2,'array, [format]','A range as one text',a=>{const f=N(a[1],0),m=asM(a[0]).m;return f?'{'+m.map(r=>r.map(v=>v2t(v,1)).join(',')).join(';')+'}':[].concat(...m).map(v=>v2t(v,0)).join(', ');});
+  TF('Text','ENCODEURL',1,1,'text','Text made safe for a web address',t=>{try{return encodeURIComponent(str(t)).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());}catch(e){return E_V();}});
+  const rx=(p,g,ci)=>{try{return new RegExp(str(sc(p)),g+(ci?'i':''));}catch(e){return null;}};
+  LIFT['REGEXTEST']=[0];def('Text','REGEXTEST',2,3,'text, pattern, [ignore_case]','TRUE if text matches a pattern',a=>{const s=textOf(a[0]),r=rx(a[1],'',N(a[2],0));return isErr(s)?s:r?r.test(s):E_V();});
+  LIFT['REGEXREPLACE']=[0];def('Text','REGEXREPLACE',3,5,'text, pattern, replacement, [which], [ignore_case]','Replaces what matches a pattern',a=>{const s=textOf(a[0]),t=textOf(a[2]),k=N(a[3],0),r=rx(a[1],'g',N(a[4],0));const e=firstErr([s,t,k]);if(e)return e;if(!r)return E_V();if(!k)return s.replace(r,t);const all=[...s.matchAll(r)],m=all[k>0?k-1:all.length+k];if(!m)return s;return s.slice(0,m.index)+m[0].replace(new RegExp(r.source,r.flags.replace('g','')),t)+s.slice(m.index+m[0].length);});
+  ADEF('Text','REGEXEXTRACT',2,4,'text, pattern, [mode], [ignore_case]','The part of text that matches a pattern',a=>{const s=textOf(a[0]),k=N(a[2],0),r=rx(a[1],'g',N(a[3],0));if(isErr(s))return s;if(!r)return E_V();const all=[...s.matchAll(r)];if(!all.length)return E_A();if(k===1)return M(all.map(m=>[m[0]]));if(k===2)return all[0].length>1?M([all[0].slice(1).map(x=>x===undefined?'':x)]):E_A();return all[0][0];});
+  /* ── lookup and arrays ── */
+  RDEF('Lookup','ROW',0,1,'[reference]','The row number of a cell',n=>{if(!n.length)return CUR.r+1;const x=refOf(n[0]);if(!x)return E_V();if(isErr(x))return x;return x.r2>x.r1?M(range(x.r2-x.r1+1,i=>[x.r1+1+i])):x.r1+1;});
+  RDEF('Lookup','COLUMN',0,1,'[reference]','The column number of a cell',n=>{if(!n.length)return CUR.c+1;const x=refOf(n[0]);if(!x)return E_V();if(isErr(x))return x;return x.c2>x.c1?M([range(x.c2-x.c1+1,i=>x.c1+1+i)]):x.c1+1;});
+  RDEF('Lookup','AREAS',1,1,'reference','How many areas a reference has',n=>refOf(n[0])?1:E_V());
+  const atRef=x=>isErr(x)?x:ev(x.r1===x.r2&&x.c1===x.c2?{t:'ref',r:x.r1,c:x.c1}:Object.assign({t:'range'},x));
+  RDEF('Lookup','OFFSET',3,5,'reference, rows, columns, [height], [width]','A range some rows and columns away',n=>atRef(offRef(n)));RDEF('Lookup','INDIRECT',1,2,'text, [a1_style]','The cell named by a text such as "B3"',n=>atRef(indRef(n)));
+  def('Lookup','ADDRESS',2,5,'row, column, [fixed], [a1_style], [sheet]','A cell address as text',a=>{const r=N(a[0]),c=N(a[1]),k=N(a[2],1),s=has(a,3)?bool(sc(a[3])):true;const e=firstErr([r,c,k,s]);if(e)return e;if(r<1||c<1||k<1||k>4)return E_V();const R=k===1||k===2,C=k===1||k===3,t=s?(C?'$':'')+colName(Math.trunc(c)-1)+(R?'$':'')+Math.trunc(r):(R?'R'+r:'R['+r+']')+(C?'C'+c:'C['+c+']');return has(a,4)?textOf(a[4])+'!'+t:t;});
+  RDEF('Lookup','FORMULATEXT',1,1,'reference','The formula in a cell, as text',n=>{const x=refOf(n[0]);if(!x||isErr(x))return x||E_V();const o=S.cells[K(x.r1,x.c1)];return o&&o.raw&&o.raw[0]==='='?o.raw:E_A();});
+  def('Lookup','HYPERLINK',1,2,'address, [label]','Shows the label of a link (it does not open)',a=>has(a,1)?sc(a[1]):sc(a[0]));
+  const lookM=(v,l,t,rev)=>{const ix=range(l.length,i=>i);if(rev)ix.reverse();for(const i of ix){const x=l[i];if(t===2?lookupEq(x,v):rank(x)===rank(v)&&x!==null&&cmp(x,v)===0)return i;}if(t===-1||t===1){let b=-1;for(const i of ix){const x=l[i];if(x===null||isErr(x)||rank(x)!==rank(v))continue;const d=cmp(x,v);if(t===-1?d<0&&(b<0||cmp(x,l[b])>0):d>0&&(b<0||cmp(x,l[b])<0))b=i;}return b;}return-1;};
+  LIFT.XMATCH=[0];def('Lookup','XMATCH',2,4,'value, range, [match_mode], [search_mode]','The position of a value — the modern MATCH',a=>{const v=sc(a[0]),t=N(a[2],0),s=N(a[3],1);const e=firstErr([v,t,s]);if(e)return e;const i=lookM(v,vec(a[1]),t,s<0);return i<0?E_A():i+1;});
+  LIFT.XLOOKUP=[0];def('Lookup','XLOOKUP',3,6,'value, lookup_range, return_range, [if_not_found], [match_mode], [search_mode]','Finds a value and returns the matching item — the modern lookup',a=>{const v=sc(a[0]),t=N(a[4],0),s=N(a[5],1);const e=firstErr([v,t,s]);if(e)return e;const L=asM(a[1]).m,row=L.length===1&&L[0].length>1,l=vec(a[1]),R=asM(a[2]).m;if((row?R[0].length:R.length)!==l.length)return E_V();
+    let i=lookM(v,l,t,s<0);if(i<0&&t===0&&typeof v==='string'&&/[*?]/.test(v))i=lookM(v,l,2,s<0);if(i<0)return has(a,3)?a[3]:E_A();const o=row?R.map(r=>[r[i]]):[R[i]];return o.length===1&&o[0].length===1?o[0][0]:M(o);});
+  def('Lookup','LOOKUP',2,3,'value, lookup_range, [result_range]','Finds a value in a sorted list',a=>{const v=sc(a[0]);if(isErr(v))return v;const m=asM(a[1]).m,w=m[0].length>m.length;const l=has(a,2)||m.length===1||m[0].length===1?vec(a[1]):w?m[0]:m.map(r=>r[0]),r=has(a,2)?vec(a[2]):m.length===1||m[0].length===1?l:w?m[m.length-1]:m.map(x=>x[x.length-1]);let h=-1;l.forEach((x,i)=>{if(x!==null&&!isErr(x)&&rank(x)===rank(v)&&cmp(x,v)<=0)h=i;});return h<0||h>=r.length?E_A():r[h];});LIFT.LOOKUP=[0];
+  def('Lookup','INDEX',2,4,'range, row, [column]','The value at a row and column (0 = the whole row or column)',a=>{const m=asM(a[0]).m;let r=N(a[1],0),c=N(a[2],0);const e=firstErr([r,c]);if(e)return e;r=Math.trunc(r);c=Math.trunc(c);if(m.length===1&&!has(a,2)){c=r;r=1;}else if(m[0].length===1&&!c)c=1;if(r<0||c<0||r>m.length||c>m[0].length)return ERR('#REF!');if(r&&c)return m[r-1][c-1];return M(r?[m[r-1]]:c?m.map(x=>[x[c-1]]):m);});LIFT.INDEX=[1,2];
+  const tr=m=>m[0].map((_,j)=>m.map(r=>r[j])),A1=x=>asM(x).m;
+  ADEF('Lookup','TRANSPOSE',1,1,'array','Swaps rows and columns',a=>M(tr(A1(a[0]))));
+  const vcmp=(x,y)=>{const b=(x===null||x==='')-(y===null||y==='');if(b)return{b};if(isErr(x)||isErr(y))return{d:isErr(x)-isErr(y)};return{d:cmp(x,y)};};
+  const sortBy=(rows,keys,dirs)=>{const ix=rows.map((_,i)=>i);ix.sort((i,j)=>{for(let k=0;k<keys.length;k++){const c=vcmp(keys[k][i],keys[k][j]);if(c.b)return c.b;if(c.d)return c.d*dirs[k];}return i-j;});return ix.map(i=>rows[i]);};
+  ADEF('Lookup','SORT',1,4,'array, [column], [order: 1 or -1], [by_column]','Sorts a range',a=>{let m=A1(a[0]);const bc=has(a,3)?bool(sc(a[3])):false;if(isErr(bc))return bc;if(bc)m=tr(m);const k=has(a,1)?cells(a[1]).map(num):[1],o=has(a,2)?cells(a[2]).map(num):[1];if(k.concat(o).some(isErr)||k.some(x=>x<1||x>m[0].length)||o.some(x=>x!==1&&x!==-1))return E_V();const r=sortBy(m,k.map(c=>m.map(x=>x[Math.trunc(c)-1])),k.map((_,i)=>o[i]===undefined?o[0]:o[i]));return M(bc?tr(r):r);});
+  ADEF('Lookup','SORTBY',2,-1,'array, by_range1, [order1], …','Sorts a range by another range',a=>{const m=A1(a[0]),ks=[],ds=[];let wide=false;for(let i=1;i<a.length;i+=2){const k=A1(a[i]),d=N(a[i+1],1);if(isErr(d))return d;if(d!==1&&d!==-1)return E_V();wide=k.length===1&&k[0].length===m[0].length&&m.length!==1;ks.push(vec(a[i]));ds.push(d);}const R=wide?tr(m):m;if(ks.some(k=>k.length!==R.length))return E_V();const r=sortBy(R,ks,ds);return M(wide?tr(r):r);});
+  ADEF('Lookup','FILTER',2,3,'array, include, [if_empty]','Only the rows that meet a condition',a=>{const m=A1(a[0]),f=A1(a[1]),row=f.length===1&&f[0].length===m[0].length&&m.length!==1,v=row?f[0]:f.map(r=>r[0]);if(v.length!==(row?m[0].length:m.length)||(!row&&f[0].length!==1))return E_V();const b=v.map(x=>bool(x)),e=firstErr(b);if(e)return e;const o=(row?tr(m):m).filter((_,i)=>b[i]);if(!o.length)return has(a,2)?a[2]:ERR('#CALC!');return M(row?tr(o):o);});
+  const vkey=v=>v===null?'':typeof v+':'+(isErr(v)?v.err:String(v).toLowerCase());
+  ADEF('Lookup','UNIQUE',1,3,'array, [by_column], [only_once]','Removes repeated rows',a=>{const bc=has(a,1)?bool(sc(a[1])):false,once=has(a,2)?bool(sc(a[2])):false;let m=A1(a[0]);if(bc)m=tr(m);const c=new Map();m.forEach(r=>{const k=r.map(vkey).join('\u0001');const e=c.get(k);if(e)e.n++;else c.set(k,{r,n:1});});const o=[...c.values()].filter(e=>!once||e.n===1).map(e=>e.r);return o.length?M(bc?tr(o):o):ERR('#CALC!');});
+  const cut=(l,n,take)=>{const L=l.length;if(take)return n>=0?l.slice(0,n):l.slice(Math.max(0,L+n));return n>=0?l.slice(n):l.slice(0,Math.max(0,L+n));};
+  const TD2=(n,d,t)=>ADEF('Lookup',n,2,3,'array, rows, [columns]',d,a=>{let m=A1(a[0]);const r=has(a,1)?N(a[1]):null,c=has(a,2)?N(a[2]):null;const e=firstErr([r,c]);if(e)return e;if(r!==null)m=cut(m,Math.trunc(r),t);if(c!==null)m=m.map(x=>cut(x,Math.trunc(c),t));return M(m);});TD2('TAKE','The first (or, with a minus, last) rows and columns',true);TD2('DROP','Leaves out the first (or, with a minus, last) rows and columns',false);
+  const pick=(m,l)=>{const o=[];for(let n of l){n=num(n);if(isErr(n))return n;n=Math.trunc(n);const i=n<0?m.length+n:n-1;if(!n||i<0||i>=m.length)return E_V();o.push(m[i]);}return o;};
+  const CH=(n,sig,d,c)=>ADEF('Lookup',n,2,-1,sig,d,a=>{const m=A1(a[0]),o=pick(c?tr(m):m,[].concat(...a.slice(1).map(cells)));return isErr(o)?o:M(c?tr(o):o);});CH('CHOOSEROWS','array, row1, [row2], …','Chosen rows of a range',false);CH('CHOOSECOLS','array, column1, [column2], …','Chosen columns of a range',true);
+  const vst=ms=>{const w=Math.max(...ms.map(m=>m[0].length));return[].concat(...ms.map(m=>m.map(r=>r.concat(range(w-r.length,()=>E_A())))));};ADEF('Lookup','VSTACK',1,-1,'array1, [array2], …','Puts ranges one under another',a=>M(vst(a.map(A1))));ADEF('Lookup','HSTACK',1,-1,'array1, [array2], …','Puts ranges side by side',a=>M(tr(vst(a.map(x=>tr(A1(x)))))));
+  const TL=(n,d,col)=>ADEF('Lookup',n,1,3,'array, [ignore: 1 blanks, 2 errors, 3 both], [by_column]',d,a=>{const g=N(a[1],0),bc=has(a,2)?bool(sc(a[2])):false;const e=firstErr([g,bc]);if(e)return e;const l=[].concat(...(bc?tr(A1(a[0])):A1(a[0]))).filter(v=>!((g&1)&&v===null)&&!((g&2)&&isErr(v)));return l.length?M(col?l.map(v=>[v]):[l]):ERR('#CALC!');});TL('TOCOL','A range as one column',true);TL('TOROW','A range as one row',false);
+  const WR=(n,d,c)=>ADEF('Lookup',n,2,3,'list, count, [pad_with]',d,a=>{const l=cells(a[0]),k=Math.trunc(N(a[1])),p=has(a,2)?sc(a[2]):E_A();if(!(k>=1))return E_N();const o=[];for(let i=0;i<l.length;i+=k){const r=l.slice(i,i+k);while(r.length<k)r.push(p);o.push(r);}return M(c?tr(o):o);});WR('WRAPROWS','A list folded into rows',false);WR('WRAPCOLS','A list folded into columns',true);
+  ADEF('Lookup','EXPAND',2,4,'array, rows, [columns], [pad_with]','Makes a range bigger, filling the new cells',a=>{const m=A1(a[0]),r=N(a[1],m.length),c=N(a[2],m[0].length),p=has(a,3)?sc(a[3]):E_A();const e=firstErr([r,c]);if(e&&!has(a,3))return e;if(r<m.length||c<m[0].length||r*c>30000)return E_V();return M(range(Math.trunc(r),i=>range(Math.trunc(c),j=>m[i]&&j<m[i].length?m[i][j]:p)));});
+  /* ── information ── */
+  TF('Information','ISNONTEXT',1,1,'value','TRUE if the value is not text',v=>typeof v!=='string');FN.ISNONTEXT.fn=a=>typeof sc(a[0])!=='string';
+  def('Information','ISERR',1,1,'value','TRUE for any error except #N/A',a=>{const v=sc(a[0]);return isErr(v)&&v.err!=='#N/A';});def('Information','NA',0,0,'','The error #N/A',E_A);
+  def('Information','ERROR.TYPE',1,1,'error','A number for each kind of error',a=>{const v=sc(a[0]);return isErr(v)?({'#NULL!':1,'#DIV/0!':2,'#VALUE!':3,'#REF!':4,'#NAME?':5,'#NUM!':6,'#N/A':7,'#SPILL!':9,'#CALC!':14}[v.err]||E_A()):E_A();});
+  def('Information','TYPE',1,1,'value','Kind of value: 1 number, 2 text, 4 true/false, 16 error, 64 range',a=>{if(bigM(a[0]))return 64;const v=sc(a[0]);return isErr(v)?16:typeof v==='string'?2:typeof v==='boolean'?4:1;});
+  RDEF('Information','ISREF',1,1,'value','TRUE if this is a cell or range',n=>!!refOf(n[0])&&!isErr(refOf(n[0])));RDEF('Information','ISFORMULA',1,1,'reference','TRUE if the cell holds a formula',n=>{const x=refOf(n[0]);if(!x||isErr(x))return x||E_V();const o=S.cells[K(x.r1,x.c1)];return!!(o&&o.raw&&o.raw[0]==='='&&o.raw.length>1);});
+  RDEF('Information','SHEET',0,1,'[value]','The number of this table (always 1)',()=>1);RDEF('Information','SHEETS',0,1,'[reference]','How many sheets (always 1)',()=>1);
+  RDEF('Information','CELL',1,2,'info ("address", "row", "col", "contents", "type"), [reference]','A fact about a cell',n=>{const k=String(textOf(ev(n[0]))).toLowerCase(),x=n[1]?refOf(n[1]):{r1:CUR.r,c1:CUR.c};if(!x||isErr(x))return x||E_V();const v=()=>cellValue(x.r1,x.c1);switch(k){case'address':return'$'+colName(x.c1)+'$'+(x.r1+1);case'row':return x.r1+1;case'col':return x.c1+1;case'contents':return v();case'type':{const y=v();return y===null?'b':typeof y==='string'?'l':'v';}}return E_V();});
+  /* ── totals that skip rows hidden by the table's filter, and other subtotals ── */
+  const SUBF=[,'AVERAGE','COUNT','COUNTA','MAX','MIN','PRODUCT','STDEV','STDEVP','SUM','VAR','VARP','MEDIAN','MODE','LARGE','SMALL','PERCENTILE.INC','QUARTILE.INC','PERCENTILE.EXC','QUARTILE.EXC'];
+  function rowHid(r){const f=S.flt;if(!f||!f.hide||r<=f.r)return false;for(const c in f.hide){const h=f.hide[c];if(!h||!h.length)continue;const o=S.cells[K(r,+c)];if(h.includes(display(cellValue(r,+c),o&&o.fmt)))return true;}return false;}
+  function subRows(n,skipErr,nest){const o=[];for(const y of n){const x=refOf(y);if(isErr(x))return x;if(!x){o.push(...cells(ev(y)));continue;}for(let r=x.r1;r<=x.r2;r++){if(rowHid(r))continue;for(let c=x.c1;c<=x.c2;c++){const q=S.cells[K(r,c)];if(!nest&&q&&q.raw&&/^=\s*(SUBTOTAL|AGGREGATE)\s*\(/i.test(q.raw))continue;const v=cellValue(r,c);if(skipErr&&isErr(v))continue;o.push(v);}}}return o;}
+  RDEF('Maths','SUBTOTAL',2,-1,'kind (9 = sum, 1 = average, 2 = count …), range1, …','A total of the rows the filter shows',n=>{let k=N(ev(n[0]));if(isErr(k))return k;k=Math.trunc(k)%100;if(k<1||k>11)return E_V();const v=subRows(n.slice(1));return isErr(v)?v:FN[SUBF[k]].fn([{m:[v.length?v:[null]]}]);});
+  RDEF('Maths','AGGREGATE',3,-1,'kind, options (6 = ignore errors), range, [k]','A total that can ignore errors',n=>{let k=N(ev(n[0])),o=N(ev(n[1]));const e=firstErr([k,o]);if(e)return e;k=Math.trunc(k);if(k<1||k>19||o<0||o>7)return E_V();const last=k>=14;if(last&&n.length<4)return E_V();const v=subRows(last?[n[2]]:n.slice(2),[2,3,6,7].includes(o),o>=4);if(isErr(v))return v;const A={m:[v.length?v:[null]]};return FN[SUBF[k]].fn(last?[A,ev(n[3])]:[A]);});
+  /* ── database ── */
+  function dbRows(a){const d=A1(a[0]),q=A1(a[2]),hd=d[0].map(v=>str(v).trim().toLowerCase()),qh=q[0].map(v=>hd.indexOf(str(v).trim().toLowerCase()));const rs=q.slice(1).map(r=>r.map((v,j)=>v===null||v===''?null:qh[j]<0?(()=>false):(typeof v==='string'&&!/^(<=|>=|<>|<|>|=)/.test(v)&&typeof literal(v)!=='number'?mkCrit(v+'*'):mkCrit(v))).map((f,j)=>f&&[qh[j],f]).filter(Boolean));
+    const rows=d.slice(1).filter(r=>!rs.length||rs.some(cs=>cs.every(([c,f])=>c>=0&&f(r[c]))));const f=sc(a[1]);if(f===null)return{rows,c:-1};if(isErr(f))return f;const c=typeof f==='number'?Math.trunc(f)-1:hd.indexOf(str(f).trim().toLowerCase());return c<0||c>=hd.length?E_V():{rows,c};}
+  const DB1=(n,d,of)=>def('Database',n,3,3,'table, field, criteria',d,a=>{const x=dbRows(a);if(isErr(x))return x;const v=x.c<0?x.rows.map(()=>1):x.rows.map(r=>r[x.c]);const e=firstErr(v);if(e)return e;return of(v);});
+  for(const [n,o,d] of[['DSUM','SUM','Adds the rows that match'],['DAVERAGE','AVERAGE','Average of the rows that match'],['DCOUNT','COUNT','Counts numbers in the rows that match'],['DCOUNTA','COUNTA','Counts filled cells in the rows that match'],['DMAX','MAX','Largest in the rows that match'],['DMIN','MIN','Smallest in the rows that match'],['DPRODUCT','PRODUCT','Multiplies the rows that match'],['DSTDEV','STDEV','Sample standard deviation of the rows that match'],['DSTDEVP','STDEVP','Population standard deviation of the rows that match'],['DVAR','VAR','Sample variance of the rows that match'],['DVARP','VARP','Population variance of the rows that match']])DB1(n,d,v=>FN[o].fn([{m:[v.length?v:[null]]}]));
+  DB1('DGET','The one value in the row that matches',v=>v.length===1?v[0]:v.length?E_N():E_V());
+  /* ── LET and LAMBDA ── */
+  const nameOf=n=>n&&n.t==='name'?n.v:null,isLam=v=>v!==null&&typeof v==='object'&&typeof v.lam==='function';
+  RDEF('Logic','LET',3,-1,'name1, value1, …, calculation','Gives names to values inside one formula',n=>{if(n.length%2===0)return E_V();const keep=ENV;try{for(let i=0;i+1<n.length;i+=2){const k=nameOf(n[i]);if(!k)return ERR('#NAME?');const v=ev(n[i+1]);ENV={k,v,up:ENV};}return ev(n[n.length-1]);}finally{ENV=keep;}},1);
+  RDEF('Logic','LAMBDA',1,-1,'[name1], …, calculation','A function of your own, for MAP, REDUCE and the like',n=>{const ps=n.slice(0,-1).map(nameOf),body=n[n.length-1],at=ENV;if(ps.some(p=>!p))return E_V();return{lam:v=>{if(v.length>ps.length)return E_V();if(++DEPTH>400){DEPTH--;return E_N();}const keep=ENV;let e=at;ps.forEach((k,i)=>{e={k,v:i<v.length?v[i]:{om:1},up:e};});ENV=e;try{return ev(body);}finally{ENV=keep;DEPTH--;}}};},1);
+  RDEF('Information','ISOMITTED',1,1,'name','TRUE if a LAMBDA value was left out',n=>{const k=nameOf(n[0]);for(let e=ENV;e;e=e.up)if(e.k===k)return!!(e.v&&e.v.om);return false;});
+  const lamOf=a=>{const f=a[a.length-1];return isLam(f)?f.lam:null;};
+  ADEF('Logic','MAP',2,-1,'array1, [array2], …, lambda','Applies a LAMBDA to every value',a=>{const f=lamOf(a);if(!f)return E_V();const ms=a.slice(0,-1).map(A1),R=Math.max(...ms.map(m=>m.length)),C=Math.max(...ms.map(m=>m[0].length));return M(range(R,i=>range(C,j=>sc(f(ms.map(m=>m[i]&&j<m[i].length?m[i][j]:E_A()))))));});
+  def('Logic','REDUCE',3,3,'start, array, lambda','Combines every value into one with a LAMBDA',a=>{const f=lamOf(a);if(!f)return E_V();let r=a[0];for(const v of cells(a[1]))r=f([r,v]);return r;});ARRF.REDUCE=1;
+  ADEF('Logic','SCAN',3,3,'start, array, lambda','Like REDUCE, showing every step',a=>{const f=lamOf(a);if(!f)return E_V();let r=sc(a[0]);return M(A1(a[1]).map(x=>x.map(v=>r=sc(f([r,v])))));});
+  ADEF('Logic','BYROW',2,2,'array, lambda','One result for each row',a=>{const f=lamOf(a);return f?M(A1(a[0]).map(r=>[sc(f([{m:[r]}]))])):E_V();});ADEF('Logic','BYCOL',2,2,'array, lambda','One result for each column',a=>{const f=lamOf(a);return f?M([tr(A1(a[0])).map(c=>sc(f([{m:c.map(v=>[v])}])))]):E_V();});
+  ADEF('Logic','MAKEARRAY',3,3,'rows, columns, lambda','Builds a block with a LAMBDA(row, column, …)',a=>{const f=lamOf(a),r=N(a[0]),c=N(a[1]);if(!f)return E_V();const e=firstErr([r,c])||big(r,c);return e||M(range(Math.trunc(r),i=>range(Math.trunc(c),j=>sc(f([i+1,j+1])))));});
+  /* functions from v04.52 that Excel also applies to every cell of a range */
+  for(const k of['ROUND','ROUNDUP','ROUNDDOWN','INT','TRUNC','MOD','ABS','SQRT','POWER','CEILING','FLOOR','MROUND','SIGN','EXP','LN','LOG','LOG10','LEFT','RIGHT','MID','LEN','UPPER','LOWER','PROPER','TRIM','SUBSTITUTE','REPLACE','FIND','SEARCH','REPT','TEXT','VALUE','EXACT','CHAR','CODE','ISNUMBER','ISTEXT','ISBLANK','ISERROR','ISERR','ISNA','ISLOGICAL','ISEVEN','ISODD','ISNONTEXT','NOT','DATE','YEAR','MONTH','DAY','WEEKDAY','EDATE','EOMONTH','DAYS','DATEDIF','DATEVALUE','ERROR.TYPE'])LIFT[k]=1;
+  for(const k of['VLOOKUP','HLOOKUP','MATCH','RANK','RANK.EQ','RANK.AVG','FORECAST','FORECAST.LINEAR','IFS'])LIFT[k]=[0];for(const k of['COUNTIF','LARGE','SMALL','SUMIF','AVERAGEIF','PERCENTILE','PERCENTILE.INC','QUARTILE','QUARTILE.INC'])LIFT[k]=[1];
+  Object.assign(ERRTXT,{'#SPILL!':'The results need empty cells to the right or below. Clear them, or add rows or columns.','#CALC!':'There is nothing to show, for example a filter that matches no row.'});
+  /* the names for two-byte languages give the same answer as the plain ones, as in English Excel */
+  for(const k of['LEFT','RIGHT','MID','LEN','FIND','SEARCH','REPLACE'])alias(k+'B',k);
+  def('Statistics','PERCENTOF',2,2,'part, whole','The share one range is of another',a=>{const x=nums([a[0]]),y=nums([a[1]]);const e=firstErr([x,y]);return e||(sum(y)?sum(x)/sum(y):E_D());});
+  ADEF('Lookup','TRIMRANGE',1,3,'range, [rows], [columns]','A range without its empty edges (0 none, 1 start, 2 end, 3 both)',a=>{let m=A1(a[0]);const r=N(a[1],3),c=N(a[2],3);const e=firstErr([r,c]);if(e)return e;const emp=x=>x.every(v=>v===null||v===''),go=(q,k)=>{q=[...q];if(k&1)while(q.length&&emp(q[0]))q.shift();if(k&2)while(q.length&&emp(q[q.length-1]))q.pop();return q;};m=go(m,r);if(!m.length)return ERR('#REF!');return M(tr(go(tr(m),c)));});
+  FF('ACCRINT',6,8,'issue, first_interest, settlement, rate, par, frequency, [basis], [method]','Interest built up on a bond',(i,fi,s,r,p,f,b,m)=>{f=Math.trunc(f);b=Math.trunc(b);if(i>=s||r<=0||p<=0||![1,2,4].includes(f)||b<0||b>4)return NaN;const from=!m&&s>fi?fi:i;let t=0,k=0;while(cpAt(fi,f,k)<s)k--;for(let j=k;;j++){const e=cpAt(fi,f,j),st=cpAt(fi,f,j+1);if(e<=from)break;const a=Math.max(st,from),z=Math.min(e,s);if(z>a)t+=dys(a,z,b)/(b===1?e-st:b===3?365/f:360/f);}return p*r/f*t;},[0,0,0,0,0,0,0,1]);
   const REFRE=/("(?:[^"]|"")*")|(\$?[A-Za-z]{1,3}\$?\d+)(?::(\$?[A-Za-z]{1,3}\$?\d+))?(?![A-Za-z0-9_(.])/g;
   function mapRefs(raw,fnRef,fnRange){
     if(!raw||raw[0]!=='=')return raw;
@@ -43200,9 +43620,35 @@ const SGE=(function(){
   }
   /* Evaluates every cell of `state` fresh; returns a getter. One state at a
      time — the engine is synchronous, so a shared S/cache is safe. */
-  function evaluate(state){S=state;cache=new Map();return (r,c)=>{const prev=S;S=state;const v=cellValue(r,c);S=prev;return v;};}
+  /* v06.30 — each getter keeps its own state, cache and spill map (they were shared, so a second table in a note could answer for the first). Spilled results need to
+     know who covers whom before a cell is read, so formulas that can fill several cells are worked out first, again until the shapes settle. */
+  function evaluate(state){
+    const cx={S:state,cache:new Map(),SP:newSP()};
+    const within=f=>{const k=[S,cache,SP,CUR,ENV];S=cx.S;cache=cx.cache;SP=cx.SP;ENV=null;try{return f();}finally{[S,cache,SP,CUR,ENV]=k;}};
+    const cand=[];for(const k in state.cells){const o=state.cells[k];if(o&&o.raw&&o.raw[0]==='='&&o.raw.length>1&&mayFill(o.raw)){const p=k.split(',');cand.push([+p[0],+p[1],k,strictFill(o.raw)]);}}
+    cand.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);
+    if(cand.length){const inMg=(r,c)=>(state.mg||[]).some(m=>r>=m[0]&&r<=m[2]&&c>=m[1]&&c<=m[3]);let sig='|',prev=new Set(),stuck=new Map();
+      for(let pass=0;pass<8;pass++){
+        cx.cache=new Map();cx.SP.arr=new Map();within(()=>cand.forEach(x=>cellValue(x[0],x[1])));
+        const own=new Map(),bad=new Map(stuck),now=new Set();
+        for(const [r,c,k,strict] of cand){const A=cx.SP.arr.get(k);if(!A||stuck.has(k))continue;now.add(k);const R=A.m.length,C=A.m[0].length;let ok=r+R<=state.rows&&c+C<=state.cols&&!inMg(r,c);
+          for(let i=0;i<R&&ok;i++)for(let j=0;j<C&&ok;j++){if(!i&&!j)continue;const o=state.cells[K(r+i,c+j)];if((o&&o.raw)||own.has(K(r+i,c+j))||inMg(r+i,c+j))ok=false;}
+          if(ok){for(let i=0;i<R;i++)for(let j=0;j<C;j++)if(i||j)own.set(K(r+i,c+j),[r,c]);}else bad.set(k,strict?'#SPILL!':'');}
+        const g=[...own].map(e=>e[0]+'<'+e[1]).join(' ')+'|'+[...bad].join(' ');if(g===sig)break;
+        if(pass===5)for(const k of new Set([...prev,...now]))if(!prev.has(k)||!now.has(k))stuck.set(k,'#CIRC!');   /* a result that covers its own source never settles */
+        sig=g;prev=now;cx.SP={own,arr:cx.SP.arr,bad};}
+      cx.SP.bad.forEach((v,k)=>{if(v)cx.cache.set(k,ERR(v));});}
+    const get=(r,c)=>within(()=>cellValue(r,c));
+    get.spillEnd=()=>{let r2=-1,c2=-1;cx.SP.own.forEach((v,k)=>{const p=k.split(',');r2=Math.max(r2,+p[0]);c2=Math.max(c2,+p[1]);});return{r2,c2};};
+    get.spilledFrom=(r,c)=>cx.SP.own.get(K(r,c))||null;
+    return get;
+  }
+  let arrRe=null;const bareF=t=>t.replace(/"(?:[^"]|"")*"/g,'""');
+  function mayFill(raw){const t=bareF(raw);if(/[:{#]/.test(t))return true;if(!arrRe)arrRe=new RegExp('(?:^|[^A-Z0-9_.])(?:'+Object.keys(ARRF).concat(['OFFSET','INDIRECT']).map(k=>k.replace(/\./g,'\\.')).join('|')+')\\s*\\(','i');return arrRe.test(t);}
+  const strictFill=raw=>{const m=/^=\s*([A-Z][A-Z0-9_.]*)\s*\(/i.exec(raw);return!!(m&&ARRF[m[1].toUpperCase()]);};
   return {evaluate,display,literal,autoFmt,shiftF,axisOp,refsIn,cmp,sum,fmtPattern,colName,addr,parseRef,isErr,FN,ERRTXT,
-    evalFormula:(state,src)=>{S=state;cache=new Map();return evalFormula(src);}};
+    evalFormula:(state,src)=>{const k=[S,cache,SP,CUR,ENV];S=state;cache=new Map();SP=newSP();CUR={r:0,c:0};ENV=null;try{return evalFormula(src);}finally{[S,cache,SP,CUR,ENV]=k;}},
+    evalArray:(state,src)=>{const k=[S,cache,SP,CUR,ENV];S=state;cache=new Map();SP=newSP();CUR={r:0,c:0};ENV=null;try{return asM(evalRaw(src)).m;}finally{[S,cache,SP,CUR,ENV]=k;}}};
 })();
 
 const _SG_MAX_ROWS=500,_SG_MAX_COLS=52;
@@ -43262,6 +43708,7 @@ function _sgStaticHTML(state){
   for(const k in state.cells){const [r,c]=k.split(',').map(Number);if(_sgCellHasContent(state.cells[k])){if(r>r2)r2=r;if(c>c2)c2=c;}}
   for(const m of (state.mg||[])){if(m[2]>r2)r2=m[2];if(m[3]>c2)c2=m[3];}
   for(const rule of (state.cr||[])){if(rule.rng[2]>r2)r2=rule.rng[2];if(rule.rng[3]>c2)c2=rule.rng[3];}
+  {const e=get.spillEnd();r2=Math.max(r2,e.r2);c2=Math.max(c2,e.c2);}   /* v06.30 — cells filled by a formula beside them */
   if(r2<0){r2=Math.min(2,state.rows-1);c2=Math.min(2,state.cols-1);}
   const mgAnchor={},mgCov={};
   for(const m of (state.mg||[])){mgAnchor[m[0]+','+m[1]]=m;
@@ -43349,7 +43796,7 @@ function _sgFnEl(){let p=document.getElementById('sg-fnp');if(!p){p=document.cre
   const q=p.querySelector('.sg-fnq'),l=p.querySelector('.sg-fl');
   const draw=()=>{const s=q.value.trim().toLowerCase();const cats={};
     for(const k of Object.keys(SGE.FN).sort()){const f=SGE.FN[k];if(s&&!(k.toLowerCase().includes(s)||f.desc.toLowerCase().includes(s)||f.cat.toLowerCase().includes(s)))continue;(cats[f.cat]||(cats[f.cat]=[])).push(k);}
-    let h='';for(const c of['Maths','Statistics','Conditional','Logic','Lookup','Text','Date','Finance','Information'])if(cats[c])h+='<h4>'+c+'</h4>'+cats[c].map(k=>'<button type="button" class="sg-fi" data-fn="'+k+'"><code>'+k+'('+esc(SGE.FN[k].sig)+')</code><span>'+esc(SGE.FN[k].desc)+'</span></button>').join('');
+    let h='';for(const c of['Maths','Statistics','Conditional','Logic','Lookup','Text','Date','Finance','Information','Engineering','Database'])if(cats[c])h+='<h4>'+c+'</h4>'+cats[c].map(k=>'<button type="button" class="sg-fi" data-fn="'+k+'"><code>'+k+'('+esc(SGE.FN[k].sig)+')</code><span>'+esc(SGE.FN[k].desc)+'</span></button>').join('');
     l.innerHTML=h||'<p class="sg-fnone">No function matches that. Try a shorter word.</p>';};
   p._draw=draw;q.addEventListener('input',draw);
   p.querySelector('.sg-fnx').addEventListener('click',function(){p.hidden=true;});

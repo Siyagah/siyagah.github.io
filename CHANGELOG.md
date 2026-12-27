@@ -12,13 +12,46 @@ session.
 
 ---
 
-## v06.30 — J208 R1c: a whole read from the packs, switched off (27 Dec 2026, issue #385)
+## v06.31 — J208 R1c: a whole read from the packs, switched off (27 Dec 2026, issue #385)
 
 Round 3 of J208 (parent #372). `recs` stays the everyday channel (writer and listener unchanged); the packs become a **whole-read copy**: 257 v2 docs `{z|j,n,at,b,v:2,w,old}`, each "every record of its bucket whose recs time is ≤ w", entries `{c,id,sig,o?,j|n,g,b,t}` (`t` = the record's own recs time, never null).
 - **The keeper `_pkKeep()`** rewrites each pack whole from the full replica, only when the reader is caught up with nothing pending/unsaved, the server's `count()` of recs with `at ≤ w` equals the replica's, the day's share has room, and the packs are due (missing, not v2, or w older than 20 h / 72 h on a phone; one look per 6 h, kept in the device's database). A lower `w` never replaces a higher one; a held (`lz`) record's text is read from disk for one pack only. A spilled entry goes to `packparts` (`pp:1`). Timer 60 s after the reader caught up, then 30 min (`_JOB_ORDER` `pkk`).
 - **`_pkWholeRead`**: at the start of `_s1PagedRead` (switch on, cursor 0, no counting pass) reads the 257 packs 16 at a time and feeds them through `_s1OnSnap` with `{noCursor:true}`; any missing/old/damaged pack gives up before the cursor moves and the ordinary read runs from 0. Cursor = lowest `w` − 2 s, then the ordinary page loop; "caught up" only when it ends.
 - `_pkEvery()` (`window.__pkEvery`): the everyday R1b pack write now runs only with it. 🩺 text extended (only while the switch is on). Version History: "Groundwork for a faster sync, switched off for now."
 - Check: block 184, `tools/sync-packs-reader-j208.mjs` (fake cloud: `where('at','<=',x).count()`, `hangPacksAfter`).
+
+**Changed in the Architect's review (built as v06.30, renumbered):** the keeper used to stop whenever any record changed or a merge arrived, and wrote pack `h` first, so a run cut short looked finished for 20 hours and a busy owner's runs might never end. Now a record that changes during a run is left out (its server time is over `w`, so it reaches a new device through `recs`), `h` is written last, and a run cut short is due again at the next tick. An idle notebook costs one read, not 257. Check 184m.
+
+## v06.30 — Excel's functions in the note's table (27 Dec 2026)
+
+J07, round 2c-1, built by the Architect. The owner, 27 Dec 2026: "Enable all the standard functions of MS excel in the note pane."
+
+**What changed (`SGE` in `index.html`):**
+- **485 functions** (was about 115): maths and trigonometry, statistics and distributions, regression, finance and bonds, engineering and complex numbers, dates and times, text and regular expressions, lookups, databases (DSUM…), information, LET / LAMBDA / MAP / REDUCE. Two new groups in ƒx Functions: Engineering, Database.
+- **Results that fill several cells**, as in Excel: SORT, FILTER, UNIQUE, SEQUENCE, TRANSPOSE and any range calculation. `A1#` means the whole result of A1. The filled cells are never stored: only the formula is. A cell in the way is never overwritten: the formula shows `#SPILL!` with the reason. A range formula written before this version that has no room keeps showing its top value, never an error.
+- **Calculations on whole ranges**: `=SUM(A1:A3*2)`, `=SUMPRODUCT((A1:A9="x")*B1:B9)`, constants such as `{1,2;3,4}`.
+- **TEXT()** follows Excel's formats: times, leading zeros, sections, quoted words, thousands, E+00.
+- Text that reads as a time ("9:30", "2:15 pm") counts as a time in a calculation; it gave `#VALUE!`. What such a cell shows is unchanged.
+- SUBTOTAL and AGGREGATE count only the rows the table's filter shows.
+- **Fixed on the way:** two tables in one note shared one answer store, so one could show the other's value; each now has its own.
+
+**Checks:** block 185 (38): 354 formulas against LibreOffice Calc 24.2's answers (`tools/sheet-functions-j07.json`), 40 array and newer functions against Excel's documented behaviour, and the real grid typed into at 390, 820 and 1440. Of 371 formulas first compared, 17 differ and were read one by one: LibreOffice lacks the function (8), uses older unit constants (3), or treats a default or a rounding differently (6; for DURATION and MDURATION ours are Excel's own documented answers).
+
+**Not done, and why:**
+- Not possible here (they need Microsoft's services or an outside data source): CUBE…, STOCKHISTORY, WEBSERVICE, RTD, IMAGE, TRANSLATE, GETPIVOTDATA, CALL.
+- Not built, rarely used: FORECAST.ETS…, GROUPBY, PIVOTBY, ODDF…/ODDL…, AMOR…, INFO, FILTERXML, EUROCONVERT, and the Thai and Japanese text functions.
+- Whole-column references (`A:A`), several sheets, CSV, charts and .xlsx files: the next rounds of J07.
+- An older Siyagah that opens and edits such a table shows `#NAME?` for the new functions until it updates; the formulas are kept.
+
+## v06.29 — The sync loop's memory no longer depends on localStorage (27 Dec 2026)
+
+Found by the Architect while reviewing v06.28; no report from the owner. v06.28 remembers which whole-notebook copy ("blob") a device has merged, so it is read once and its fallback mark (`s1fb`) is then cleared. That memory was only in localStorage (`siyagah-blob-v1`), which this project has recorded as full on the owner's devices, and the failed write was swallowed.
+
+**Measured (fake cloud, that one key's write refused):** v06.28 read every piece of the blob again on each reopening (10 of 10) and never cleared `s1fb`, so every other device kept reading it too: the loop v06.28 set out to end. Whether the owner's devices refuse a write this small today is not known.
+
+**What changed:** `_blobMem` is kept in the device's own database, `siyagah-local-v1` (key `s1blob`), beside the notebook. If the browser wipes that database the mark goes with the notes, so a device can never skip a copy because of notes it no longer has. `_blobMemLoad()` reads it once per page load, before `_blobSkip` decides; `_blobMemV` is the page's copy, so a failed write still leaves this session right. `_blobTry` is awaited: the mark of a read that may crash is on the device before the read starts. The old localStorage key is removed; an upgrading device may read a fallback copy once more.
+
+**Checks:** 182j (new): with the key refused, the copy is not read again and the mark is cleared; both fail on v06.28. 182c and 182i put their set-up in the new place (same assertions). Block 182: 38/38. Also here: block 123 at 390 px leaves the text before tapping 💾 Save, because v06.20's writing room hides it while typing (J226).
 
 ## v06.28 — The sync loop: the whole-notebook copy no longer read at every opening, nor sent whole while catching up (26 Dec 2026)
 

@@ -388,7 +388,8 @@ Every report follows one shape:
 - [ ] **Spreadsheet rounds 2 and 3** (owner-approved 23 Sep 2026; round 1
       shipped as v04.52). Round 2: drag-to-fill handle, frozen header row,
       merged cells, borders, colour rules, filters, several sheets per
-      table, CSV in/out, and ~150 functions. Round 3: charts from a table,
+      table, CSV in/out, and ~150 functions (functions done: 485, v06.30;
+      several sheets and CSV remain). Round 3: charts from a table,
       and .xlsx import/export.
 - [x] **Tags added while editing are not committed by autosave or on
       leaving the app (I1).** Found in the v04.55 review and measured on

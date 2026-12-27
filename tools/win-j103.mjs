@@ -279,6 +279,8 @@ for (const [W, H, touch] of [[390, 844, true], [820, 1180, true], [1440, 900, fa
     await page.waitForTimeout(900);
     await page.locator('#fw-a1 .fw-ed').click(); await page.keyboard.press('End'); await page.keyboard.type(' typed123k');
     await page.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove()));
+    /* v06.27 (J226): since v06.20's phone writing room, `.pk-typing` hides the window's title-row buttons (💾 Save included) while the caret is in the text — by design. A person taps Save after leaving the text, so the check does the same: blur first. */
+    await page.evaluate(() => { const ae = document.activeElement; if (ae && ae.blur) ae.blur(); }); await page.waitForTimeout(500);
     const svBtn = page.locator('#fw-a1 [data-pf="save"]').filter({ visible: true }).first();
     await press(svBtn); await page.waitForTimeout(500);
     const k = await page.evaluate(() => ({ saved: /typed123k/.test(DB.articles.find((a) => a.id === 'a1').content), toast: [...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' | '), noteSave: /_fwFlush/.test(String(_fwSave)) }));
