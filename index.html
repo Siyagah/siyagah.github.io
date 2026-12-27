@@ -18197,8 +18197,12 @@ document.addEventListener('pointerdown',e=>{
   const t=e.target&&e.target.closest?e.target.closest(_PK_ED):null;
   const r=t&&_pkRoot(t);if(!r)return;
   _pkTapRoot=r;_pkTapAt=Date.now();
-  setTimeout(_pkCheck,0);
 },true);
+/* v06.31 — the layout may change only when the tap is OVER. It used to change at finger-down: with the caret already in the note text (as a pop-up opens), a tap
+   on the title moved the title away before the browser placed the tap, which then landed in the note text, and the typing went into the note (check 75e). A tap
+   that focuses another field still switches at once through focusin, after the browser has chosen the field. */
+document.addEventListener('pointerup',()=>{if(_pkTapRoot){_pkTapAt=Date.now();setTimeout(_pkCheck,350);}},true);   /* in case no click follows */
+document.addEventListener('click',()=>{if(_pkTapRoot&&Date.now()-_pkTapAt<1500)setTimeout(_pkCheck,0);},true);
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
   const r=document.querySelector('.pk-full:not(.pk-typing)');if(!r)return;
@@ -32651,6 +32655,7 @@ function closeSBHome(){
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
   {v:'06.31', d:'27 Dec 2026', t:[
+    'A repair on the phone: in a pop-up note, tapping the title and typing could put your words into the note text instead. The tap now lands where your finger is.',
     'Groundwork for a faster sync, switched off for now.'
   ]},
   {v:'06.30', d:'27 Dec 2026', t:[

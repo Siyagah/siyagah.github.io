@@ -82,6 +82,7 @@ These came with rounds now kept in `claude/ROUNDS-HISTORY.md` (search it by the 
 - A new search surface that offers a place goes through `_searchIn`/`_sinBarHTML` (v06.23, block 177).
 - A reader must never be switched off for a local storage failure: a device that sends but does not receive is a silent split. A budget may hold a check, never the head or this device's own new changes; a device that holds its notebook is never left uncaught by a budget (v06.22).
 - A manifest is never put unless every piece it names is in the store (`_pcCommit`) (v06.19).
+- A layout never changes between finger-down and the click: do it on `click` (or after `pointerup`), or the tap lands on whatever moved under the finger (v06.31, 75e). A check that fails "only under load" is run alone before it is called that.
 - Phone writing room: `.pk-typing` never comes from the focus a pop-up gives its editor on opening, only from a real tap or a keyboard really up (v06.20, ABR #363).
 - A check's "empty" point is measured, never a constant (v06.21, block 60c).
 - A new list of Zabs uses `_zabRowBtnsHTML` and calls `_zabRowBtn(e)` first; the buttons are never drag handles (`.zrb` is skipped by `_zabWireDrag`) (v06.18, block 174).
