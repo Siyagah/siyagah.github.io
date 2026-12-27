@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.32">
+<meta name="app-version" content="07.00">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4604,7 +4604,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.32</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.00</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -32656,6 +32656,10 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'07.00', d:'28 Dec 2026', t:[
+    'A faster sync: a new phone, tablet or computer, or one that must read everything again, now gets the whole notebook in well under a minute. A big notebook used to take days, because of the free daily limit.',
+    'Every device now checks itself against the cloud a few times a day, fetches whatever it is missing and sends whatever the cloud never kept. You will find the result in Cloud Sync, under Diagnostics.'
+  ]},
   {v:'06.32', d:'27 Dec 2026', t:[
     'A new phone, tablet or computer signing in for the first time now shows your notes while it is still reading them from the cloud. Before, it stayed empty until the last one arrived.',
     'That first reading also needs less memory.'
@@ -34953,9 +34957,9 @@ function _pkOf(key){
   for(let i=0;i<key.length;i++){ h^=key.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; }
   return String((h>>>0)%_PK_N);
 }
-function _pkOn(){ return window.__pkOn===true; }   /* the one switch; OFF; never in DB / DB.theme */
+function _pkOn(){ return window.__pkOn!==false; }   /* the one switch; ON since v07.00 (__pkOn=false: test-only, the app without packs); never in DB / DB.theme */
 const _pkStat={rd:{recs:0,packs:0}, wr:{recs:0,packs:0}, err:null};
-function _pkStatText(){ const S=_pkStat; return 'reads: recs '+S.rd.recs+' · packs '+S.rd.packs+' — writes: recs '+S.wr.recs+' · packs '+S.wr.packs+(S.err?' · last pack error: '+S.err:'')+(_pkOn()?' · packs kept: '+(S.kept?_pkTime(S.kept.at):(S.keep||'not yet'))+' · whole read from packs: '+(S.whole?(S.whole.fail?'not used ('+S.whole.fail+')':_pkTime(S.whole.at)+', '+S.whole.reads+' reads'):'not yet'):''); }
+function _pkStatText(){ const S=_pkStat; return 'reads: recs '+S.rd.recs+' · packs '+S.rd.packs+' — writes: recs '+S.wr.recs+' · packs '+S.wr.packs+(S.err?' · last pack error: '+S.err:'')+(_pkOn()?' · packs kept: '+(S.kept?_pkTime(S.kept.at):(S.keep||'not yet'))+' · whole read from packs: '+(S.whole?(S.whole.fail?'not used ('+S.whole.fail+')':_pkTime(S.whole.at)+', '+S.whole.reads+' reads'):'not yet')+' · self-check: '+(S.prove?(S.prove.ok?'this device holds what the cloud holds':'not finished ('+(S.prove.why||'running')+')')+(S.prove.bad?', '+S.prove.bad+' of '+S.prove.slices+' parts differed, '+S.prove.read+' records read again':'')+' ('+_pkTime(S.prove.at)+')':'not yet')+(S.resent?' · sent again: '+S.resent:''):''); }
 /* the body (decoded) is {v:1,r:{key:entry}}; an entry = a recs doc's fields (c,id,sig,o,j | n,g, gone, b) + t (the record's own server time, ms, or null = "the pack's next read stamps it") */
 function _pkMerge(oldBody,oldAtMs,puts){
   const r={}, old=(oldBody&&oldBody.r)||{};
@@ -35063,7 +35067,95 @@ async function _pkWrite(nb, work, xo){
 function _pkEvery(){ return window.__pkEvery===true; }   /* the everyday per-push pack writer (R1b): R2 only */
 function _pkIds(){ const a=[]; for(let i=0;i<_PK_N;i++) a.push(String(i)); a.push('h'); return a; }   /* 'h' LAST: the keeper's "is it due?" looks at 'h' alone, so its w must mean that the whole run ended */
 function _pkTime(t){ try{ return new Date(t).toLocaleString(); }catch(e){ return String(t); } }
-function _pkTs(ms){ const s=Math.floor(ms/1000); return new firebase.firestore.Timestamp(s, Math.max(0,Math.round((ms-s*1000)*1e6))); }
+/* v07.00 — how many recs the CLOUD holds with a server time > from and <= ms (whole milliseconds). The library this app loads (Firebase 9.23.0, compat) has no count() at all: R1c called one that only the
+   stand-in cloud had, so on a real device the keeper would have failed every time. Asked over Firestore's own web address instead, as the signed-in owner (the same rules apply).
+   Throws when it is not answered: a number is only ever a number the server gave. */
+async function _pkCount(nb, ms, from){
+  const u=_authInstance&&_authInstance.currentUser; if(!u||!_syncApp) throw new Error('not signed in');
+  const tok=await u.getIdToken(), F=(op,t)=>({fieldFilter:{field:{fieldPath:'at'},op:op,value:{timestampValue:new Date(Math.floor(t)).toISOString()}}});
+  const le=F('LESS_THAN_OR_EQUAL',ms), where=from>0?{compositeFilter:{op:'AND',filters:[F('GREATER_THAN',from),le]}}:le;
+  const ac=new AbortController(), t=setTimeout(()=>ac.abort(),30000);
+  try{
+    const res=await fetch((window.__fsRest||'https://firestore.googleapis.com')+'/v1/projects/'+encodeURIComponent(_syncApp.options.projectId)+'/databases/(default)/documents/notebooks/'+encodeURIComponent(nb)+':runAggregationQuery',{   /* __fsRest: test-only (the emulator) */
+      method:'POST', signal:ac.signal, headers:{'Authorization':'Bearer '+tok,'Content-Type':'application/json'},
+      body:JSON.stringify({structuredAggregationQuery:{structuredQuery:{from:[{collectionId:'recs'}],where:where},aggregations:[{alias:'n',count:{}}]}})});
+    if(!res.ok) throw new Error('count refused ('+res.status+')');
+    const j=await res.json(), hit=(Array.isArray(j)?j:[j]).find(x=>x&&x.result&&x.result.aggregateFields&&x.result.aggregateFields.n), v=hit&&hit.result.aggregateFields.n.integerValue;
+    if(v==null||!/^\d+$/.test(String(v))) throw new Error('count not answered');
+    _bgAdd('r',Math.ceil(+v/1000)||1); _pkStat.rd.counts=(_pkStat.rd.counts||0)+1;
+    return +v;
+  }finally{ clearTimeout(t); }
+}
+/* v07.00 — THE SELF-CHECK: does this device hold everything the cloud holds up to its cursor, in the version the cloud holds? The records are cut by server time into slices of
+   about 500 and each slice is counted on the server (about one read a slice; 30,000 records: under 100 reads). A record that is missing here makes its slice short; one that is here
+   in an OLD version sits in the wrong slice and makes two differ, which one total count could not see. With `fix`, a slice that differs is halved until it is small and only that
+   is read again, through _s1OnSnap; many missing records come from the packs when there are any. So a device whose copy fell behind its cursor completes itself, for a few hundred
+   reads, inside the day's share: what it has read stays, and the next check goes on from there. It only ADDS what the cloud holds. Resolves {ok,w,why}. */
+const _PK_SLICE=500, _PK_LEAF=64;
+async function _pkProve(nb, gen, fix){
+  const rep=_s1Rep, S=_pkStat, w=Math.floor(rep.cursor), R=S.prove={at:Date.now(),slices:0,bad:0,read:0,ok:false,why:''};
+  const end=(ok,why)=>{ R.ok=ok; R.why=why||''; return {ok:ok,w:w,why:R.why}; };
+  if(!(w>0)) return end(false,'nothing read yet');
+  const live=()=>gen===_s1RdGen&&_s1Rep===rep, mineIn=(a,b)=>{ let n=0; rep.map.forEach(e=>{ if(e&&e.at>a&&e.at<=b) n++; }); return n; };
+  const nbRef=_syncFsDb.collection('notebooks').doc(nb), recsC=nbRef.collection('recs'), TS=t=>new firebase.firestore.Timestamp(Math.floor(t/1000),(t%1000)*1e6);
+  const readRange=async(a,b,srv)=>{
+    if(_bgRoom('r')<srv+100){ R.why='today\'s share of reads is used; it goes on at the next check'; return false; }
+    let last=null;
+    for(;;){
+      let q=recsC.where('at','>',TS(a)).where('at','<=',TS(b)).orderBy('at').limit(_S1_PAGE); if(last) q=q.startAfter(last);
+      const sn=await q.get({source:'server'}); if(!live()) return false;
+      _bgAdd('r',sn.size||1); S.rd.recs+=sn.size; R.read+=sn.size;
+      await (_s1RdChain=_s1RdChain.then(()=>_s1OnSnap(gen,sn,nbRef,{noCursor:true})));
+      if(!live()) return false;
+      if(sn.size<_S1_PAGE) return true;
+      last=sn.docs[sn.docs.length-1]; await _yieldTask();
+    }
+  };
+  const mend=async(a,b,srv)=>{   /* (a,b] holds srv records in the cloud and another number here */
+    const here=mineIn(a,b); if(here===srv||srv===0) return true;   /* 0 in the cloud: only old versions here; the new ones are in another slice */
+    if(srv<=_PK_LEAF||b-a<=1||(here===0&&srv<=_S1_PAGE)) return await readRange(a,b,srv);
+    let mid=0; if(here>=8){ const t=[]; rep.map.forEach(e=>{ if(e&&e.at>a&&e.at<=b) t.push(e.at); }); t.sort((x,y)=>x-y); mid=Math.floor(t[t.length>>1]); }
+    if(!(mid>a&&mid<b)) mid=Math.floor((a+b)/2);
+    const lo=await _pkCount(nb,mid,a); if(!live()) return false;
+    return (await mend(a,mid,lo))&&(await mend(mid,b,srv-lo));
+  };
+  try{
+    for(let pass=0;pass<3;pass++){
+      const t=[]; rep.map.forEach(e=>{ if(e&&e.at<=w) t.push(e.at); }); t.sort((x,y)=>x-y);
+      const edges=[0]; for(let i=_PK_SLICE;i<t.length;i+=_PK_SLICE){ const x=Math.floor(t[i]); if(x>edges[edges.length-1]&&x<w) edges.push(x); } edges.push(w);
+      const sl=[]; for(let i=1;i<edges.length;i++) sl.push([edges[i-1],edges[i]]);
+      R.slices=sl.length; if(_bgRoom('r')<sl.length*2+50) return end(false,'today\'s share of reads is used');
+      const look=async list=>{ const bad=[]; for(let i=0;i<list.length;i+=6){ if(!live()) return null; const g=list.slice(i,i+6), c=await Promise.all(g.map(x=>_pkCount(nb,x[1],x[0]))); g.forEach((x,j)=>{ const m=mineIn(x[0],x[1]); if(c[j]!==m) bad.push([x[0],x[1],c[j],m]); }); } return bad; };
+      let bad=await look(sl);
+      if(bad&&bad.length){ await new Promise(r=>setTimeout(r,window.__pkSettleMs>=0?window.__pkSettleMs:4000)); if(live()) bad=await look(bad); }   /* a record edited this moment moves to a new time: look again before calling it a difference */
+      if(!bad) return end(false,'the reader moved');
+      if(!pass) R.bad=bad.length;
+      if(!bad.length) return end(true,'');
+      if(!fix||pass===2) return end(false,'this device\'s copy differs from the cloud in '+bad.length+' of '+sl.length+' parts');
+      const miss=bad.reduce((n,x)=>n+Math.max(0,x[2]-x[3]),0);
+      if(miss>400&&!R.packs){ R.packs=true; await _pkWholeRead(getSyncConfig(),gen,nbRef,_s1Stat.rd,{pg:{},keep:true}); if(!live()) return end(false,'the reader moved'); if(S.whole&&!S.whole.fail) continue; }
+      for(const x of bad){ if(!(await mend(x[0],x[1],x[2]))) return end(false,R.why||'the reader moved'); }
+    }
+    return end(false,'not settled');
+  }finally{
+    if(live()&&_s1RepUnmerged){ await _pullRecsMerge(); for(let i=0;i<200&&live()&&(_pullInFlight||_s1RepUnmerged||_s1RecsMergeQueued);i++) await new Promise(r=>setTimeout(r,100)); }
+  }
+}
+/* v07.00 — the other direction. Once the copy is PROVED complete, a key this device believes it sent (the sig map) and the cloud does not have was never kept there: the belief is
+   dropped, and the ordinary full run sends the record again (it asks the server first when there are many, and keeps to the day's share: v06.23). Looked at twice, 6 s apart, because
+   a write of this moment is known a little before it comes back. */
+async function _pkBelief(nb, gen){
+  const find=async()=>{ if(gen!==_s1RdGen||_s1Busy||_pushInFlight||!_s1WriteGate()) return null; const m=_s1Map&&_s1MapNb===nb?_s1Map:await _s1MapLoad(nb); if(!m||!_s1Rep) return null;
+    return new Set(Object.keys(m.s).filter(k=>k!=='_head~0'&&m.s[k]!=='gone'&&!_s1Rep.map.has(k))); };
+  const a=await find(); if(!a||!a.size) return 0;
+  await new Promise(r=>setTimeout(r,window.__pkSettleMs>=0?window.__pkSettleMs:6000));
+  const b=await find(); if(!b) return 0;
+  const lost=[...b].filter(k=>a.has(k)); if(!lost.length) return 0;
+  const m=_s1Map; lost.forEach(k=>{ delete m.s[k]; delete m.p[k]; }); await _idbPut('s1:'+nb,m);
+  _pkStat.resent=(_pkStat.resent||0)+lost.length; _s1Dirty.full=true; _s1KickSoon();
+  console.warn('S1: the cloud never kept '+lost.length+' records this device believed it had sent; sending them again');
+  return lost.length;
+}
 let _pkKeepBusy=false, _pkKeepNext=0;
 async function _pkKeepRead(nb, items){   /* the text of held (lz) records, from the replica's database, for ONE pack; never put back in the map */
   const db=await _s1RdDb(); if(!db) return null;
@@ -35085,27 +35177,27 @@ async function _pkKeep(opts){
   if(!gateOk()) return no('the reader has not caught up');
   _pkKeepBusy=true; let due=false, whole=false;
   try{
-    const rep=_s1Rep, nb=rep.nb, gen=_s1RdGen, seq=_s1MergeSeq, nbRef=_syncFsDb.collection('notebooks').doc(nb);
+    const rep=_s1Rep, nb=rep.nb, gen=_s1RdGen, nbRef=_syncFsDb.collection('notebooks').doc(nb);
     await _bgLoad();
     if(_bgRoom('w')<300||_bgRoom('r')<300) return no('no room left in the day\'s share');
     const packs=nbRef.collection('packs');
-    if(!opts.force){   /* due? (at most one look per 6 h, kept in the device's database, not localStorage) */
+    if(!opts.force){   /* at most one look per 6 h, kept in the device's database, not localStorage */
       let mk=null; try{ mk=await _idbGet('pkkeep:'+nb); }catch(e){}
       if(mk&&mk.chk&&Date.now()-mk.chk<(window.__pkCheckMs!=null?window.__pkCheckMs:6*3600000)) return no('checked '+_pkTime(mk.chk));
       try{ await _idbPut('pkkeep:'+nb,{chk:Date.now()}); }catch(e){}
+    }
+    /* the self-check (every device, also one that will write no pack today), then what the cloud never kept */
+    const pr=await _pkProve(nb,gen,true);
+    if(!pr.ok) return no('nothing written: '+pr.why);
+    await _pkBelief(nb,gen);
+    if(!gateOk()||gen!==_s1RdGen) return no('the reader moved');
+    if(!opts.force){   /* due? */
       const hs=await packs.doc('h').get({source:'server'}); S.rd.packs++; _bgAdd('r',1);
       const hd=hs.exists?hs.data():null, age=(window.__pkDueMs!=null?window.__pkDueMs:(_blobSmallDev()?72:20)*3600000);
-      if(hd&&hd.v===2&&typeof hd.w==='number'&&(Date.now()-hd.w<age||hd.w>=rep.cursor)) return no('up to date ('+_pkTime(hd.w)+')');   /* nothing new since: an idle notebook is not downloaded again */
+      if(hd&&hd.v===2&&typeof hd.w==='number'&&(Date.now()-hd.w<age||hd.w>=pr.w)) return no('up to date ('+_pkTime(hd.w)+')');   /* nothing new since: an idle notebook is not downloaded again */
       due=true;
     }
-    if(!gateOk()||gen!==_s1RdGen) return no('the reader moved');
-    /* the completeness proof */
-    const w=rep.cursor; if(!(w>0)) return no('nothing read yet');
-    const cs=await nbRef.collection('recs').where('at','<=',_pkTs(w)).count().get({source:'server'});
-    const srv=cs.data().count; _bgAdd('r',Math.ceil(srv/1000)||1);
-    let mine=0; rep.map.forEach(e=>{ if(e&&e.at<=w) mine++; });
-    if(srv!==mine) return no('this device\'s copy is not complete (cloud '+srv+', here '+mine+'): nothing written');
-    if(!gateOk()||gen!==_s1RdGen||seq!==_s1MergeSeq) return no('the reader moved');
+    const w=pr.w;
     const by=new Map(); _pkIds().forEach(p=>by.set(p,[]));
     rep.map.forEach((e,k)=>{ if(e&&e.at<=w) by.get(_pkOf(k)).push(k); });
     const cache=new Map(); let wrote=0, skipped=0;
@@ -35167,14 +35259,14 @@ setInterval(_pkKeepTick,10000);
 /* The whole read from the packs (called at the start of _s1PagedRead). true = the replica holds everything up to the lowest w and the cursor is set;
    false = nothing was decided: the ordinary paged read runs from 0 (records already put are skipped there by `at`). */
 async function _pkWholeRead(cfg, gen, nbRef, st, cx){
-  const rep=_s1Rep, nb=rep.nb, S=_pkStat, packsC=nbRef.collection('packs'), ids=_pkIds(), pg=cx.pg;
+  const rep=_s1Rep, nb=rep.nb, S=_pkStat, packsC=nbRef.collection('packs'), ids=_pkIds(), pg=cx.pg||{}; ids.unshift(ids.pop());   /* 'h' FIRST here: it is written last, so without it there is no finished set and one read says so */
   const fail=why=>{ S.whole={at:Date.now(),fail:why}; return false; };
   try{
     await _bgLoad(); if(_bgRoom('r')<300) return fail('no room left in the day\'s share');
     let minW=Infinity, older=rep.older||0, reads=0, fed=0;
-    for(let i=0;i<ids.length;i+=16){
+    for(let i=0;i<ids.length;){
       if(gen!==_s1RdGen) return fail('stopped');
-      const grp=ids.slice(i,i+16);
+      const grp=ids.slice(i,i?i+16:1); i+=grp.length;
       const snaps=await Promise.all(grp.map(id=>packsC.doc(id).get({source:'server'})));
       reads+=grp.length; S.rd.packs+=grp.length; _bgAdd('r',grp.length);
       if(gen!==_s1RdGen) return fail('stopped');
@@ -35207,13 +35299,14 @@ async function _pkWholeRead(cfg, gen, nbRef, st, cx){
       const snap={docChanges:()=>ch, size:ch.length};
       try{ await (_s1RdChain=_s1RdChain.then(()=>_s1OnSnap(gen,snap,nbRef,{noCursor:true}))); }
       catch(e){ return fail('merge: '+String((e&&(e.message||e.code))||e).slice(0,80)); }
-      fed+=ch.length; pg.done+=ch.length;
-      _frPage(pg);
+      fed+=ch.length;
+      if(!cx.keep){ pg.done+=ch.length; _frPage(pg); }
       if(cx.fresh&&_frMergeDue(pg)){ const t0=performance.now(); cx.fin(); pg.mergeCost=performance.now()-t0; }
       await _yieldTask();
     }
     if(gen!==_s1RdGen) return fail('stopped');
     if(older>(rep.older||0)){ rep.older=older; try{ const db=await _s1RdDb(); if(db) db.transaction('meta','readwrite').objectStore('meta').put(older,'older|'+nb); }catch(e){} }
+    if(cx.keep){ S.whole={at:Date.now(),reads:reads,records:fed,w:minW}; return true; }   /* v07.00 — the self-check: this device's cursor stays where it is */
     const cur=Math.max(0,minW-_S1_OVERLAP_MS);
     await _s1RepSaveOrHold(nb,[],cur,st);
     if(gen!==_s1RdGen) return fail('stopped');
@@ -35740,7 +35833,6 @@ async function _s1PagedRead(cfg, gen, nbRef, recsC, st){
   const rr=(mk0&&typeof mk0==='object'&&'rr' in mk0)?!!mk0.rr:rep.map.size>0;   /* v06.23 — a RE-read: this device's copy already held records when the read began (kept across a reload) */
   pg.fresh=fresh; pg.rr=rr; pg.pages=0; pg.hist=[[Date.now(),0]]; pg.mergeAt=Date.now(); pg.mergePg=0; _frKeepCheck(pg); _frPaint();
   try{ await _idbPut('s1page:'+nb,{at:Date.now(),fresh:fresh,rr:rr}); }catch(e){}
-  if(_pkOn()&&rep.cursor===0&&!st.pass){ const wr=await _pkWholeRead(cfg,gen,nbRef,st,{pg:pg,fresh:fresh,fin:()=>{ if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true; }}); if(gen!==_s1RdGen){ pg.active=false; return false; } }   /* v06.31 · J208 R1c */
   /* v06.32 · J225 — a merge needs the head (_s1AssembleMap gives nothing without it), and the head, rewritten at nearly every save, is the NEWEST record, so the
      pages bring it last: a new device showed nothing until the end and held every page's text meanwhile. A fresh device reads it first (one read, through the same
      _s1OnSnap; noCursor: the cursor does not move). A failure only means the notes show at the end, as before. */
@@ -35753,6 +35845,7 @@ async function _s1PagedRead(cfg, gen, nbRef, recsC, st){
     }catch(e){ console.warn('S1 read: the head could not be read first',e); }
     if(gen!==_s1RdGen){ pg.active=false; return false; }
   }
+  if(_pkOn()&&rep.cursor===0&&!st.pass){ const wr=await _pkWholeRead(cfg,gen,nbRef,st,{pg:pg,fresh:fresh,fin:()=>{ if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true; }}); if(gen!==_s1RdGen){ pg.active=false; return false; } }   /* v06.31 · J208 R1c */
   let last=null, fails=0; const PN=window.__s1Page>0?(window.__s1Page|0):_S1_PAGE;   /* v06.04 · J188 — test hook for the page size */
   const fin=(whole)=>{ if(!whole&&!fresh) return; if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true; };
   for(;;){

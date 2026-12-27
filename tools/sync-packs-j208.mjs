@@ -6,7 +6,7 @@ import { playwright, serve, seedDB } from './harness.mjs';
 import { makeCloud, addDevice, on, sleep, quiet, waitSeeded, check, results, push } from './s1-fake.mjs';
 const pw = await playwright(); const srv = await serve(); const browser = await pw.chromium.launch();
 const seed = seedDB('2026-01-01T00:00:00.000Z');
-const mk = (cloud, name, w = 1440, h = 900) => addDevice(browser, srv.base, cloud, name, { width: w, height: h }, false, seed, { recsOnly: true, builtinOff: true });
+const mk = (cloud, name, w = 1440, h = 900) => addDevice(browser, srv.base, cloud, name, { width: w, height: h }, false, seed, { recsOnly: true, builtinOff: true, init: 'window.__pkOn=false;' });
 const cloud = makeCloud(); let T, P; const errs = [];
 try {
   T = await mk(cloud, 'T');
@@ -19,7 +19,7 @@ try {
   check(JSON.stringify(a1) === JSON.stringify(a2) && a1.every((x) => /^\d+$/.test(x) && +x < 256), '179a _pkOf gives the same pack for 1,000 keys after a reload');
   const sp = await on(T, () => { const c = {}; for (let i = 0; i < 30000; i++) { const p = _pkOf('articles~n-' + (1700000000000 + i * 37) + '-' + i); c[p] = (c[p] || 0) + 1; } const v = Object.values(c); return { n: v.length, max: Math.max(...v), avg: 30000 / 256 }; });
   check(sp.n === 256 && sp.max <= 3 * sp.avg, `179a spread: 30,000 keys fill ${sp.n} packs, the largest holds ${sp.max} (average ${sp.avg.toFixed(0)})`);
-  check(await on(T, () => _pkOf('_head~0') === 'h' && _pkOn() === false), '179a the head is "h" and the switch is OFF');
+  check(await on(T, () => _pkOf('_head~0') === 'h' && (() => { const off = _pkOn() === false; delete window.__pkOn; const v = _pkOn(); window.__pkOn = false; return off && v === true; })()), '179a the head is "h" and the switch is ON (v07.00; it was OFF until then)');
   /* 179b */
   const rt = (noCs) => on(T, async (noCs) => {
     if (noCs) { window.__csSave = window.CompressionStream; window.__dsSave = window.DecompressionStream; delete window.CompressionStream; delete window.DecompressionStream; }
@@ -60,7 +60,7 @@ try {
   });
   check(fit.smallSpill === 0, '179d a body under the limit spills nothing');
   check(fit.raw > 900000 && fit.size <= 900000 && fit.spill.length > 0 && fit.spill[0] === fit.biggest && fit.noJ && fit.left === 31, `179d an oversize body (${fit.raw} bytes) spills ${fit.spill.length} largest entries first and then fits (${fit.size} bytes)`);
-  /* 179e */
+  /* 179e — v07.00: ON as shipped, so this part (an app that never touches a pack) runs with the switch off (set in mk) */
   P = await mk(cloud, 'P');
   await on(T, () => { jebAddItem('jp-idea', 'packs R1a'); DB.theme.fontSize = 16; persist(); });
   await push(cloud, T); await waitSeeded(cloud, T, 120000);

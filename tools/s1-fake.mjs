@@ -25,9 +25,9 @@ const FAKE_SDK = String.raw`(function(){
   window.__fsDeliverQ = (id, changes) => { const l = qls[id]; if (!l) return;
     try { l.cb({ docChanges: () => changes.map((c) => ({ type: c.type, doc: { id: c.id, data: () => conv(c.data), metadata: { hasPendingWrites: !!c.pending } } })) }); } catch (e) { console.error(e); } };
   window.__fsDeliverQErr = (id, e) => { const l = qls[id]; if (l && l.err) l.err(mkErr(e)); };
-  function query(path, cur, after, lim){ const q = { orderBy(){ return q; }, limit: (n) => query(path, cur, after, n),
-    startAfter: (s) => { const t = s.data().at; return query(path, cur, [t.seconds, t.nanoseconds, s.id], lim); },   /* v05.97 · J176: the paged first read */
-    async get(opts){ const r = await window.__fsListAt(path, (opts && opts.source) || 'default', [cur.seconds, cur.nanoseconds], after || null, lim || 0); if (r.error) throw mkErr(r.error); const docs = r.docs.map((x) => ({ id: x.id, data: () => conv(x.d), metadata: { hasPendingWrites: false } })); return { size: docs.length, docs, forEach: (cb) => docs.forEach(cb), docChanges: () => docs.map((doc) => ({ type: 'added', doc })) }; },
+  function query(path, cur, after, lim, le){ const q = { orderBy(){ return q; }, limit: (n) => query(path, cur, after, n, le), where: (f, op, v) => { if (f !== 'at' || op !== '<=') throw new Error('the stand-in knows only at <='); return query(path, cur, after, lim, [v.seconds, v.nanoseconds]); },   /* v07.00: a time range */
+    startAfter: (s) => { const t = s.data().at; return query(path, cur, [t.seconds, t.nanoseconds, s.id], lim, le); },   /* v05.97 · J176: the paged first read */
+    async get(opts){ const r = await window.__fsListAt(path, (opts && opts.source) || 'default', [cur.seconds, cur.nanoseconds], after || null, lim || 0, le || null); if (r.error) throw mkErr(r.error); const docs = r.docs.map((x) => ({ id: x.id, data: () => conv(x.d), metadata: { hasPendingWrites: false } })); return { size: docs.length, docs, forEach: (cb) => docs.forEach(cb), docChanges: () => docs.map((doc) => ({ type: 'added', doc })) }; },
     onSnapshot(cb, err){ const id = ++qid; qls[id] = { cb, err }; window.__fsListenQ(id, path, [cur.seconds, cur.nanoseconds]); return () => { delete qls[id]; window.__fsUnlistenQ(id); }; } }; return q; }
   function docRef(path){ return { _path: path, id: path.split('/').pop(),
     collection: (n) => collRef(path + '/' + n),
@@ -43,9 +43,7 @@ const FAKE_SDK = String.raw`(function(){
   /* v05.96 · J175 — orderBy(documentId()).limit(n).startAfter(doc).get({source}) pages through a collection by id */
   function pq(path, after, lim){ return { orderBy: () => pq(path, after, lim), limit: (n) => pq(path, after, n), startAfter: (s) => pq(path, s && s.id, lim),
     async get(opts){ const r = await window.__fsList(path, (opts && opts.source) || 'default', after || '', lim || 0); if (r.error) throw mkErr(r.error); const rows = r.docs.map((x) => ({ id: x.id, data: () => conv(x.d) })); return { size: rows.length, docs: rows, forEach: (cb) => rows.forEach(cb) }; } }; }
-  /* v06.30 · J208 R1c — where('at','<=',x).count().get(): the number of docs whose server time is <= x (the keeper's completeness proof) */
-  function leQuery(path, v){ return { count: () => ({ async get(){ const r = await window.__fsCountLe(path, [v.seconds, v.nanoseconds]); if (r.error) throw mkErr(r.error); return { data: () => ({ count: r.n }) }; } }) }; }
-  function collRef(path){ return { doc: (id) => docRef(path + '/' + id), orderBy: () => pq(path, '', 0), where: (f, op, v) => (op === '==' ? eqQuery(path, f, v, 0) : op === '<=' ? leQuery(path, v) : query(path, v)),
+  function collRef(path){ return { doc: (id) => docRef(path + '/' + id), orderBy: () => pq(path, '', 0), where: (f, op, v) => (op === '==' ? eqQuery(path, f, v, 0) : query(path, v)),
     async get(){ const r = await window.__fsList(path); const rows = r.docs.map((x) => ({ id: x.id, data: () => conv(x.d) })); return { size: rows.length, forEach: (cb) => rows.forEach(cb) }; } }; }
   function batch(){ const ops = []; const b = {
     set(ref, data){ ops.push({ t: 'set', p: ref._path, d: JSON.parse(JSON.stringify(data)) }); return b; },
@@ -59,7 +57,7 @@ const FAKE_SDK = String.raw`(function(){
   fb.firestore.FieldPath = { documentId: () => ({ __docId: 1 }) };   /* v05.96 · J175 */
   fb.firestore.Blob = FB;
   fb.auth = function(){ return { setPersistence: async () => {}, signInWithPopup: async () => ({}), signOut: async () => {},
-    currentUser: { uid: 'u-s1' }, onAuthStateChanged(cb){ setTimeout(() => cb({ uid: 'u-s1', email: 'owner@example.invalid' }), 30); return () => {}; } }; };
+    currentUser: { uid: 'u-s1', getIdToken: async () => 'fake-token' }, onAuthStateChanged(cb){ setTimeout(() => cb({ uid: 'u-s1', email: 'owner@example.invalid' }), 30); return () => {}; } }; };
   fb.auth.Auth = { Persistence: { LOCAL: 'local' } };
   fb.auth.GoogleAuthProvider = function(){};
 })();`;
@@ -167,6 +165,7 @@ async function addDevice(browser, base, cloud, name, viewport, touch, seed, opts
   const realSiteHit = (r) => { d.errors.push('real-site request: ' + r.request().url()); r.abort(); };
   await ctx.route('**://mappingmyjourney.com/**', realSiteHit);
   await ctx.route('**://*.mappingmyjourney.com/**', realSiteHit);
+  await ctx.addInitScript('window.__pkFirstMs = 99999999;');   /* v07.00: the packs are ON as shipped, but the keeper's own timer waits for the checks that are about it (they set __pkFirstMs or call _pkKeep) */
   if (opts.init) await ctx.addInitScript(opts.init);   /* v05.97 · J176: page-side test hooks that survive a reload (__bigReads, __s1PageRetry…) */
   if (opts.builtinOff) await ctx.addInitScript('window.__builtinOff = true;');   /* v05.87: _BUILTIN_ON ships true; a check that is not about the built-in sign-in turns it off */
   await ctx.addInitScript(([db, c, recsOnly, noCfg]) => {
@@ -197,20 +196,29 @@ async function addDevice(browser, base, cloud, name, viewport, touch, seed, opts
     cloud.reads.push({ p: path + '/*', dev: d.name }); return { docs }; });
   /* v05.97 · J176 — where('at','>',x).orderBy('at').limit(n).startAfter(doc).get({source}): the paged first read. Rows in (at, id) order; d.failReads / d.offline / d.failListAfter (n pages
      let through, then fail) fail it with d.failCode (default 'unavailable'); cloud.pagedAt counts the pages, cloud.pageLog says which ones. Mirrors s1-fake.mjs / sync-s1.mjs. */
-  await ctx.exposeBinding('__fsListAt', async (_s, path, src, cur, after, lim) => { await sleep(10 + (cloud.pageDelay || 0));   /* v06.04 · J188: cloud.pageDelay = how long the (stand-in) server takes to answer one page */
+  await ctx.exposeBinding('__fsListAt', async (_s, path, src, cur, after, lim, le) => { await sleep(10 + (cloud.pageDelay || 0));   /* v06.04 · J188: cloud.pageDelay = how long the (stand-in) server takes to answer one page */
     if (d.offline || d.failReads || (d.failListAfter != null && d.failListAfter <= 0)) return { error: { code: d.failCode || 'unavailable', message: 'Failed to get documents from server.' } };
     if (d.failListAfter != null) d.failListAfter--;
     const cmp = (a, b) => (a[0] - b[0]) || (a[1] - b[1]);
-    let rows = []; for (const [p, v] of cloud.store) { if (!p.startsWith(path + '/') || p.slice(path.length + 1).includes('/')) continue; if (!v.at || !v.at.__ts || cmp(v.at.__ts, cur) <= 0) continue; rows.push({ id: p.split('/').pop(), d: v }); }
+    let rows = []; for (const [p, v] of cloud.store) { if (!p.startsWith(path + '/') || p.slice(path.length + 1).includes('/')) continue; if (!v.at || !v.at.__ts || cmp(v.at.__ts, cur) <= 0 || (le && cmp(v.at.__ts, le) > 0)) continue; rows.push({ id: p.split('/').pop(), d: v }); }
     rows.sort((a, b) => cmp(a.d.at.__ts, b.d.at.__ts) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     if (after) rows = rows.filter((x) => { const c = cmp(x.d.at.__ts, [after[0], after[1]]); return c > 0 || (c === 0 && x.id > after[2]); });
     if (lim) rows = rows.slice(0, lim);
     cloud.pagedAt = (cloud.pagedAt || 0) + 1; (cloud.pageLog = cloud.pageLog || []).push({ dev: d.name, after: after ? after[2] : null, n: rows.length });
     cloud.reads.push({ p: path + '/*at', dev: d.name }); return { docs: rows }; });
-  await ctx.exposeBinding('__fsCountLe', async (_s, path, cur) => { await sleep(10); if (d.offline || d.failReads) return { error: { code: d.failCode || 'unavailable', message: 'Failed to get count from server.' } };
-    const cmp = (a, b) => (a[0] - b[0]) || (a[1] - b[1]); let n = 0;
-    for (const [p, v] of cloud.store) { if (!p.startsWith(path + '/') || p.slice(path.length + 1).includes('/')) continue; if (v.at && v.at.__ts && cmp(v.at.__ts, cur) <= 0) n++; }
-    cloud.counts = (cloud.counts || 0) + 1; cloud.reads.push({ p: path + '/*count', dev: d.name, n: Math.ceil(n / 1000) || 1 }); return { n }; });
+  /* v07.00 · J208 — the count is a plain web request (the real library has no count()): POST …/documents/notebooks/{nb}:runAggregationQuery, answered as Firestore answers it */
+  await ctx.route('**/firestore.googleapis.com/**:runAggregationQuery', async (r) => {
+    const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, content-type', 'access-control-allow-methods': 'POST' }, rq = r.request();
+    if (rq.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: H, body: '' });
+    if (d.offline || d.failReads) return r.abort();
+    if (rq.headers().authorization !== 'Bearer fake-token') return r.fulfill({ status: 403, headers: H, body: '{}' });
+    const q = JSON.parse(rq.postData()).structuredAggregationQuery, wh = q.structuredQuery.where, path = decodeURIComponent(/documents\/(.*):run/.exec(rq.url())[1]) + '/' + q.structuredQuery.from[0].collectionId;
+    const fs = (wh.compositeFilter ? wh.compositeFilter.filters : [wh]).map((x) => x.fieldFilter), ts = (t) => { const m = /^(.*)\.(\d+)Z$/.exec(t); return [Date.parse(m[1] + 'Z') / 1000, +m[2].padEnd(9, '0')]; }, cmp = (a, b) => (a[0] - b[0]) || (a[1] - b[1]); let n = 0;
+    const ok = (t) => fs.every((f) => { const c = cmp(t, ts(f.value.timestampValue)); if (f.op === 'GREATER_THAN') return c > 0; if (f.op === 'LESS_THAN_OR_EQUAL') return c <= 0; throw new Error('op ' + f.op); });
+    for (const [p, v] of cloud.store) { if (!p.startsWith(path + '/') || p.slice(path.length + 1).includes('/')) continue; if (v.at && v.at.__ts && ok(v.at.__ts)) n++; }
+    cloud.counts = (cloud.counts || 0) + 1; cloud.reads.push({ p: path + '/*count', dev: d.name, n: Math.ceil(n / 1000) || 1 });
+    return r.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify([{ result: { aggregateFields: { n: { integerValue: String(n) } } }, done: true }]) });
+  });
   await ctx.exposeBinding('__fsListen', async (_s, path) => { d.listens.add(path); const data = cloud.store.has(path) ? cloud.store.get(path) : null; setTimeout(() => d.page.evaluate(([p, x]) => window.__fsDeliver && window.__fsDeliver(p, x), [path, data]).catch(() => {}), 50); });
   await ctx.exposeBinding('__fsListenQ', async (_s, id, path, cur) => { d.qsubs.set(id, { path, cur, sent: new Map() }); setTimeout(() => cloud.deliverQ(d, id, true), 50); });
   await ctx.exposeBinding('__fsUnlistenQ', async (_s, id) => { d.qsubs.delete(id); });

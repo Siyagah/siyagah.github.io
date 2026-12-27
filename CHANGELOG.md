@@ -12,6 +12,36 @@ session.
 
 ---
 
+## v07.00 — J208: the packs are switched on, and every device checks itself against the cloud (28 Dec 2026)
+
+Built by the Architect. The owner, 19 Dec 2026: "SYNC still remains a big issue. I want you to dig deep, FIX this once and for all." R1a (v06.26), R1b (v06.27) and R1c (v06.31) built the packs switched off; this round measured them, repaired them and switched them on.
+
+**Found before switching on: the keeper could never have worked on a real device.** `_pkKeep` proves its copy complete with a server count, and called `query.count()`. The Firebase library the app loads (9.23.0, compat) has no `count()`; only the stand-in cloud of the checks had one, so 36 checks passed. The packs would have been "on" and never written.
+
+**What changed (`index.html`):**
+- **`_pkCount(nb, ms, from)`** asks Firestore's own web address (`:runAggregationQuery`) as the signed-in owner. A refusal or no answer throws; it is never taken for a number.
+- **`_pkOn()` is on** (`window.__pkOn=false` is test-only). `recs` stays the everyday channel and is written and read exactly as before; the packs are an addition a whole read uses.
+- **The self-check `_pkProve(nb, gen, fix)`**, on every device (first look a minute after it has caught up, then at most every 6 hours): the records up to the cursor are cut by server time into slices of about 500 and each slice is counted on the server (about one read a slice). A missing record makes a slice short; an OLD version sits in the wrong slice, which the single total of R1c could not see. A slice that differs is looked at again after 4 s, then halved until small, and only that is read again, through `_s1OnSnap`; over 400 missing come from the packs when there are any. It stops at the day's share, keeps what it read, and goes on at the next check. Before this, a device whose copy fell behind its cursor could complete itself only by reading everything again, which the day's share (12,000) cut off on a big notebook.
+- **`_pkBelief`**: once the copy is proved complete, a record this device believes it sent and the cloud does not hold is sent again (looked at twice, 6 s apart; the ordinary full run sends it, inside the day's share).
+- The keeper writes packs only after the self-check says complete, at `w` = the cursor in whole milliseconds.
+- `_pkWholeRead` reads pack `h` first: it is written last, so when there is no finished set one read says so (16 before). A fresh device reads the head before the packs too (v06.32's rule), so notes show at once.
+- 🩺 Diagnostics: the packs row says what the self-check found.
+
+**Measured** (stand-in cloud, 30,517 records, 120 M characters, phone and tablet at CPU ×4, both new, reading at the same time with the shipped daily shares; `claude/j208/scale.mjs`):
+
+| | v06.32 | v07.00 |
+|---|---|---|
+| reads for a whole notebook | 30,517 | 266 |
+| time to have it all | 3 days (12,000 a day) | 29 s |
+| first notes shown | – | 6.2 s |
+| smallest memory cap a phone survives, 15,000 notes | 300 MB (fails at 230) | 230 MB |
+
+The computer writes the 257 packs in the background (largest under 1 MiB, no long task at 6,000 notes); three devices editing together ended the same.
+
+**Checks:** 186 (new, `tools/sync-selfcheck-j208.mjs`): lost records, an old version with the right total, records the cloud never kept, the share, the shipped timer. **187 (new, `tools/real-firestore.mjs`): the app with the REAL library against Google's Firestore emulator**, and the stand-in cloud held to the real library's calls (187a), so it can never again offer one that does not exist. Changed on purpose: 179a (the switch is on), 179e/181 (they set it off themselves), 184f (an incomplete copy now completes itself; the refusal is tested with the repair held back). In the other checks the keeper's own timer waits (`__pkFirstMs` in `s1-fake.mjs`).
+
+**Not done:** R2, the everyday writes through packs (an import still costs one write per note, and one read per note on each other device).
+
 ## v06.32 — J225: a new device shows its notes while it reads the cloud, and needs less memory (27 Dec 2026)
 
 Built by the Architect. J225 said a new device's first read of the whole notebook peaked at about 14× the notebook's size. Measured before any code was changed.
