@@ -778,3 +778,5 @@ The Calendar like Google Calendar. `node tools/calendar-j195.mjs [--shots=<dir>]
 which knows only what we wrote into it: it once offered a `count()` the real library lacks, and a whole feature passed 36 checks without being able to work.
 
 `node tools/sheet-csv-j07.mjs` (block 188, v07.01) checks whole-column and whole-row formulas and CSV files in a table, with a real file chooser and real downloads.
+
+`node tools/window-handle-j228.mjs` (block 189, v07.02) checks where a new note's window opens and that the side pane's tab stays on its edge, with a real mouse.

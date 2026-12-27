@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="07.01">
+<meta name="app-version" content="07.02">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -2176,18 +2176,21 @@ html.jeb-app #jeb-deck{top:var(--jeb-hd)}
   left:262px; /* updated by JS to match actual sidebar width */
   transform:translateY(-50%);
   z-index:400;
-  width:18px;height:52px;
+  width:14px;height:56px;
   display:flex;align-items:center;justify-content:center;
-  background:#1A2B1D;
-  border:1px solid rgba(255,255,255,.18);border-left:none;
+  background:linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.28)),var(--forest);
+  border:0;
   border-radius:0 8px 8px 0;
-  color:#6DC994;font-size:13px;cursor:pointer;
-  transition:left .2s ease, background .15s;
+  color:#fff;font-size:9px;line-height:1;cursor:col-resize;
+  transition:width .12s ease;
+  touch-action:none;user-select:none;-webkit-user-select:none;
   -webkit-tap-highlight-color:transparent;
-  box-shadow:2px 0 10px rgba(0,0,0,.3);
+  box-shadow:1px 1px 4px rgba(0,0,0,.18);
   padding:0;
 }
-#sb-toggle:hover{background:#243626;color:#8DE6A8}
+#sb-toggle.shut{cursor:pointer}
+#sb-toggle:hover,#sb-toggle.act{width:18px}
+#sb-toggle:focus-visible{outline:2px solid var(--green);outline-offset:1px}
 /* Hidden on mobile/tablet — those use pane-nav instead */
 @media(max-width:1199.98px){#sb-toggle{display:none!important}}
 
@@ -4604,7 +4607,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.01</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.02</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -10349,19 +10352,19 @@ function toggleSB(){
   updateSbToggle();
   renderP2H();renderP3H();
 }
-/** Position the ◀/▶ tab at the sidebar's right edge. */
+/* v07.02 · J228 — the tab sits where the pane's edge really IS. It was placed from the width last written, and the pane is also sized by the start-up fit, by a transition and by the
+   window, so it stayed behind in the middle of the pane (the owner's screenshot). A ResizeObserver on the pane now moves it with every change, whoever makes it. */
+let _sbTgRO=null;
 function updateSbToggle(){
   const btn=document.getElementById('sb-toggle');
   if(!btn||window.innerWidth<1200)return;
   const sb=document.getElementById('sb');
-  const closed=sb.classList.contains('closed');
-  btn.textContent=closed?'▶':'◀';
-  btn.title=closed?'Expand sidebar':'Collapse sidebar';
-  /* After transition ends, left = 0 (closed) or sidebar pixel width (open).
-     We read offsetWidth AFTER toggling the class so the browser gives us the
-     transitioning-to value via the CSS inline width, not the animated value. */
-  const targetLeft=closed?0:parseInt(sb.style.width)||sb.offsetWidth||262;
-  btn.style.left=targetLeft+'px';
+  if(!_sbTgRO&&typeof ResizeObserver==='function'){ _sbTgRO=new ResizeObserver(()=>updateSbToggle()); _sbTgRO.observe(sb); }
+  const closed=sb.classList.contains('closed'), g=closed?'▶':'◀', t=closed?'Show the side pane':'Click to hide the side pane, drag to resize it';
+  if(btn.textContent!==g) btn.textContent=g;
+  if(btn.title!==t){ btn.title=t; btn.setAttribute('aria-label',t); }
+  btn.classList.toggle('shut',closed);
+  btn.style.left=Math.max(0,Math.round(sb.getBoundingClientRect().right))+'px';
   btn.style.display=sb.classList.contains('pp')?'none':'';   /* v05.52 · J82: a popped-out side pane has no edge tab */
 }
 /* v04.56 — ST.etags/ST.efolders are staged fields, exactly like ST.etitle,
@@ -17589,6 +17592,16 @@ function _fwDefaultGeom(n){
   const y=Math.max(8,Math.min(Math.round((vh-h)/2)+off,Math.max(8,vh-h-8)));
   return {w:w,h:h,x:x,y:y};
 }
+/* v07.02 · J228 — a NEW note on a computer opens at the size and place the owner chose by screenshot: 956 × 743 at 662, 27 in a 1920 × 923 window, in proportion on other screens.
+   Another window already standing there moves it 26 px, so neither is hidden. A window the owner then moves or resizes is remembered for that note, as before. */
+function _fwNewGeom(){
+  const vw=window.innerWidth,vh=window.innerHeight, w=Math.round(Math.min(Math.max(vw*956/1920,720),vw-16)), h=Math.round(Math.min(Math.max(vh*743/923,420),vh-16));
+  let x=Math.max(8,Math.min(Math.round(vw*662/1920),vw-w-8)), y=Math.max(8,Math.min(Math.round(vh*27/923),vh-h-8));
+  const at=[...document.querySelectorAll('.float-win:not(.fw-tk)')].map(e=>e.getBoundingClientRect());
+  for(let k=0;k<12&&at.some(r=>Math.abs(r.left-x)<12&&Math.abs(r.top-y)<12);k++){ x=Math.min(x+26,vw-w-8); y=Math.min(y+26,Math.max(8,vh-h-8)); }
+  return {w,h,x,y};
+}
+let _fwNewAid=null;   /* the note popOutNote() is opening as a new one, set by _openNewNoteWindow() */
 function _fwCreate(aid){
   const a=DB.articles.find(x=>x.id===aid);if(!a)return;
   const n=document.querySelectorAll('.float-win').length;
@@ -17605,7 +17618,7 @@ function _fwCreate(aid){
     w=Math.min(saved.width,vw-8);h=Math.min(saved.height,vh-8);
     x=Math.max(0,Math.min(saved.left,vw-w));y=Math.max(0,Math.min(saved.top,vh-h));
   } else {
-    const d=_fwDefaultGeom(n);
+    const d=_fwNewAid===aid&&vw>=1200?_fwNewGeom():_fwDefaultGeom(n);
     w=d.w;h=d.h;x=d.x;y=d.y;
   }
   win.style.cssText='left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px;z-index:'+(++_fwZTop);
@@ -21869,8 +21882,7 @@ document.addEventListener('mousemove',e=>{
 document.addEventListener('mouseup',()=>{
   if(!_rz)return;_rz=false;document.getElementById('rsz').classList.remove('act');
   document.body.style.cursor='';document.body.style.userSelect='';
-  const _sbw=document.getElementById('sb')?.style.width;
-  if(_sbw)localStorage.setItem('siyagah-sb-w',_sbw);
+  _sbSaveW();
 });
 // Touch support for mobile resize
 document.getElementById('rsz').addEventListener('touchstart',e=>{
@@ -21883,9 +21895,18 @@ document.addEventListener('touchmove',e=>{
 },{passive:false});
 document.addEventListener('touchend',()=>{
   if(!_rz)return;_rz=false;
-  const _sbwt=document.getElementById('sb')?.style.width;
-  if(_sbwt)localStorage.setItem('siyagah-sb-w',_sbwt);
+  _sbSaveW();
 });
+/* v07.02 · J228 — a width the owner dragged is kept: the start-up fit used to replace it at every opening. ";own" marks it; 🧰 → Auto-fit width goes back to the automatic one. */
+function _sbSaveW(){ const w=document.getElementById('sb')?.style.width; if(w) try{ localStorage.setItem('siyagah-sb-w',w+';own'); }catch(e){} }
+function _sbOwnW(){ try{ const m=/^(\d+)px;own$/.exec(localStorage.getItem('siyagah-sb-w')||''); return m?+m[1]:0; }catch(e){ return 0; } }
+/* the tab on the edge: a click hides or shows the pane, a drag resizes it */
+(()=>{ const b=document.getElementById('sb-toggle'), sb=document.getElementById('sb'); let d=null, moved=false; if(!b||!sb) return;
+  b.addEventListener('pointerdown',e=>{ if(e.button!==0) return; moved=false; if(sb.classList.contains('closed')) return; d={x:e.clientX,w:sb.offsetWidth,on:false}; try{ b.setPointerCapture(e.pointerId); }catch(x){} });
+  b.addEventListener('pointermove',e=>{ if(!d) return; const dx=e.clientX-d.x; if(!d.on){ if(Math.abs(dx)<5) return; d.on=moved=true; b.classList.add('act'); sb.style.transition='none'; } sb.style.width=_sbClampW(d.w+dx)+'px'; updateSbToggle(); jebLayout(); });
+  const end=()=>{ if(!d) return; const on=d.on; d=null; if(on){ b.classList.remove('act'); sb.style.transition=''; _sbSaveW(); } };
+  b.addEventListener('pointerup',end); b.addEventListener('pointercancel',end);
+  b.addEventListener('click',e=>{ if(moved){ moved=false; e.preventDefault(); e.stopImmediatePropagation(); } },true); })();
 
 /* ── Pane 2 / Pane 3 resize handle ──────────────────────────────── */
 let _rz2=false,_rz2X=0,_rz2W=0;
@@ -22424,6 +22445,7 @@ window.addEventListener('resize',()=>{
 
 function autoFit(silent=false){
   if(!DB.folders.length)return;
+  if(silent&&_sbOwnW())return;   /* v07.02 — the owner's own width stays */
   const probe=document.createElement('span');
   probe.style.cssText='position:fixed;visibility:hidden;font:12.5px "DM Sans",sans-serif;white-space:nowrap;top:-9999px;left:-9999px';
   document.body.appendChild(probe);
@@ -22438,7 +22460,7 @@ function autoFit(silent=false){
   document.body.removeChild(probe);
   const w=Math.max(200,Math.min(580,maxW+8));    // 8px breathing room, cap at 580
   document.getElementById('sb').style.width=w+'px';
-  if(!silent)toast('Sidebar resized to fit ✓');
+  if(!silent){ try{ localStorage.setItem('siyagah-sb-w',w+'px'); }catch(e){} toast('Sidebar resized to fit ✓'); }
 }
 
 /* ── Drag & Drop ─────────────────────────────────────────────────── */
@@ -32656,6 +32678,10 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'07.02', d:'28 Dec 2026', t:[
+    'On a computer, a new note opens at the size and place you chose, to the right of the side pane.',
+    'The small tab on the side pane\'s edge now stays on the edge. Click it to hide the pane, drag it to resize the pane. The width you drag is kept.'
+  ]},
   {v:'07.01', d:'28 Dec 2026', t:[
     'Tables in a note open and save CSV files (from Excel, Google Sheets or a bank): the new CSV button on the table\'s toolbar. Phone numbers keep their first 0.',
     'A formula can use a whole column or row: =SUM(B:B) keeps counting as you add rows. While typing a formula, tap a column letter or a row number to put it in.',
@@ -32995,7 +33021,7 @@ function _openNewNoteWindow(aid,fid){
   ST.article=aid;ST.editing=false;
   render();
   if(window.innerWidth<1200)showPane('p3');
-  popOutNote(aid);
+  _fwNewAid=aid;try{popOutNote(aid);}finally{_fwNewAid=null;}
   /* Title first, so the very next keystroke names the note — exactly what
      the old Pane 3 flow did with #ti. */
   setTimeout(function(){
@@ -45431,7 +45457,7 @@ function _bvEnd(){
   (()=>{
     const _sw=localStorage.getItem('siyagah-sb-w');
     const sb=document.getElementById('sb');
-    if(_sw&&sb){sb.style.width=_sw;}
+    if(_sw&&sb){sb.style.width=_sw.replace(';own','');}
     /* v05.52 · J82 — the note list's width, and the panes popped out on this device */
     try{ const _pw=localStorage.getItem('siyagah-p2-w'), p2=document.getElementById('p2'); if(_pw&&p2&&/^\d+px$/.test(_pw)) p2.style.width=_pw; }catch(e){}
     try{ _ppLoad(); ['sb','p2'].forEach(p=>{ if(_ppState[p]&&_ppState[p].on) _ppSet(p,true,true); }); }catch(e){}
