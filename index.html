@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.30">
+<meta name="app-version" content="06.31">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4604,7 +4604,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.30</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.31</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -4797,12 +4797,12 @@ let _dbLoaded=false;
    _JOB_GAP ms apart, so they never share a tick. Gated by their TIMERS and listeners only (`_jobOk(name)`); a direct call (a button, a test) is
    never held. NOT held: the recs reader and the push gate (initAuth/initSync), loadDB()'s reads, the service worker, pagehide/visibilitychange saves,
    the reminder-mail writer. `_jobsArm()` is idempotent; a 20 s fallback arms it even if boot never reaches its first render. */
-const _JOB_ORDER=['news','ms','mp','mi','pk','mydb','mmj','op'], _JOB_GAP=350;
+const _JOB_ORDER=['news','ms','mp','mi','pk','pkk','mydb','mmj','op'], _JOB_GAP=350;
 const _jobs={armed:false,at:0,ok:{},t:{}};
 function _jobOk(n){ return !!_jobs.ok[n]; }
 function _jobsArm(){
   if(_jobs.armed) return; _jobs.armed=true; _jobs.at=Date.now();
-  const kick={ news:()=>_newsTick(), ms:()=>_msTick(), mp:()=>_mpTick(), mi:()=>_miTick(), pk:()=>_picKeepTick(), mydb:()=>_mydbTick(), mmj:()=>_mmjSyncTick(), op:()=>_opTick() };
+  const kick={ news:()=>_newsTick(), ms:()=>_msTick(), mp:()=>_mpTick(), mi:()=>_miTick(), pk:()=>_picKeepTick(), pkk:()=>_pkKeepTick(), mydb:()=>_mydbTick(), mmj:()=>_mmjSyncTick(), op:()=>_opTick() };
   _JOB_ORDER.forEach((n,i)=>setTimeout(()=>{ _jobs.ok[n]=true; _jobs.t[n]=Date.now(); try{ const r=kick[n](); if(r&&r.catch) r.catch(()=>{}); }catch(e){} },i*_JOB_GAP));
 }
 function _jobsArmIdle(){
@@ -18123,7 +18123,7 @@ function _pkBarHTML(idAttr,mode){
 }
 const _pkRoot=el=>el&&el.closest?el.closest('#p3.modal-mode,.float-win'):null;
 const _PK_ED='#ed,.fw-ed,#ti,.fw-ti';
-let _pkCur=null,_pkT=0,_pkTapAt=0,_pkTapRoot=null,_pkMaxH=0,_pkMaxW=0;
+let _pkCur=null,_pkT=0,_pkTapAt=0,_pkTapRoot=null,_pkTapOn=false,_pkMaxH=0,_pkMaxW=0;
 /* Is the on-screen keyboard really up? iPhone (Safari ignores
    interactive-widget): the visual viewport is shorter than the layout one.
    Android Chrome (resizes-content): the layout viewport itself shrinks, so
@@ -18193,12 +18193,18 @@ function _pkFull(btn,on){
   requestAnimationFrame(()=>{const f=r.querySelector(on?'.pk-exit':'.pk-full-btn');if(f)try{f.focus();}catch(e){}});
 }
 document.addEventListener('pointerdown',e=>{
+  _pkTapOn=false;
   if(window.innerWidth>=640)return;
   const t=e.target&&e.target.closest?e.target.closest(_PK_ED):null;
   const r=t&&_pkRoot(t);if(!r)return;
-  _pkTapRoot=r;_pkTapAt=Date.now();
-  setTimeout(_pkCheck,0);
+  _pkTapRoot=r;_pkTapAt=Date.now();_pkTapOn=true;
 },true);
+/* v06.31 — the layout may change only when the tap is OVER. It used to change at finger-down: with the caret already in the note text (as a pop-up opens), a tap
+   on the title moved the title away before the browser placed the tap, which then landed in the note text, and the typing went into the note (check 75e). A tap
+   that focuses another field still switches at once through focusin, after the browser has chosen the field. _pkTapOn: only a tap that BEGAN in the title or the text counts; a tap on 💾 must
+   not turn the layout on again (check 44d). */
+document.addEventListener('pointerup',()=>{if(_pkTapOn&&_pkTapRoot){_pkTapAt=Date.now();setTimeout(_pkCheck,350);}},true);   /* in case no click follows */
+document.addEventListener('click',()=>{if(_pkTapOn&&_pkTapRoot&&Date.now()-_pkTapAt<1500)setTimeout(_pkCheck,0);},true);
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
   const r=document.querySelector('.pk-full:not(.pk-typing)');if(!r)return;
@@ -32650,6 +32656,10 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'06.31', d:'27 Dec 2026', t:[
+    'A repair on the phone: in a pop-up note, tapping the title and typing could put your words into the note text instead. The tap now lands where your finger is.',
+    'Groundwork for a faster sync, switched off for now.'
+  ]},
   {v:'06.30', d:'27 Dec 2026', t:[
     'The table in a note now has 485 of Excel’s functions (it had about 115): statistics, finance, engineering, dates and times, text, lookups and more. Edit a note, tap in a table, then ƒx Functions to search them.',
     'New: one formula can fill many cells, for example =SORT(A1:A20), =FILTER(…), =UNIQUE(…) or =SEQUENCE(10). Text such as 9:30 now counts as a time in a calculation.']},
@@ -34876,7 +34886,7 @@ async function _s1Exec(nbId, snap, xo){
     }
   }
   await commit();
-  if(_pkOn()){ try{ await _pkWrite(nb, work, xo); }catch(err){ _pkStat.err=String(err&&err.message||err); console.warn('packs: write skipped:',err); } }
+  if(_pkOn()&&_pkEvery()){ try{ await _pkWrite(nb, work, xo); }catch(err){ _pkStat.err=String(err&&err.message||err); console.warn('packs: write skipped:',err); } }
   try{ const hr=snap.get('_head~0'); if(hr&&work.some(w=>w[0]==='_head~0')){ const c=_zhCount(JSON.parse(hr.json)); _zhSent={p:c.p,i:c.i,at:Date.now()}; } }catch(_){}
   if(!snap.partial){ let seeded=true; snap.forEach((r,key)=>{ if(m.s[key]!==r.sig) seeded=false; }); _s1Stat.seeded=seeded; if(seeded) _blobClear(nbId,snap.seq).catch(()=>{}); }   /* v06.28 (d) */
   _s1Stat.lastRun=Date.now(); _s1Stat.lastWritten=written; _s1Stat.lastErr=null;
@@ -34941,7 +34951,7 @@ function _pkOf(key){
 }
 function _pkOn(){ return window.__pkOn===true; }   /* the one switch; OFF; never in DB / DB.theme */
 const _pkStat={rd:{recs:0,packs:0}, wr:{recs:0,packs:0}, err:null};
-function _pkStatText(){ return 'reads: recs '+_pkStat.rd.recs+' · packs '+_pkStat.rd.packs+' — writes: recs '+_pkStat.wr.recs+' · packs '+_pkStat.wr.packs+(_pkStat.err?' · last pack error: '+_pkStat.err:''); }
+function _pkStatText(){ const S=_pkStat; return 'reads: recs '+S.rd.recs+' · packs '+S.rd.packs+' — writes: recs '+S.wr.recs+' · packs '+S.wr.packs+(S.err?' · last pack error: '+S.err:'')+(_pkOn()?' · packs kept: '+(S.kept?_pkTime(S.kept.at):(S.keep||'not yet'))+' · whole read from packs: '+(S.whole?(S.whole.fail?'not used ('+S.whole.fail+')':_pkTime(S.whole.at)+', '+S.whole.reads+' reads'):'not yet'):''); }
 /* the body (decoded) is {v:1,r:{key:entry}}; an entry = a recs doc's fields (c,id,sig,o,j | n,g, gone, b) + t (the record's own server time, ms, or null = "the pack's next read stamps it") */
 function _pkMerge(oldBody,oldAtMs,puts){
   const r={}, old=(oldBody&&oldBody.r)||{};
@@ -34986,8 +34996,8 @@ async function _pkFit(body){
   const r=Object.assign({},body.r), spill=[];
   for(let guard=0;guard<50;guard++){
     const b={v:1,r}, enc=await _pkEnc(b), size=_pkEncSize(enc);
-    if(size<=_PK_MAX) return {body:b,spill};
-    const jl=JSON.stringify(b).length, ratio=Math.max(size/jl,0.05), need=(size-_PK_MAX)*1.05/ratio;
+    if(size<=(window.__pkMax>0?window.__pkMax:_PK_MAX)) return {body:b,spill};
+    const jl=JSON.stringify(b).length, ratio=Math.max(size/jl,0.05), need=(size-(window.__pkMax>0?window.__pkMax:_PK_MAX))*1.05/ratio;
     const ks=Object.keys(r).filter(k=>typeof r[k].j==='string').sort((a,b2)=>r[b2].j.length-r[a].j.length);
     if(!ks.length) return {body:b,spill};
     let got=0;
@@ -35042,6 +35052,171 @@ async function _pkWrite(nb, work, xo){
     _pkStat.wr.packs++;
     await _yieldTask();
   }
+}
+/* v06.31 · J208 R1c — packs as a WHOLE-READ copy (switched off: only while _pkOn()). The KEEPER rewrites each of the 257 packs whole, from this
+   device's complete replica, as a v2 doc {z|j,n,at,b,v:2,w,old}: "this pack holds every record of its bucket whose recs server time is <= w". A device
+   that must read the whole notebook reads the packs (257 reads), then recs only for what is newer than the lowest w. recs stays the everyday channel. */
+function _pkEvery(){ return window.__pkEvery===true; }   /* the everyday per-push pack writer (R1b): R2 only */
+function _pkIds(){ const a=[]; for(let i=0;i<_PK_N;i++) a.push(String(i)); a.push('h'); return a; }   /* 'h' LAST: the keeper's "is it due?" looks at 'h' alone, so its w must mean that the whole run ended */
+function _pkTime(t){ try{ return new Date(t).toLocaleString(); }catch(e){ return String(t); } }
+function _pkTs(ms){ const s=Math.floor(ms/1000); return new firebase.firestore.Timestamp(s, Math.max(0,Math.round((ms-s*1000)*1e6))); }
+let _pkKeepBusy=false, _pkKeepNext=0;
+async function _pkKeepRead(nb, items){   /* the text of held (lz) records, from the replica's database, for ONE pack; never put back in the map */
+  const db=await _s1RdDb(); if(!db) return null;
+  return await new Promise(res=>{
+    try{ const tx=db.transaction('recs','readonly'), st=tx.objectStore('recs'), rq=items.map(x=>st.get(nb+'|'+x[0]));
+      tx.oncomplete=()=>res(rq.map(r=>r.result)); tx.onerror=()=>res(null); tx.onabort=()=>res(null); }catch(e){ res(null); }
+  });
+}
+async function _pkKeep(opts){
+  opts=opts||{}; const S=_pkStat;
+  const no=why=>{ S.keep=why; return false; };
+  if(_pkKeepBusy) return no('already running');
+  if(!_pkOn()) return no('switched off');
+  const cfg=getSyncConfig(); if(!cfg||!_syncFsDb||!_s1Rep||!_s1Eligible()) return no('not signed in');
+  if(typeof navigator!=='undefined'&&navigator.onLine===false) return no('offline');
+  if(document.visibilityState!=='visible') return no('page hidden');
+  const rd=_s1Stat.rd||{}, pg=rd.paging;
+  const gateOk=()=>_s1WriteGate()&&_s1RdCaught&&!_frPartial()&&_s1RdPending.size===0&&_s1RdGaveUp.size===0&&_s1RepUnsaved.size===0&&!(pg&&pg.active)&&!rd.pass;
+  if(!gateOk()) return no('the reader has not caught up');
+  _pkKeepBusy=true; let due=false, whole=false;
+  try{
+    const rep=_s1Rep, nb=rep.nb, gen=_s1RdGen, seq=_s1MergeSeq, nbRef=_syncFsDb.collection('notebooks').doc(nb);
+    await _bgLoad();
+    if(_bgRoom('w')<300||_bgRoom('r')<300) return no('no room left in the day\'s share');
+    const packs=nbRef.collection('packs');
+    if(!opts.force){   /* due? (at most one look per 6 h, kept in the device's database, not localStorage) */
+      let mk=null; try{ mk=await _idbGet('pkkeep:'+nb); }catch(e){}
+      if(mk&&mk.chk&&Date.now()-mk.chk<(window.__pkCheckMs!=null?window.__pkCheckMs:6*3600000)) return no('checked '+_pkTime(mk.chk));
+      try{ await _idbPut('pkkeep:'+nb,{chk:Date.now()}); }catch(e){}
+      const hs=await packs.doc('h').get({source:'server'}); S.rd.packs++; _bgAdd('r',1);
+      const hd=hs.exists?hs.data():null, age=(window.__pkDueMs!=null?window.__pkDueMs:(_blobSmallDev()?72:20)*3600000);
+      if(hd&&hd.v===2&&typeof hd.w==='number'&&(Date.now()-hd.w<age||hd.w>=rep.cursor)) return no('up to date ('+_pkTime(hd.w)+')');   /* nothing new since: an idle notebook is not downloaded again */
+      due=true;
+    }
+    if(!gateOk()||gen!==_s1RdGen) return no('the reader moved');
+    /* the completeness proof */
+    const w=rep.cursor; if(!(w>0)) return no('nothing read yet');
+    const cs=await nbRef.collection('recs').where('at','<=',_pkTs(w)).count().get({source:'server'});
+    const srv=cs.data().count; _bgAdd('r',Math.ceil(srv/1000)||1);
+    let mine=0; rep.map.forEach(e=>{ if(e&&e.at<=w) mine++; });
+    if(srv!==mine) return no('this device\'s copy is not complete (cloud '+srv+', here '+mine+'): nothing written');
+    if(!gateOk()||gen!==_s1RdGen||seq!==_s1MergeSeq) return no('the reader moved');
+    const by=new Map(); _pkIds().forEach(p=>by.set(p,[]));
+    rep.map.forEach((e,k)=>{ if(e&&e.at<=w) by.get(_pkOf(k)).push(k); });
+    const cache=new Map(); let wrote=0, skipped=0;
+    for(const p of _pkIds()){
+      if(gen!==_s1RdGen||_s1Rep!==rep||!_pkOn()||document.visibilityState!=='visible') return no('stopped: the reader moved ('+wrote+' packs written)');
+      /* the records as they stand NOW. One that changed since the run began has a server time over w: it is left out here and reaches a new device through recs
+         (its old version is no longer in recs either), so the owner's own editing never stops a run; each pack still holds every record up to w. */
+      const list=[]; for(const k of by.get(p)){ const e=rep.map.get(k); if(!e) return no('stopped: a record left the copy ('+wrote+' packs written)'); if(e.at<=w) list.push([k,e]); }
+      const need=list.filter(([k,e])=>!e.gone&&e.lz&&!(e.n&&e.g));
+      let texts=null;
+      if(need.length){
+        const vals=await _pkKeepRead(nb,need); if(!vals) return no('stopped: a held record could not be read back');
+        texts=new Map();
+        for(let i=0;i<need.length;i++){ const v=vals[i], e=need[i][1]; if(!v||typeof v.rec!=='string'||v.sig!==e.sig||v.at!==e.at) return no('stopped: a held record differs from the disk copy'); texts.set(need[i][0],v.rec); }
+      }
+      const r={};
+      for(const [k,e] of list){
+        const i=k.indexOf('~'), id=i<0?'':decodeURIComponent(k.slice(i+1)), c=e.c!=null?e.c:(i<0?k:k.slice(0,i));
+        if(e.gone){ r[k]={c:c,id:id,gone:true,sig:'gone',b:_S2_BUILD(),t:e.at}; continue; }
+        const x={c:c,id:id,sig:e.sig}; if(e.o!=null) x.o=e.o; x.b=_S2_BUILD(); x.t=e.at;
+        if(e.n&&e.g){ x.n=e.n; x.g=e.g; }
+        else { const tx=typeof e.rec==='string'?e.rec:(texts&&texts.get(k)); if(typeof tx!=='string') return no('stopped: a record has no text'); x.j=tx; }
+        r[k]=x;
+      }
+      let body={v:1,r};
+      for(let guard=0;;guard++){
+        const f=await _pkFit(body);
+        if(!f.spill.length){ body=f.body; break; }
+        if(guard>=5) return no('stopped: pack '+p+' does not fit');
+        for(const k of f.spill){ const pc=await _pkPieces(nbRef,k,body.r[k].j,cache), x=f.body.r[k]; x.n=pc.n; x.g=pc.g; x.pp=1; delete x.sp; }
+        body=f.body;
+      }
+      const enc=await _pkEnc(body), ref=packs.doc(p);
+      const did=await _syncFsDb.runTransaction(async tx=>{
+        const sn=await tx.get(ref); S.rd.packs++; _bgAdd('r',1);
+        const d=sn.exists?sn.data():null;
+        if(d&&d.v===2&&typeof d.w==='number'&&d.w>=w) return false;
+        tx.set(ref,Object.assign(enc,{n:Object.keys(body.r).length, at:firebase.firestore.FieldValue.serverTimestamp(), b:_S2_BUILD(), v:2, w:w, old:rep.older||0}));
+        return true;
+      });
+      if(did){ S.wr.packs++; _bgAdd('w',1); wrote++; } else skipped++;
+      await _yieldTask();
+    }
+    whole=true; S.keep=null; S.kept={at:Date.now(),w:w,wrote:wrote,skipped:skipped};
+    return true;
+  }catch(e){ S.keep='failed: '+String((e&&(e.message||e.code))||e).slice(0,100); S.err=S.keep; return false; }
+  finally{ _pkKeepBusy=false; if(due&&!whole){ const c=getSyncConfig(); if(c) _idbPut('pkkeep:'+c.notebookId,null).catch(()=>{}); } }   /* a run cut short is tried again at the next tick, not after 6 h */
+}
+function _pkKeepTick(){
+  if(!_pkOn()||!_jobOk('pkk')) return;
+  if(!_s1RdCaught){ _pkKeepNext=0; return; }
+  const now=Date.now();
+  if(!_pkKeepNext){ _pkKeepNext=now+(window.__pkFirstMs>=0?window.__pkFirstMs:60000); return; }
+  if(now<_pkKeepNext) return;
+  _pkKeepNext=now+(window.__pkEveryMs>0?window.__pkEveryMs:1800000);
+  _pkKeep().catch(()=>{});
+}
+setInterval(_pkKeepTick,10000);
+/* The whole read from the packs (called at the start of _s1PagedRead). true = the replica holds everything up to the lowest w and the cursor is set;
+   false = nothing was decided: the ordinary paged read runs from 0 (records already put are skipped there by `at`). */
+async function _pkWholeRead(cfg, gen, nbRef, st, cx){
+  const rep=_s1Rep, nb=rep.nb, S=_pkStat, packsC=nbRef.collection('packs'), ids=_pkIds(), pg=cx.pg;
+  const fail=why=>{ S.whole={at:Date.now(),fail:why}; return false; };
+  try{
+    await _bgLoad(); if(_bgRoom('r')<300) return fail('no room left in the day\'s share');
+    let minW=Infinity, older=rep.older||0, reads=0, fed=0;
+    for(let i=0;i<ids.length;i+=16){
+      if(gen!==_s1RdGen) return fail('stopped');
+      const grp=ids.slice(i,i+16);
+      const snaps=await Promise.all(grp.map(id=>packsC.doc(id).get({source:'server'})));
+      reads+=grp.length; S.rd.packs+=grp.length; _bgAdd('r',grp.length);
+      if(gen!==_s1RdGen) return fail('stopped');
+      const ch=[];
+      for(let j=0;j<grp.length;j++){
+        const sn=snaps[j]; if(!sn.exists) return fail('pack '+grp[j]+' is missing');
+        const d=sn.data();
+        if(!d||d.v!==2||typeof d.w!=='number') return fail('pack '+grp[j]+' is not version 2');
+        let body; try{ body=await _pkDec(d); }catch(e){ return fail('pack '+grp[j]+' cannot be read'); }
+        if(!body||!body.r||typeof body.r!=='object') return fail('pack '+grp[j]+' is damaged');
+        minW=Math.min(minW,d.w); if((d.old||0)>older) older=d.old;
+        for(const k of Object.keys(body.r)){
+          const e=Object.assign({},body.r[k]);
+          if(typeof e.t!=='number') return fail('pack '+grp[j]+' has an entry without a time');
+          if(e.pp){
+            let b64=''; const n=e.n|0;
+            for(let q=0;q<n;q++){
+              const ps=await nbRef.collection('packparts').doc(k+'~'+e.g+'~'+q).get({source:'server'}); reads++; S.rd.packs++;
+              if(!ps.exists) return fail('a piece of '+k+' is missing');
+              b64+=ps.data().p;
+            }
+            e.j=_b64dec(b64); delete e.pp; delete e.n; delete e.g;
+          }
+          const t=e.t, s=Math.floor(t/1000); delete e.t;
+          e.at={seconds:s, nanoseconds:Math.max(0,Math.round((t-s*1000)*1e6))};
+          ch.push({type:'added', doc:{id:k, metadata:{}, data:()=>e}});
+        }
+      }
+      if(gen!==_s1RdGen) return fail('stopped');
+      const snap={docChanges:()=>ch, size:ch.length};
+      try{ await (_s1RdChain=_s1RdChain.then(()=>_s1OnSnap(gen,snap,nbRef,{noCursor:true}))); }
+      catch(e){ return fail('merge: '+String((e&&(e.message||e.code))||e).slice(0,80)); }
+      fed+=ch.length; pg.done+=ch.length;
+      _frPage(pg);
+      if(cx.fresh&&_frMergeDue(pg)){ const t0=performance.now(); cx.fin(); pg.mergeCost=performance.now()-t0; }
+      await _yieldTask();
+    }
+    if(gen!==_s1RdGen) return fail('stopped');
+    if(older>(rep.older||0)){ rep.older=older; try{ const db=await _s1RdDb(); if(db) db.transaction('meta','readwrite').objectStore('meta').put(older,'older|'+nb); }catch(e){} }
+    const cur=Math.max(0,minW-_S1_OVERLAP_MS);
+    await _s1RepSaveOrHold(nb,[],cur,st);
+    if(gen!==_s1RdGen) return fail('stopped');
+    rep.cursor=cur; st.cursor=cur;
+    S.whole={at:Date.now(),reads:reads,records:fed,w:minW};
+    return true;
+  }catch(e){ return fail(String((e&&(e.message||e.code))||e).slice(0,100)); }
 }
 /* v05.51 — J71: an open that never answers (seen as a phone stuck on "Per-note copy: off — starting") gives up after
    _S1_OPEN_MS and is forgotten, so the next start opens again; `_s1RdDbHung` says it happened (Diagnostics). */
@@ -35561,6 +35736,7 @@ async function _s1PagedRead(cfg, gen, nbRef, recsC, st){
   const rr=(mk0&&typeof mk0==='object'&&'rr' in mk0)?!!mk0.rr:rep.map.size>0;   /* v06.23 — a RE-read: this device's copy already held records when the read began (kept across a reload) */
   pg.fresh=fresh; pg.rr=rr; pg.pages=0; pg.hist=[[Date.now(),0]]; pg.mergeAt=Date.now(); pg.mergePg=0; _frKeepCheck(pg); _frPaint();
   try{ await _idbPut('s1page:'+nb,{at:Date.now(),fresh:fresh,rr:rr}); }catch(e){}
+  if(_pkOn()&&rep.cursor===0&&!st.pass){ const wr=await _pkWholeRead(cfg,gen,nbRef,st,{pg:pg,fresh:fresh,fin:()=>{ if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true; }}); if(gen!==_s1RdGen){ pg.active=false; return false; } }   /* v06.31 · J208 R1c */
   let last=null, fails=0; const PN=window.__s1Page>0?(window.__s1Page|0):_S1_PAGE;   /* v06.04 · J188 — test hook for the page size */
   const fin=(whole)=>{ if(!whole&&!fresh) return; if(_s1RepUnmerged&&!_pullInFlight) _pullRecsMerge(); else if(_s1RepUnmerged) _s1RecsMergeQueued=true; };
   for(;;){
@@ -35875,7 +36051,7 @@ async function _s1OnSnap(gen, snap, nbRef, paging){   /* paging (v05.97 · J176)
   if(st.pass) st.pass.snaps++;   /* v05.89 · J159 — a counting re-read: every live key the cloud delivers is counted, held already or not */
   for(const ch of snap.docChanges()){
     if(ch.type==='removed'||ch.doc.metadata.hasPendingWrites) continue;   /* its `at` is not a server time yet */
-    _pkStat.rd.recs++;
+    if(!(paging&&paging.noCursor)) _pkStat.rd.recs++;   /* v06.31 — entries read from the packs are not recs reads */
     const key=ch.doc.id; let d=ch.doc.data(), at=_s1AtMs(d.at);
     if(at==null) continue;
     if(st.pass&&!d.gone&&key!=='_head~0') st.pass.live.add(key);
@@ -35916,7 +36092,7 @@ async function _s1OnSnap(gen, snap, nbRef, paging){   /* paging (v05.97 · J176)
   /* skipMin is this snapshot's own failures (they schedule the retry); `hold` also
      counts earlier snapshots' pending ones, which the cursor must not pass either. */
   let hold=skipMin; _s1RdPending.forEach(a=>{ if(a<hold) hold=a; });
-  const base=Math.max(rep.cursor, maxAt?Math.min(maxAt-_S1_OVERLAP_MS, hold-1):0);
+  const base=(paging&&paging.noCursor)?rep.cursor:Math.max(rep.cursor, maxAt?Math.min(maxAt-_S1_OVERLAP_MS, hold-1):0);   /* v06.31 — packs come in hash order: the cursor is set once, by _pkWholeRead */
   if(!puts.length&&base===rep.cursor&&hold===Infinity){ if(!paging) _s1RdCaught=true; return; }
   /* v06.22 · J206 — a replica that cannot be SAVED (the device's storage full, a moment's failure) no longer switches the reader off for the
      page: that left a device sending (the old way) but never receiving again, with nothing on screen ("Quick Links" differed on three devices).

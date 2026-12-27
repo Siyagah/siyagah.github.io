@@ -222,6 +222,15 @@ try {
       await d.page.locator('#p3-title-modal #ti').tap(); await d.page.keyboard.press('Control+A'); await d.page.keyboard.type('One'); await d.page.keyboard.insertText('\nTwo');
       const sv = await on(d, () => ({ v: document.getElementById('ti').value, et: ST.etitle }));
       check(sv.v === 'One Two' && sv.et === 'One Two', '75e Single (editing): typing is saved to ST.etitle and a line break becomes a space', JSON.stringify(sv));
+      /* v06.31: the first tap after OPENING the pop-up (the caret is already in the note text) lands on the title, in Single and in Multi; the note text is untouched */
+      check(await on(d, () => !/One|Two/.test(document.getElementById('ed').innerText)), '75e Single (editing): … and nothing was typed into the note text');
+      await on(d, () => { closeNoteModal(); }); await sleep(500);
+      await on(d, () => { selArt('a1'); openNotePopup('a1', 'panel'); }); await sleep(1200);
+      const inEd = await on(d, () => document.activeElement && document.activeElement.id); await d.page.locator('#p3-title-modal #ti').tap(); await sleep(400); await d.page.keyboard.type('Qz');
+      const f1 = await on(d, () => ({ t: /Qz/.test(ST.etitle), n: /Qz/.test(document.getElementById('ed').innerText), on: !!document.querySelector('#p3.pk-typing') }));
+      check(inEd === 'ed' && f1.t && !f1.n && f1.on, '75e Single, just opened (caret in the text): one tap on the title types in the title, never in the note; the writing room then opens', JSON.stringify([inEd, f1]));
+      await d.page.locator('#ed').tap(); await sleep(400); await d.page.keyboard.type('Wx'); const f2 = await on(d, () => [/Wx/.test(document.getElementById('ed').innerText), /Wx/.test(ST.etitle)]);
+      check(f2[0] && !f2[1], '75e Single: a tap back in the text types in the text', JSON.stringify(f2));
       await on(d, () => { closeNoteModal(); }); await sleep(500);
       /* Multi */
       await on(d, (L) => { ST.editing = false; ST.etitle = null; DB.articles.find((a) => a.id === 'a1').title = L; selArt('a1'); popOutNote('a1'); }, LONG); await sleep(1200);

@@ -12,6 +12,20 @@ session.
 
 ---
 
+## v06.31 — J208 R1c: a whole read from the packs, switched off (27 Dec 2026, issue #385)
+
+Round 3 of J208 (parent #372). `recs` stays the everyday channel (writer and listener unchanged); the packs become a **whole-read copy**: 257 v2 docs `{z|j,n,at,b,v:2,w,old}`, each "every record of its bucket whose recs time is ≤ w", entries `{c,id,sig,o?,j|n,g,b,t}` (`t` = the record's own recs time, never null).
+- **The keeper `_pkKeep()`** rewrites each pack whole from the full replica, only when the reader is caught up with nothing pending/unsaved, the server's `count()` of recs with `at ≤ w` equals the replica's, the day's share has room, and the packs are due (missing, not v2, or w older than 20 h / 72 h on a phone; one look per 6 h, kept in the device's database). A lower `w` never replaces a higher one; a held (`lz`) record's text is read from disk for one pack only. A spilled entry goes to `packparts` (`pp:1`). Timer 60 s after the reader caught up, then 30 min (`_JOB_ORDER` `pkk`).
+- **`_pkWholeRead`**: at the start of `_s1PagedRead` (switch on, cursor 0, no counting pass) reads the 257 packs 16 at a time and feeds them through `_s1OnSnap` with `{noCursor:true}`; any missing/old/damaged pack gives up before the cursor moves and the ordinary read runs from 0. Cursor = lowest `w` − 2 s, then the ordinary page loop; "caught up" only when it ends.
+- `_pkEvery()` (`window.__pkEvery`): the everyday R1b pack write now runs only with it. 🩺 text extended (only while the switch is on). Version History: "Groundwork for a faster sync, switched off for now."
+- Check: block 184, `tools/sync-packs-reader-j208.mjs` (fake cloud: `where('at','<=',x).count()`, `hangPacksAfter`).
+
+**Changed in the Architect's review (built as v06.30, renumbered):** the keeper used to stop whenever any record changed or a merge arrived, and wrote pack `h` first, so a run cut short looked finished for 20 hours and a busy owner's runs might never end. Now a record that changes during a run is left out (its server time is over `w`, so it reaches a new device through `recs`), `h` is written last, and a run cut short is due again at the next tick. An idle notebook costs one read, not 257. Check 184m.
+
+**Also in this round (built by the Architect): a tap on a phone landed in the wrong field.** Found by following check 75e, which had been listed as failing only under load; it failed alone too, on the live version. In a pop-up note on a phone (< 640), with the caret already in the note text (as the pop-up opens), v06.20's writing room changed the layout at finger-down. The title moved before the browser had placed the tap, so the tap landed in the note text and the typing went into the note. The layout now changes only when the tap is over (`click`, or 350 ms after the finger lifts). Only a tap that began in the title or the text counts (`_pkTapOn`): the first cut counted every later tap, so the tap on 💾 turned the writing layout on again and hid ✏️ Edit; the full check caught it (44d) before the merge. Block 75: 77/77; the check fails on v06.28.
+
+**J226 closed:** check 168g failed only on Sundays: its test trip starts tomorrow, which on a Sunday is in the next Monday–Sunday week. The check now looks for each event in its own week; the app was right.
+
 ## v06.30 — Excel's functions in the note's table (27 Dec 2026)
 
 J07, round 2c-1, built by the Architect. The owner, 27 Dec 2026: "Enable all the standard functions of MS excel in the note pane."
