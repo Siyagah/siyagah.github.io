@@ -54,7 +54,8 @@ try {
   if (want('e')) {   /* 186e — the day's share stops the repair, keeps what was read, and the next check goes on */
     const cloud = makeCloud(), A = await mk(cloud, 'A'); await on(A, () => { window.__pkOn = false; }); await fill(cloud, A, 1600); const B = await mk(cloud, 'P', { empty: true, init: 'window.__pkOn=false;' }); await waitFor(() => DB.articles.length >= 1600, 60000, B); await caught(B);
     await lose(B, Array.from({ length: 700 }, (_, i) => 'x' + (300 + i))); const n0 = await on(B, () => DB.articles.length);
-    await on(B, () => { window.__bigReads = _bgUsed('r') + 420; }); const p = await prove(B, true), n1 = await on(B, () => DB.articles.length); check(!p.ok && /share of reads/.test(p.why) && n1 > n0 && n1 < n0 + 700, `186e the share stops it part-way, keeping what came (${n0} → ${n1})`, JSON.stringify(p));
+    await on(B, () => { window.__bigReads = _bgUsed('r') + 640; });   /* room for one block of notes written at the same instant (200, or 399 when two pushes join) and never for all 700 */
+    const p = await prove(B, true), n1 = await on(B, () => DB.articles.length); check(!p.ok && /share of reads/.test(p.why) && n1 > n0 && n1 < n0 + 700, `186e the share stops it part-way, keeping what came (${n0} → ${n1})`, JSON.stringify(p));
     await on(B, () => { window.__bigReads = 1e6; }); const q = await prove(B, true), n2 = await on(B, () => DB.articles.length); check(q.ok && n2 === n0 + 700, `186e the next check finishes it (${n2})`, q.why);
     await on(B, () => { const a = DB.articles.find((x) => x.id === 'x1'); a.title = 'after'; a.updatedAt = new Date().toISOString(); }); await push(cloud, B); check(await waitFor(() => DB.articles.find((x) => x.id === 'x1').title === 'after', 20000, A), '186e the device still sends its changes afterwards');
     errs.push(...A.errors, ...B.errors); await A.ctx.close(); await B.ctx.close(); }
