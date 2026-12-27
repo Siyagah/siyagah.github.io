@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="06.28">
+<meta name="app-version" content="06.29">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4604,7 +4604,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.28</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v06.29</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -32650,6 +32650,8 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'06.29', d:'27 Dec 2026', t:[
+    'A sync repair: a device whose browser storage is full now also remembers which copy of your notebook it has already read, so it no longer reads the whole notebook again at every opening.']},
   {v:'06.28', d:'26 Dec 2026', t:[
     'Sync no longer reads or sends your whole notebook in one go. Opening Siyagah on a phone no longer loads everything at once, which made it crash.',
     'Your computer, tablet and phone now use far less of Firebase’s free daily limit, so a device that falls behind catches up instead of stopping. While it catches up, your changes are kept on that device and go out once it has.',
@@ -40818,22 +40820,30 @@ async function _repairCloudCopy(docRef, md){
       went, their readers stopped, and they began writing whole blobs too.
    Now: (a) a marked or fallback blob waits until the per-note reader has started (`_blobWait`, flushed by _blobFlush); (b) a fallback blob this device
    merged or wrote is never read again (its generation `g` never changes), and one that this device was still reading when it closed (or crashed) is
-   not tried again while the per-note reader is on (`siyagah-blob-v1` in localStorage); (c) a big fallback blob is not read on a phone or tablet whose
+   not tried again while the per-note reader is on (key `s1blob` in the device's database); (c) a big fallback blob is not read on a phone or tablet whose
    reader is on: its notes reach it through recs; (d) a device that merged (or wrote) the fallback blob the main doc names and has since written a
    complete per-note copy clears the main doc's `s1fb` (one transaction), so no device reads it again; (e) a big notebook whose reader has not caught
    up never writes a whole fallback blob: the edit waits on this device (saved) and goes out through recs once the reader has caught up. ── */
-const _BLOB_LS='siyagah-blob-v1', _BLOB_BIG_N=40, _BLOB_HOLD_RECS=3000;
+const _BLOB_BIG_N=40, _BLOB_HOLD_RECS=3000;
 let _blobWait=null, _blobWaitT=null; const _blobStat={waits:0, skipped:'', skipAt:0, cleared:0, held:0, clrErr:''};
 const _blobSeqOf=new Map();   /* g → _s1MergeSeq right after this session merged (or wrote) it: a per-note copy taken before that does not hold it */
-function _blobMem(){ try{ const v=JSON.parse(localStorage.getItem(_BLOB_LS)||'null'); return (v&&typeof v==='object'&&Array.isArray(v.done))?v:{nb:'',done:[],tryG:''}; }catch(e){ return {nb:'',done:[],tryG:''}; } }
-function _blobMemPut(v){ try{ localStorage.setItem(_BLOB_LS,JSON.stringify(v)); }catch(e){} }
+/* v06.29 — this memory was kept in localStorage, which is full on the owner's devices: the write failed silently, so no copy was ever "merged here", the whole
+   blob was read at every opening again and `s1fb` was never cleared. Now it is kept in the device's own database beside the notebook (key `s1blob`), so it also
+   goes when the notebook goes: a mark can never outlive the notes it speaks for. _blobMemV is the page's copy, read once before the first decision (_blobMemLoad). */
+let _blobMemV=null, _blobMemP=null;
+function _blobMem(){ return _blobMemV||{nb:'',done:[],tryG:''}; }
+function _blobMemLoad(){
+  if(!_blobMemP) _blobMemP=(async()=>{ let d=null; try{ d=await _idbGet('s1blob'); }catch(e){} if(!_blobMemV&&d&&typeof d==='object'&&Array.isArray(d.done)) _blobMemV=d; try{ localStorage.removeItem('siyagah-blob-v1'); }catch(e){} })();
+  return _blobMemP;
+}
+function _blobMemPut(v){ _blobMemV=v; let p; try{ p=_idbPut('s1blob',{nb:v.nb,done:v.done.slice(),tryG:v.tryG}); }catch(e){} return Promise.resolve(p).catch(()=>{}); }
 function _blobMemNb(){ const c=getSyncConfig(), nb=(c&&c.notebookId)||'', m=_blobMem(); if(m.nb!==nb){ m.nb=nb; m.done=[]; m.tryG=''; } return m; }
 function _blobDone(md,seq){
   if(!md||!md.g) return;
   const m=_blobMemNb(); if(m.done.indexOf(md.g)<0) m.done.push(md.g); if(m.done.length>8) m.done=m.done.slice(-8); if(m.tryG===md.g) m.tryG=''; _blobMemPut(m);
   _blobSeqOf.set(md.g,seq!=null?seq:_s1MergeSeq);
 }
-function _blobTry(md){ if(!md||!md.g) return; const m=_blobMemNb(); m.tryG=md.g; _blobMemPut(m); }
+function _blobTry(md){ if(!md||!md.g) return; const m=_blobMemNb(); m.tryG=md.g; return _blobMemPut(m); }
 function _blobTryEnd(md){ if(!md||!md.g) return; const m=_blobMemNb(); if(m.tryG===md.g){ m.tryG=''; _blobMemPut(m); } }
 function _blobSmallDev(){ try{ return (window.matchMedia&&matchMedia('(pointer:coarse)').matches)||window.innerWidth<900; }catch(e){ return false; } }
 /* '' = read it as before · 'wait' = not yet (the reader is starting) · any other text = leave it unread, and why */
@@ -40902,13 +40912,13 @@ async function _pullRemote(docRef, md, retry){
      per-note reader is still loading this device's copy, so _s1CanSkipBlob() was false and EVERY device read the whole blob (the whole notebook: about
      180 pieces at 120 MB, all held in memory at once) on EVERY opening, even a blob marked as held by recs. Now a marked or fallback blob waits until the
      reader has started (or is off for good), and a fallback blob this device already merged (or wrote) is never read again (_blobSkip). */
-  if(md&&md.s1c){ const why=_blobSkip(md); if(why==='wait'&&!_blobForce){ _blobWait={docRef,md}; _blobStat.waits++; if(!_blobWaitT) _blobWaitT=setTimeout(()=>{ _blobWaitT=null; if(!_s1Stat.rd) _blobFlush(true); },60000); return; } if(why&&why!=='wait'){ if(md.ver!=null) _lastAppliedVer=md.ver; _blobStat.skipped=why; _blobStat.skipAt=Date.now(); setSyncStatus('live'); return; } }
+  if(md&&md.s1c){ await _blobMemLoad(); const why=_blobSkip(md); if(why==='wait'&&!_blobForce){ _blobWait={docRef,md}; _blobStat.waits++; if(!_blobWaitT) _blobWaitT=setTimeout(()=>{ _blobWaitT=null; if(!_s1Stat.rd) _blobFlush(true); },60000); return; } if(why&&why!=='wait'){ if(md.ver!=null) _lastAppliedVer=md.ver; _blobStat.skipped=why; _blobStat.skipAt=Date.now(); setSyncStatus('live'); return; } }
   if(_pullInFlight){ _pullQueued={docRef,md}; return; }
   _pullInFlight=true;
   clearTimeout(_pullRetryTimer); _pullRetryTimer=null;
   try{
     const remoteT=(md&&md.deviceUpdatedAt)||0;
-    _blobTry(md);   /* v06.28 — remembered until the merge ends: a device that closed (or crashed) while reading this blob never tries it again */
+    await _blobTry(md);   /* v06.29 — on the device before the read starts (a crash must find it) */ /* v06.28 — remembered until the merge ends: a device that closed (or crashed) while reading this blob never tries it again */
     const remoteDB=await _readCloudDB(docRef, md);
     if(!remoteDB){
       /* A genuinely empty/legacy document has nothing to retry for; a chunked

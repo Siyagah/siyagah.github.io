@@ -12,6 +12,16 @@ session.
 
 ---
 
+## v06.29 — The sync loop's memory no longer depends on localStorage (27 Dec 2026)
+
+Found by the Architect while reviewing v06.28; no report from the owner. v06.28 remembers which whole-notebook copy ("blob") a device has merged, so it is read once and its fallback mark (`s1fb`) is then cleared. That memory was only in localStorage (`siyagah-blob-v1`), which this project has recorded as full on the owner's devices, and the failed write was swallowed.
+
+**Measured (fake cloud, that one key's write refused):** v06.28 read every piece of the blob again on each reopening (10 of 10) and never cleared `s1fb`, so every other device kept reading it too: the loop v06.28 set out to end. Whether the owner's devices refuse a write this small today is not known.
+
+**What changed:** `_blobMem` is kept in the device's own database, `siyagah-local-v1` (key `s1blob`), beside the notebook. If the browser wipes that database the mark goes with the notes, so a device can never skip a copy because of notes it no longer has. `_blobMemLoad()` reads it once per page load, before `_blobSkip` decides; `_blobMemV` is the page's copy, so a failed write still leaves this session right. `_blobTry` is awaited: the mark of a read that may crash is on the device before the read starts. The old localStorage key is removed; an upgrading device may read a fallback copy once more.
+
+**Checks:** 182j (new): with the key refused, the copy is not read again and the mark is cleared; both fail on v06.28. 182c and 182i put their set-up in the new place (same assertions). Block 182: 38/38. Also here: block 123 at 390 px leaves the text before tapping 💾 Save, because v06.20's writing room hides it while typing (J226).
+
 ## v06.28 — The sync loop: the whole-notebook copy no longer read at every opening, nor sent whole while catching up (26 Dec 2026)
 
 The owner, 26 Dec 2026, with screenshots of the PC, the tablet and the phone: "FIX these ISSUES and the SYNC problems for once and for all." The three devices showed different section counts (My Notebooks 595 · 12,185 / 59 · 311 / 59 · 333; Evernote 0 / 8,631 / 17,761) and different Zab counts (40 / 116 / 74); the tablet said Firebase was not accepting changes (the free daily write limit); the phone's Chrome showed "Aw, Snap!" about 10 seconds after opening. Built by the main chat's thread (not the Architect); reviewed by ABR.
