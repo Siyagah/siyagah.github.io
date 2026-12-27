@@ -12,6 +12,28 @@ session.
 
 ---
 
+## v07.01 — J07 round 2c-2: whole columns and rows in formulas, and CSV files (28 Dec 2026)
+
+Built by the Architect. The owner, 27 Dec 2026: "Enable all the standard functions of MS excel in the note pane." This is the next piece named in v06.30's "Not done".
+
+**What changed (`index.html`):**
+- **Whole columns and rows:** `=SUM(A:A)`, `=SUM($B:$D)`, `=COUNTIF(C:C,"x")`, `=SUM(2:2)`, also through INDIRECT and OFFSET. The reference has an open end that is closed at the table's size when it is worked out, so a row added later counts. Copying a formula moves it (`$` holds it); inserting or deleting columns or rows keeps it on the same cells.
+- While a formula is typed, a tap on a column letter or a row number puts the whole column or row in it; a drag takes several. Before, the tap ended the typing.
+- **CSV:** a new CSV button on the table's toolbar. "Open a CSV file" fills the table from the selected cell (it grows, up to 500 rows and 52 columns, and says what did not fit; ↶ undoes it). "Save as CSV" downloads the table as it shows, under the note's name; the read view has it on a right click or long press.
+- Values a table would change are kept as text: phone numbers with a first 0 or +, numbers over 15 digits, codes such as 12E5. Commas, semicolons, tabs, quoted text, and files in the older Windows alphabet are read.
+- **A fault found on the way:** a date that does not exist (31/2/2026, or 12/31/2026 with the day first) was silently turned into another day (12/31/2026 became 12 July 2028). It now stays as typed, as in Excel.
+
+**Checked:** block 188 (new, `tools/sheet-csv-j07.mjs`) at 390 / 820 / 1440 with real taps, a real file chooser and real downloads: a saved file opens again and saves the same byte for byte. Block 185's 354 answers are unchanged.
+
+**What to know:**
+- A total inside the column it adds (`=SUM(A:A)` in column A) shows #CIRC!, as Excel warns.
+- A device still on an older version shows #ERROR! for a formula with `A:A` if the table is opened for editing there; the note's text is not changed.
+- Opening a file writes over filled cells from the selected cell on; the message says how many.
+
+**Not done:** several sheets in one table, charts, .xlsx files (the next rounds of J07).
+
+---
+
 ## v07.00 — J208: the packs are switched on, and every device checks itself against the cloud (28 Dec 2026)
 
 Built by the Architect. The owner, 19 Dec 2026: "SYNC still remains a big issue. I want you to dig deep, FIX this once and for all." R1a (v06.26), R1b (v06.27) and R1c (v06.31) built the packs switched off; this round measured them, repaired them and switched them on.

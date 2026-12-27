@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="07.00">
+<meta name="app-version" content="07.01">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4604,7 +4604,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.00</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.01</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -32656,6 +32656,11 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'07.01', d:'28 Dec 2026', t:[
+    'Tables in a note open and save CSV files (from Excel, Google Sheets or a bank): the new CSV button on the table\'s toolbar. Phone numbers keep their first 0.',
+    'A formula can use a whole column or row: =SUM(B:B) keeps counting as you add rows. While typing a formula, tap a column letter or a row number to put it in.',
+    'A date that does not exist, such as 31/2/2026, now stays as typed. It used to turn into another day.'
+  ]},
   {v:'07.00', d:'28 Dec 2026', t:[
     'A faster sync: a new phone, tablet or computer, or one that must read everything again, now gets the whole notebook in well under a minute. A big notebook used to take days, because of the free daily limit.',
     'Every device now checks itself against the cloud a few times a day, fetches whatever it is missing and sends whatever the cloud never kept. You will find the result in Cloud Sync, under Diagnostics.'
@@ -42962,6 +42967,12 @@ const SGE=(function(){
   const colIndex=s=>{let n=0;for(const ch of s.toUpperCase())n=n*26+(ch.charCodeAt(0)-64);return n-1;};
   const addr=(r,c)=>colName(c)+(r+1);
   function parseRef(s){const m=/^(\$?)([A-Za-z]{1,3})(\$?)(\d+)$/.exec(s);if(!m)return null;return{c:colIndex(m[2]),r:parseInt(m[4],10)-1,ac:!!m[1],ar:!!m[3]};}
+  /* v07.01 · J07 — whole columns and rows: A:A, $B:$D, 3:3, 1:2. Kept with an open end (Infinity) and closed at the table's size when worked out, so rows added later count. */
+  const WHOLE1=/^(?:\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}|\$?\d+:\$?\d+)(?![A-Za-z0-9_(.$])/;
+  function wholeEnds(t){const p=t.split(':'),w=/\d/.test(t)?'r':'c',f=x=>{const a=x[0]==='$',b=a?x.slice(1):x;return w==='c'?{w,c:colIndex(b),r:0,ac:a,ar:true}:{w,r:parseInt(b,10)-1,c:0,ar:a,ac:true};};const A=f(p[0]),B=f(p[1]);return w==='r'&&(A.r<0||B.r<0)?null:[A,B];}
+  function wholeRef(t){const e=wholeEnds(t);if(!e)return null;const [a,b]=e;return a.w==='c'?{r1:0,c1:Math.min(a.c,b.c),r2:Infinity,c2:Math.max(a.c,b.c)}:{r1:Math.min(a.r,b.r),c1:0,r2:Math.max(a.r,b.r),c2:Infinity};}
+  const wholeText=x=>x.w==='c'?(x.ac?'$':'')+colName(x.c):(x.ar?'$':'')+(x.r+1);
+  const shut=x=>x.r2===Infinity||x.c2===Infinity?{r1:x.r1,c1:x.c1,r2:x.r2===Infinity?S.rows-1:x.r2,c2:x.c2===Infinity?S.cols-1:x.c2}:x;
   const refText=x=>(x.ac?'$':'')+colName(x.c)+(x.ar?'$':'')+(x.r+1);
   const K=(r,c)=>r+','+c;
   const ERR=e=>({err:e});
@@ -42971,6 +42982,8 @@ const SGE=(function(){
   const serial=(y,m,d)=>Math.round((Date.UTC(y,m,d)-EPOCH)/864e5);
   const fromSerial=s=>new Date(EPOCH+Math.floor(s)*864e5);
   function todaySerial(){const d=new Date();return serial(d.getFullYear(),d.getMonth(),d.getDate());}
+  /* v07.01 — a date that does not exist (12/31/2026 with the day first, 31/2/2026) stays the text it is, as in Excel; it used to become another day (12 July 2028) */
+  function realDate(y,m,d,s){const n=serial(y,m-1,d),b=fromSerial(n);return b.getUTCFullYear()===y&&b.getUTCMonth()===m-1&&b.getUTCDate()===d?n:s;}
   function literal(raw){
     const s=String(raw).trim();if(s==='')return null;
     if(s[0]==="'")return s.slice(1);
@@ -42979,8 +42992,8 @@ const SGE=(function(){
     if(/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))return parseFloat(s.replace(/,/g,''));
     let m=/^(-?)\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?$/.exec(s);if(m)return (m[1]?-1:1)*parseFloat(m[2].replace(/,/g,'')+(m[3]||''));
     m=/^([-+]?(?:\d+\.?\d*|\.\d+))%$/.exec(s);if(m)return parseFloat(m[1])/100;
-    m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);if(m)return serial(+m[3],+m[2]-1,+m[1]);
-    m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);if(m)return serial(+m[1],+m[2]-1,+m[3]);
+    m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);if(m)return realDate(+m[3],+m[2],+m[1],s);
+    m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);if(m)return realDate(+m[1],+m[2],+m[3],s);
     return s;
   }
   function autoFmt(raw){const s=String(raw).trim();if(/^=\s*(TODAY|DATE|EDATE|EOMONTH|WORKDAY|WORKDAY\.INTL|DATEVALUE|COUPPCD|COUPNCD)\s*\((?:[^()]|\([^()]*\))*\)$/i.test(s))return'date';if(/^-?\$/.test(s))return'currency';if(/%$/.test(s))return'percent';if(/^\d{1,2}\/\d{1,2}\/\d{4}$|^\d{4}-\d{1,2}-\d{1,2}$/.test(s))return'date';return null;}
@@ -43055,6 +43068,7 @@ const SGE=(function(){
       if(/\s/.test(ch)){i++;continue;}
       if(ch==='"'){let j=i+1,out='';for(;;){if(j>=s.length)throw perr('#ERROR!');if(s[j]==='"'){if(s[j+1]==='"'){out+='"';j+=2;continue;}break;}out+=s[j++];}t.push({k:'str',v:out});i=j+1;continue;}
       const rest=s.slice(i);let m;
+      if((m=WHOLE1.exec(rest))){const x=wholeRef(m[0]);if(!x)throw perr('#ERROR!');t.push({k:'range',r1:x.r1,c1:x.c1,r2:x.r2,c2:x.c2});i+=m[0].length;continue;}
       if((m=/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(rest))){t.push({k:'num',v:parseFloat(m[0])});i+=m[0].length;continue;}
       if((m=/^#(DIV\/0!|N\/A|NAME\?|REF!|VALUE!|NUM!|NULL!|CIRC!|SPILL!|CALC!)/.exec(rest))){t.push({k:'err',v:m[0]});i+=m[0].length;continue;}
       if((m=/^(\$?[A-Za-z]{1,3}\$?\d+)(?::(\$?[A-Za-z]{1,3}\$?\d+))?(?![A-Za-z0-9_(.])/.exec(rest))){
@@ -43126,11 +43140,11 @@ const SGE=(function(){
     const at=(m,i,j)=>{if(m.length===1)i=0;if(m[0].length===1)j=0;return i<m.length&&j<m[0].length?m[i][j]:ERR('#N/A');};
     const out=[];for(let i=0;i<R;i++){const row=[];for(let j=0;j<C;j++)row.push(sc(f(args.map((x,k)=>ms[k]?at(ms[k],i,j):x))));out.push(row);}return{m:out};}
   /* the cell or range a piece of a formula points at (null = it is not a reference) */
-  function refOf(n){if(!n)return null;if(n.t==='ref'||n.t==='sref')return{r1:n.r,c1:n.c,r2:n.r,c2:n.c};if(n.t==='range')return{r1:n.r1,c1:n.c1,r2:n.r2,c2:n.c2};if(n.t==='fn'&&n.name==='OFFSET')return offRef(n.args);if(n.t==='fn'&&n.name==='INDIRECT')return indRef(n.args);return null;}
+  function refOf(n){if(!n)return null;if(n.t==='ref'||n.t==='sref')return{r1:n.r,c1:n.c,r2:n.r,c2:n.c};if(n.t==='range')return shut({r1:n.r1,c1:n.c1,r2:n.r2,c2:n.c2});if(n.t==='fn'&&n.name==='OFFSET')return offRef(n.args);if(n.t==='fn'&&n.name==='INDIRECT')return indRef(n.args);return null;}
   const inGrid=x=>x.r1<0||x.c1<0||x.r2>=S.rows||x.c2>=S.cols?ERR('#REF!'):x;
   function offRef(a){const b=refOf(a[0]);if(!b)return ERR('#VALUE!');if(isErr(b))return b;const g=(i,d)=>a[i]&&a[i].t!=='blank'?num(sc(ev(a[i]))):d;const dr=g(1,0),dc=g(2,0),h=g(3,b.r2-b.r1+1),w=g(4,b.c2-b.c1+1);for(const x of[dr,dc,h,w])if(isErr(x))return x;const H=Math.trunc(h),W=Math.trunc(w);if(!H||!W)return ERR('#REF!');
     let r=b.r1+Math.trunc(dr),c=b.c1+Math.trunc(dc);if(H<0)r+=H+1;if(W<0)c+=W+1;return inGrid({r1:r,c1:c,r2:r+Math.abs(H)-1,c2:c+Math.abs(W)-1});}
-  function indRef(a){const t=sc(ev(a[0]));if(isErr(t))return t;const p=str(t).trim().split(':');const x=parseRef(p[0]),y=p.length>1?parseRef(p[1]):x;if(!x||!y||p.length>2)return ERR('#REF!');return inGrid({r1:Math.min(x.r,y.r),c1:Math.min(x.c,y.c),r2:Math.max(x.r,y.r),c2:Math.max(x.c,y.c)});}
+  function indRef(a){const t=sc(ev(a[0]));if(isErr(t))return t;const tx=str(t).trim(),wm=WHOLE1.exec(tx);if(wm&&wm[0]===tx){const w=wholeRef(tx);return w?inGrid(shut(w)):ERR('#REF!');}const p=tx.split(':');const x=parseRef(p[0]),y=p.length>1?parseRef(p[1]):x;if(!x||!y||p.length>2)return ERR('#REF!');return inGrid({r1:Math.min(x.r,y.r),c1:Math.min(x.c,y.c),r2:Math.max(x.r,y.r),c2:Math.max(x.c,y.c)});}
   function ev(n){
     switch(n.t){
       case'num':case'str':case'bool':return n.v;
@@ -43141,7 +43155,7 @@ const SGE=(function(){
       case'sref':{const v=cellValue(n.r,n.c);return SP.arr.get(K(n.r,n.c))||(isErr(v)?v:ERR('#REF!'));}
       case'call':{const f=ev(n.f);if(isErr(f))return f;return f&&f.lam?f.lam(n.args.map(ev)):ERR('#VALUE!');}
       case'ref':return cellValue(n.r,n.c);
-      case'range':{if(n.r2>=S.rows||n.c2>=S.cols)return ERR('#REF!');const m=[];for(let r=n.r1;r<=n.r2;r++){const row=[];for(let c=n.c1;c<=n.c2;c++)row.push(cellValue(r,c));m.push(row);}return{m};}
+      case'range':{n=shut(n);if(n.r2>=S.rows||n.c2>=S.cols)return ERR('#REF!');const m=[];for(let r=n.r1;r<=n.r2;r++){const row=[];for(let c=n.c1;c<=n.c2;c++)row.push(cellValue(r,c));m.push(row);}return{m};}
       case'un':case'pct':{const f=x=>{if(n.op==='+')return x;const v=num(x);return isErr(v)?v:n.t==='pct'?v/100:-v;};const x=ev(n.a);return bigM(x)?each([x],[0],a=>f(a[0])):f(sc(x));}
       case'bin':{const x=ev(n.a),y=ev(n.b);return bigM(x)||bigM(y)?each([x,y],[0,1],a=>bin(n.op,a[0],a[1])):bin(n.op,sc(x),sc(y));}
       case'fn':{
@@ -43710,11 +43724,12 @@ const SGE=(function(){
   def('Statistics','PERCENTOF',2,2,'part, whole','The share one range is of another',a=>{const x=nums([a[0]]),y=nums([a[1]]);const e=firstErr([x,y]);return e||(sum(y)?sum(x)/sum(y):E_D());});
   ADEF('Lookup','TRIMRANGE',1,3,'range, [rows], [columns]','A range without its empty edges (0 none, 1 start, 2 end, 3 both)',a=>{let m=A1(a[0]);const r=N(a[1],3),c=N(a[2],3);const e=firstErr([r,c]);if(e)return e;const emp=x=>x.every(v=>v===null||v===''),go=(q,k)=>{q=[...q];if(k&1)while(q.length&&emp(q[0]))q.shift();if(k&2)while(q.length&&emp(q[q.length-1]))q.pop();return q;};m=go(m,r);if(!m.length)return ERR('#REF!');return M(tr(go(tr(m),c)));});
   FF('ACCRINT',6,8,'issue, first_interest, settlement, rate, par, frequency, [basis], [method]','Interest built up on a bond',(i,fi,s,r,p,f,b,m)=>{f=Math.trunc(f);b=Math.trunc(b);if(i>=s||r<=0||p<=0||![1,2,4].includes(f)||b<0||b>4)return NaN;const from=!m&&s>fi?fi:i;let t=0,k=0;while(cpAt(fi,f,k)<s)k--;for(let j=k;;j++){const e=cpAt(fi,f,j),st=cpAt(fi,f,j+1);if(e<=from)break;const a=Math.max(st,from),z=Math.min(e,s);if(z>a)t+=dys(a,z,b)/(b===1?e-st:b===3?365/f:360/f);}return p*r/f*t;},[0,0,0,0,0,0,0,1]);
-  const REFRE=/("(?:[^"]|"")*")|(\$?[A-Za-z]{1,3}\$?\d+)(?::(\$?[A-Za-z]{1,3}\$?\d+))?(?![A-Za-z0-9_(.])/g;
+  const REFRE=/("(?:[^"]|"")*")|(\$?[A-Za-z]{1,3}\$?\d+)(?::(\$?[A-Za-z]{1,3}\$?\d+))?(?![A-Za-z0-9_(.])|(\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}|\$?\d+:\$?\d+)(?![A-Za-z0-9_(.$])/g;
   function mapRefs(raw,fnRef,fnRange){
     if(!raw||raw[0]!=='=')return raw;
-    return raw.replace(REFRE,(m,s,a,b,off,whole)=>{
+    return raw.replace(REFRE,(m,s,a,b,wh,off,whole)=>{
       if(s)return m;const prev=whole[off-1];if(prev&&/[A-Za-z0-9_.]/.test(prev))return m;
+      if(wh){if(prev==='$'||prev===':')return m;const e=wholeEnds(wh);if(!e)return m;const res=fnRange?fnRange(e[0],e[1]):(()=>{const x=fnRef(e[0]),y=fnRef(e[1]);return x&&y?[x,y]:null;})();return res?wholeText(res[0])+':'+wholeText(res[1]):'#REF!';}
       const A=parseRef(a);if(!A)return m;
       if(b){const B=parseRef(b);if(!B)return m;const res=fnRange?fnRange(A,B):(()=>{const x=fnRef(A),y=fnRef(B);return x&&y?[x,y]:null;})();return res?refText(res[0])+':'+refText(res[1]):'#REF!';}
       const res=fnRef(A);return res?refText(res):'#REF!';
@@ -43723,15 +43738,16 @@ const SGE=(function(){
   const shiftF=(raw,dr,dc)=>mapRefs(raw,x=>{const r=x.ar?x.r:x.r+dr,c=x.ac?x.c:x.c+dc;return r<0||c<0?null:Object.assign({},x,{r,c});});
   function axisOp(raw,axis,at,n){
     const g=x=>axis==='r'?x.r:x.c,s=(x,v)=>Object.assign({},x,axis==='r'?{r:v}:{c:v});
-    if(n>0)return mapRefs(raw,x=>g(x)>=at?s(x,g(x)+n):x);
+    const off=x=>x.w&&x.w!==axis;   /* a whole column has no row to move, and the other way round */
+    if(n>0)return mapRefs(raw,x=>!off(x)&&g(x)>=at?s(x,g(x)+n):x);
     const k=-n,end=at+k-1;
     return mapRefs(raw,x=>{const v=g(x);if(v<at)return x;if(v<=end)return null;return s(x,v-k);},(A,B)=>{
-      let a=g(A),b=g(B);if(a>=at&&b<=end)return null;
+      if(off(A))return[A,B];let a=g(A),b=g(B);if(a>=at&&b<=end)return null;
       a=a<at?a:a<=end?at:a-k;b=b<at?b:b<=end?at-1:b-k;if(b<a)return null;return[s(A,a),s(B,b)];});
   }
   function refsIn(t){
     if(!t||t[0]!=='=')return[];const out=[];let m;const re=new RegExp(REFRE.source,'g');
-    while((m=re.exec(t))){if(m[1])continue;const prev=t[m.index-1];if(prev&&/[A-Za-z0-9_.]/.test(prev))continue;const a=parseRef(m[2]),b=m[3]?parseRef(m[3]):a;if(a&&b)out.push({r1:Math.min(a.r,b.r),c1:Math.min(a.c,b.c),r2:Math.max(a.r,b.r),c2:Math.max(a.c,b.c)});}
+    while((m=re.exec(t))){if(m[1])continue;const prev=t[m.index-1];if(prev&&/[A-Za-z0-9_.]/.test(prev))continue;if(m[4]){const w=wholeRef(m[4]);if(w)out.push(w);continue;}const a=parseRef(m[2]),b=m[3]?parseRef(m[3]):a;if(a&&b)out.push({r1:Math.min(a.r,b.r),c1:Math.min(a.c,b.c),r2:Math.max(a.r,b.r),c2:Math.max(a.c,b.c)});}
     return out;
   }
   /* Evaluates every cell of `state` fresh; returns a getter. One state at a
@@ -43768,6 +43784,27 @@ const SGE=(function(){
 })();
 
 const _SG_MAX_ROWS=500,_SG_MAX_COLS=52;
+/* v07.01 · J07 — CSV files (what Excel, Google Sheets and banks open and save). Reading: quotes, commas / semicolons / tabs (worked out from the first lines), any line ending.
+   A value a table would change is kept exactly as text with the ' mark: a leading zero or + (phone numbers), over 15 digits (card numbers), 12E5 (codes). */
+function _csvParse(text){
+  text=String(text).replace(/^\uFEFF/,'');let d='';const sm=/^sep=(.)\r?\n/i.exec(text);if(sm){d=sm[1];text=text.slice(sm[0].length);}
+  if(!d){const n={',':0,';':0,'\t':0};let q=false,ln=0;for(let i=0;i<text.length&&ln<5;i++){const c=text[i];if(c==='"')q=!q;else if(!q){if(c==='\n')ln++;else if(c in n)n[c]++;}}d=[',',';','\t'].sort((a,b)=>n[b]-n[a])[0];}
+  const out=[];let row=[],cur='',q=false,i=0;const L=text.length;
+  while(i<L){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i+=2;continue;}q=false;i++;continue;}cur+=c;i++;continue;}
+    if(c==='"'&&cur===''){q=true;i++;continue;}
+    if(c===d){row.push(cur);cur='';i++;continue;}
+    if(c==='\r'||c==='\n'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cur);out.push(row);row=[];cur='';i++;continue;}
+    cur+=c;i++;}
+  if(cur!==''||row.length){row.push(cur);out.push(row);}
+  while(out.length&&out[out.length-1].every(v=>v===''))out.pop();
+  return out;
+}
+function _csvRaw(v){v=String(v).replace(/\s*[\r\n]+\s*/g,' ');const t=v.trim();if(t==='')return'';
+  if(t[0]==="'"||/^[-+]?0\d/.test(t)&&!/^\d{1,2}[\/:]/.test(t)||/^\+\d/.test(t)||/^\d+e\d+$/i.test(t)||/^[-+]?\d+(\.\d+)?$/.test(t)&&t.replace(/\D/g,'').length>15)return"'"+v;return v;}
+function _csvText(rows){return rows.map(r=>r.map(v=>/[",;\t\r\n]|^\s|\s$/.test(v)?'"'+v.replace(/"/g,'""')+'"':v).join(',')).join('\r\n')+'\r\n';}
+async function _csvRead(f){const b=new Uint8Array(await f.arrayBuffer());if(b[0]===0xFF&&b[1]===0xFE)return new TextDecoder('utf-16le').decode(b);if(b[0]===0xFE&&b[1]===0xFF)return new TextDecoder('utf-16be').decode(b);
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(b);}catch(e){return new TextDecoder('windows-1252').decode(b);}}   /* an older Excel saves CSV in the Windows alphabet */
 function _sgNew(){return{v:1,rows:12,cols:6,cells:{},colW:{}};}
 function _sgParse(el){try{const d=JSON.parse(el.getAttribute('data-sg')||'');if(d&&d.cells&&d.rows&&d.cols)return d;}catch(e){}return null;}
 /* Whether a cell object is worth keeping — true if ANY of its properties
@@ -44200,6 +44237,7 @@ function _sgMount(root,state,editable){
       +'<button type="button" class="sg-b" data-a="cr" title="Colour cells based on their value">Colour rules ▾</button><span class="sg-sep"></span>'
       +'<button type="button" class="sg-b" data-a="flt" title="Show only chosen rows">Filter</button><span class="sg-sep"></span>'
       +'<button type="button" class="sg-b sg-fxb" data-a="fn" title="Browse every function">ƒx Functions</button>'
+      +'<button type="button" class="sg-b" data-a="csv" title="Open or save a CSV file (Excel, Google Sheets, a bank)">CSV ▾</button>'
       +'<button type="button" class="sg-b sg-del" data-a="del" title="Remove this spreadsheet from the note">Remove</button>'
       +'</div>':'')
     +'<div class="sg-fxbar"><div class="sg-name">A1</div><div class="sg-fxi">ƒx</div><input class="sg-fx" autocomplete="off" spellcheck="false" aria-label="Formula bar"'+(editable?'':' readonly')+'></div>'
@@ -44413,7 +44451,10 @@ function _sgMount(root,state,editable){
   function pointable(){if(!E)return false;const el=inputEl(),v=el.value;if(v[0]!=='=')return false;const pos=el.selectionStart;
     if(E.pt&&pos===E.pt.start+E.pt.len)return true;const before=v.slice(0,pos).replace(/\s+$/,'');return /[=(,+\-*\/^&<>:]$/.test(before);}
   function insertAtCaretSg(t){const el=inputEl();const s=el.selectionStart,e=el.selectionEnd;const v=el.value;el.value=v.slice(0,s)+t+v.slice(e);const p=s+t.length;el.setSelectionRange(p,p);el.focus({preventScroll:true});onEditInput(el);}
-  function pointAt(r1,c1,r2,c2){const el=inputEl();const t=r2==null||(r1===r2&&c1===c2)?addr(r1,c1):addr(Math.min(r1,r2),Math.min(c1,c2))+':'+addr(Math.max(r1,r2),Math.max(c1,c2));
+  /* v07.01 — while a formula is typed, a column letter or a row number puts the whole column or row in it */
+  function pointWhole(w,a,b){const f=w==='col'?colName:x=>x+1;pointText(f(Math.min(a,b))+':'+f(Math.max(a,b)));}
+  function pointAt(r1,c1,r2,c2){const t=r2==null||(r1===r2&&c1===c2)?addr(r1,c1):addr(Math.min(r1,r2),Math.min(c1,c2))+':'+addr(Math.max(r1,r2),Math.max(c1,c2));pointText(t);}
+  function pointText(t){const el=inputEl();
     const v=el.value;let s0=el.selectionStart;
     if(E.pt&&s0===E.pt.start+E.pt.len){el.value=v.slice(0,E.pt.start)+t+v.slice(s0);s0=E.pt.start;}else{el.value=v.slice(0,s0)+t+v.slice(el.selectionEnd);}
     E.pt={start:s0,len:t.length};el.setSelectionRange(s0+t.length,s0+t.length);onEditInput(el);}
@@ -44958,6 +44999,39 @@ function _sgMount(root,state,editable){
     rows.forEach((row,i)=>{const nr=rng.r1+i;row.cs.forEach((o,cc)=>{const k=K(nr,cc);if(!o){delete S.cells[k];return;}o.raw=SGE.shiftF(o.raw,nr-row.r,0);S.cells[k]=o;});});
     refresh();changed();
   };
+  /* v07.01 — CSV: the whole table as it shows (rows a filter hides too), and a file into the table from the selected cell on */
+  function csvSave(){
+    let r2=-1,c2=-1;const rows=[];
+    for(let r=0;r<S.rows;r++){const row=[];for(let c=0;c<S.cols;c++){const o=cellO(r,c),v=val(r,c),t=typeof v==='number'&&!(o&&o.fmt)&&isFinite(v)?String(parseFloat(v.toPrecision(15))):SGE.display(v,o&&o.fmt);row.push(t);if(t!==''){r2=r;c2=Math.max(c2,c);}}rows.push(row);}
+    if(r2<0)return toast('This table is empty: there is nothing to save');
+    const fw=root.closest('.float-win'),aid=fw?fw.id.slice(3):ST.article,art=DB.articles.find(x=>x.id===aid);
+    const name=(String(art&&art.title||'').replace(/[\\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'Siyagah table')+'.csv';
+    const url=URL.createObjectURL(new Blob(['\uFEFF'+_csvText(rows.slice(0,r2+1).map(r=>r.slice(0,c2+1)))],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    toast('Saved '+(r2+1)+' row'+(r2?'s':'')+' as '+name);
+  }
+  function csvOpen(){
+    if(hiddenRows.size)return toast('Cannot open a file into the table while a filter is hiding rows: clear the filter first');
+    const i=document.createElement('input');i.type='file';i.accept='.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain';i.style.display='none';i.className='sg-csvin';document.body.appendChild(i);
+    i.addEventListener('cancel',()=>i.remove());
+    i.addEventListener('change',async()=>{const f=i.files&&i.files[0];i.remove();if(!f)return;if(f.size>20e6)return toast('That file is too big for a table in a note');
+      let rows;try{rows=_csvParse(await _csvRead(f));}catch(e){return toast('That file could not be read');}
+      if(root._sg!==self)return toast('The table was closed before the file was read. Nothing was changed');
+      csvPut(rows);});
+    i.click();
+  }
+  function csvPut(rows){
+    if(E)commit();if(!rows.length)return toast('That file is empty');if(rows.some(r=>r.some(v=>v.includes('\u0000'))))return toast('That is not a CSV file. Save the sheet as CSV first');
+    if(hiddenRows.size)return toast('Cannot open a file into the table while a filter is hiding rows: clear the filter first');
+    const w=rows.reduce((n,r)=>Math.max(n,r.length),0),nr=Math.min(rows.length,_SG_MAX_ROWS-A.r),nc=Math.min(w,_SG_MAX_COLS-A.c),r2=A.r+nr-1,c2=A.c+nc-1;
+    if((S.mg||[]).some(m=>m[0]<=r2&&m[2]>=A.r&&m[1]<=c2&&m[3]>=A.c))return toast('Cannot open a file over a merged cell: unmerge it first');
+    let over=0;for(let r=A.r;r<=Math.min(r2,S.rows-1);r++)for(let c=A.c;c<=Math.min(c2,S.cols-1);c++)if(rawOf(r,c)!=='')over++;
+    snap();S.rows=Math.max(S.rows,r2+1);S.cols=Math.max(S.cols,c2+1);
+    for(let i=0;i<nr;i++)for(let j=0;j<nc;j++){const raw=_csvRaw(rows[i][j]==null?'':rows[i][j]);setRaw(A.r+i,A.c+j,raw);const f=raw&&raw[0]!=="'"?SGE.autoFmt(raw):'';if(f&&typeof SGE.literal(raw)==='number'||f&&raw[0]==='=')setProp(A.r+i,A.c+j,'fmt',f);}
+    SEL={r1:A.r,c1:A.c,r2,c2};renderGrid();changed();
+    const cut=[];if(nr<rows.length)cut.push('the first '+nr+' of '+rows.length+' rows');if(nc<w)cut.push('the first '+nc+' of '+w+' columns');
+    toast(cut.length?'Only '+cut.join(' and ')+' fit in this table':'Opened '+nr+' row'+(nr>1?'s':'')+(over?'. '+over+' filled cell'+(over>1?'s were':' was')+' replaced: ↶ brings them back':''));
+  }
   let delArm=0;
   function removeSheet(btn){
     if(Date.now()-delArm>4000){delArm=Date.now();btn.textContent='Tap again to remove';btn.classList.add('armed');setTimeout(()=>{btn.textContent='Remove';btn.classList.remove('armed');},4000);return;}
@@ -44970,7 +45044,8 @@ function _sgMount(root,state,editable){
     m.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
   }
   const rcItems=()=>[['insRowA','Insert row above'],['insRowB','Insert row below'],['delRow','Delete row'],'-',['insColL','Insert column left'],['insColR','Insert column right'],['delCol','Delete column']];
-  const cellItems=()=>editable?[['cut','Cut','Ctrl+X'],['copy','Copy','Ctrl+C'],['pasteH','Paste','Ctrl+V'],'-',...rcItems(),'-',['sortA','Sort A→Z'],['sortZ','Sort Z→A'],['clear','Clear contents','Del'],['sumAuto','Σ AutoSum','Alt+='],'-',['merge',mergeBtnLabel()],['flt',S.flt?'Clear filter':'Filter']]:[['copy','Copy','Ctrl+C']];
+  const cellItems=()=>editable?[['cut','Cut','Ctrl+X'],['copy','Copy','Ctrl+C'],['pasteH','Paste','Ctrl+V'],'-',...rcItems(),'-',['sortA','Sort A→Z'],['sortZ','Sort Z→A'],['clear','Clear contents','Del'],['sumAuto','Σ AutoSum','Alt+='],'-',['merge',mergeBtnLabel()],['flt',S.flt?'Clear filter':'Filter']]:[['copy','Copy','Ctrl+C'],['csvSave','⬇ Save as CSV']];
+  const csvItems=()=>[['csvOpen','⬆ Open a CSV file'],['csvSave','⬇ Save as CSV']];
   const bdItems=()=>[['bdAll','All borders'],['bdOut','Outside borders'],['bdTop','Top border'],['bdBot','Bottom border'],['bdLeft','Left border'],['bdRight','Right border'],'-',['bdNone','No borders']];
   const ACT={insRowA:()=>insRow(false),insRowB:()=>insRow(true),delRow,insColL:()=>insCol(false),insColR:()=>insCol(true),delCol,
     cut:()=>doCopy(true),copy:()=>doCopy(false),pasteH:()=>{if(clip)doPaste(null);else toast('Press Ctrl+V to paste from another app');},
@@ -44978,7 +45053,7 @@ function _sgMount(root,state,editable){
     bdAll:()=>applyBorders('all'),bdOut:()=>applyBorders('outside'),bdTop:()=>applyBorders('top'),bdBot:()=>applyBorders('bottom'),
     bdLeft:()=>applyBorders('left'),bdRight:()=>applyBorders('right'),bdNone:()=>applyBorders('none'),
     merge:()=>mergeAction(),flt:()=>{if(S.flt)clearFilter();else turnOnFilter();},
-    sumDown:()=>autoSum('down'),sumRight:()=>autoSum('right'),sumBoth:()=>autoSum('both'),sumAuto:autoSumSmart};
+    sumDown:()=>autoSum('down'),sumRight:()=>autoSum('right'),sumBoth:()=>autoSum('both'),sumAuto:autoSumSmart,csvOpen,csvSave};
   self.act=k=>{(ACT[k]||(()=>{}))();gw.focus({preventScroll:true});};
   self.editing=()=>!!E;
   self.commit=commit;
@@ -44996,6 +45071,7 @@ function _sgMount(root,state,editable){
     if(e.button!==0)return;_sgCur=self;
     if(editable&&e.target.classList.contains('sg-rz')){const c=+e.target.dataset.c;drag={t:'rz',c,x0:e.clientX,w0:(S.colW&&S.colW[c])||96};_sgDragS=self;e.preventDefault();return;}
     const th=e.target.closest('th');
+    if(th&&E&&pointable()&&!th.classList.contains('sg-corner')){e.preventDefault();const w=th.classList.contains('sg-ch')?'col':'row',x=+(w==='col'?th.dataset.c:th.dataset.r);drag={t:'pw',w,x};_sgDragS=self;pointWhole(w,x,x);return;}
     if(th){if(E)commit();e.preventDefault();gw.focus({preventScroll:true});
       if(th.classList.contains('sg-corner')){A={r:0,c:0};SEL={r1:0,c1:0,r2:S.rows-1,c2:S.cols-1};paint();return;}
       if(th.classList.contains('sg-ch')){const c=+th.dataset.c;if(e.shiftKey)SEL={r1:0,c1:SEL.c1,r2:S.rows-1,c2:c};else{A={r:0,c};SEL={r1:0,c1:c,r2:S.rows-1,c2:c};}drag={t:'col'};_sgDragS=self;paint();return;}
@@ -45014,6 +45090,7 @@ function _sgMount(root,state,editable){
     if(!drag)return;
     if(drag.t==='rz'){const w=Math.max(36,drag.w0+e.clientX-drag.x0);if(!S.colW)S.colW={};S.colW[drag.c]=w;const col=grid.querySelectorAll('col')[drag.c+1];if(col)col.style.width=w+'px';return;}
     const el=document.elementFromPoint(e.clientX,e.clientY);if(!el||!grid.contains(el))return;
+    if(drag.t==='pw'){const th=el.closest(drag.w==='col'?'th.sg-ch':'th.sg-rh');if(th)pointWhole(drag.w,drag.x,+(drag.w==='col'?th.dataset.c:th.dataset.r));return;}
     if(drag.t==='col'){const th=el.closest('th.sg-ch');if(th){SEL.c2=+th.dataset.c;paint();}return;}
     if(drag.t==='row'){const th=el.closest('th.sg-rh');if(th){SEL.r2=+th.dataset.r;paint();}return;}
     const td=el.closest('td');if(!td)return;const r=+td.dataset.r,c=+td.dataset.c;
@@ -45104,6 +45181,7 @@ function _sgMount(root,state,editable){
         case'rc':{const r=b.getBoundingClientRect();openMenu(r.left,r.bottom+4,rcItems());break;}
         case'bd':{const r=b.getBoundingClientRect();openMenu(r.left,r.bottom+4,bdItems());break;}
         case'sum':{if(E)commit();const r=b.getBoundingClientRect();openMenu(r.left,r.bottom+4,sumItems());break;}
+        case'csv':{const r=b.getBoundingClientRect();openMenu(r.left,r.bottom+4,csvItems());break;}
         case'cr':{const p=_sgCrEl();p.hidden=false;p._open();_sgCrPosition(p,b.getBoundingClientRect());break;}
         case'flt':if(S.flt)clearFilter();else turnOnFilter();break;}
     });
