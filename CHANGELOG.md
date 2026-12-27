@@ -12,6 +12,14 @@ session.
 
 ---
 
+## v06.30 — J208 R1c: a whole read from the packs, switched off (27 Dec 2026, issue #385)
+
+Round 3 of J208 (parent #372). `recs` stays the everyday channel (writer and listener unchanged); the packs become a **whole-read copy**: 257 v2 docs `{z|j,n,at,b,v:2,w,old}`, each "every record of its bucket whose recs time is ≤ w", entries `{c,id,sig,o?,j|n,g,b,t}` (`t` = the record's own recs time, never null).
+- **The keeper `_pkKeep()`** rewrites each pack whole from the full replica, only when the reader is caught up with nothing pending/unsaved, the server's `count()` of recs with `at ≤ w` equals the replica's, the day's share has room, and the packs are due (missing, not v2, or w older than 20 h / 72 h on a phone; one look per 6 h, kept in the device's database). A lower `w` never replaces a higher one; a held (`lz`) record's text is read from disk for one pack only. A spilled entry goes to `packparts` (`pp:1`). Timer 60 s after the reader caught up, then 30 min (`_JOB_ORDER` `pkk`).
+- **`_pkWholeRead`**: at the start of `_s1PagedRead` (switch on, cursor 0, no counting pass) reads the 257 packs 16 at a time and feeds them through `_s1OnSnap` with `{noCursor:true}`; any missing/old/damaged pack gives up before the cursor moves and the ordinary read runs from 0. Cursor = lowest `w` − 2 s, then the ordinary page loop; "caught up" only when it ends.
+- `_pkEvery()` (`window.__pkEvery`): the everyday R1b pack write now runs only with it. 🩺 text extended (only while the switch is on). Version History: "Groundwork for a faster sync, switched off for now."
+- Check: block 184, `tools/sync-packs-reader-j208.mjs` (fake cloud: `where('at','<=',x).count()`, `hangPacksAfter`).
+
 ## v06.28 — The sync loop: the whole-notebook copy no longer read at every opening, nor sent whole while catching up (26 Dec 2026)
 
 The owner, 26 Dec 2026, with screenshots of the PC, the tablet and the phone: "FIX these ISSUES and the SYNC problems for once and for all." The three devices showed different section counts (My Notebooks 595 · 12,185 / 59 · 311 / 59 · 333; Evernote 0 / 8,631 / 17,761) and different Zab counts (40 / 116 / 74); the tablet said Firebase was not accepting changes (the free daily write limit); the phone's Chrome showed "Aw, Snap!" about 10 seconds after opening. Built by the main chat's thread (not the Architect); reviewed by ABR.

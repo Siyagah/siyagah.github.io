@@ -32650,6 +32650,9 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'06.30', d:'27 Dec 2026', t:[
+    'Groundwork for a faster sync, switched off for now.'
+  ]},
   {v:'06.28', d:'26 Dec 2026', t:[
     'Sync no longer reads or sends your whole notebook in one go. Opening Siyagah on a phone no longer loads everything at once, which made it crash.',
     'Your computer, tablet and phone now use far less of Firebase’s free daily limit, so a device that falls behind catches up instead of stopping. While it catches up, your changes are kept on that device and go out once it has.',
@@ -35114,7 +35117,7 @@ async function _pkKeep(opts){
         const f=await _pkFit(body);
         if(!f.spill.length){ body=f.body; break; }
         if(guard>=5) return no('stopped: pack '+p+' does not fit');
-        for(const k of f.spill){ const pc=await _pkPieces(nb,k,body.r[k].j,cache), x=f.body.r[k]; x.n=pc.n; x.g=pc.g; x.pp=1; delete x.sp; }
+        for(const k of f.spill){ const pc=await _pkPieces(nbRef,k,body.r[k].j,cache), x=f.body.r[k]; x.n=pc.n; x.g=pc.g; x.pp=1; delete x.sp; }
         body=f.body;
       }
       const enc=await _pkEnc(body), ref=packs.doc(p);

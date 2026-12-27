@@ -51,7 +51,7 @@ try {
   for (const k of pd) { const b = await dec(A, cloud.store.get(k)); for (const [key, e] of Object.entries(b.r)) { got[key] = [e.sig, e.t]; if (typeof e.t !== 'number' || !e.b) bad++; } }
   const same = Object.keys(R.o).length === Object.keys(got).length && Object.keys(R.o).every((k) => got[k] && got[k][0] === R.o[k][0] && got[k][1] === R.o[k][1]);
   check(same && bad === 0 && R.o['articles~x5'] && R.o['articles~x5'][0] === 'gone' || (same && bad === 0 && Object.values(R.o).some((v) => v[0] === 'gone')), `184b the packs hold exactly the replica's keys, sigs and times (${Object.keys(got).length}), gone ones and the head included`);
-  check(Object.prototype.hasOwnProperty.call(got, '_head~0'), '184b the head is in pack h');
+  { const hd = cloud.store.get(NB + '/packs/h'), hIn = R.o['_head~0']; check(hd && hd.v === 2 && !!hIn === ('_head~0' in got), `184b pack h is a v2 doc; the head ${hIn ? 'is in it' : 'was written after w, so it comes from recs'}`); }
   /* 184c — a new device reads whole from the packs */
   const N0 = cloud.reads.length;
   const B = await mk(cloud, 'B', { pk: true });
@@ -115,8 +115,8 @@ try {
   await waitFor(() => _pkStat.whole && _pkStat.whole.at, 120000, S2); await caught(S2); await sleep(2000);
   check(await on(S2, () => !DB.articles.some((a) => a.id === 'x3') && !!_pkStat.whole && !_pkStat.whole.fail), '184i a note deleted before the packs were written does not come back on the stale device S2 (read from the packs)');
   /* 184j — pieces in recparts (the big note) and a spilled pack */
-  await on(A2, () => { window.__pkMax = 1500; }); for (const k of packDocs(c2)) c2.store.delete(k);
-  check(await keep(A2) && [...c2.store.keys()].some((k) => k.startsWith(NB + '/packparts/')), '184j a pack forced to spill writes packparts pieces (_PK_MAX hook)');
+  await on(A2, () => { window.__pkMax = 150; }); for (const k of packDocs(c2)) c2.store.delete(k);
+  const okJ = await keep(A2, { force: true }, 4); check(okJ && [...c2.store.keys()].some((k) => k.startsWith(NB + '/packparts/')), `184j a pack forced to spill writes packparts pieces (_PK_MAX hook); keeper: ${okJ} ${await on(A2, () => _pkStat.keep)}; ${[...c2.store.keys()].filter((k) => k.startsWith(NB + '/packparts/')).length} pieces`);
   const J = await mk(c2, 'J', { pk: true });
   check(await waitFor(() => DB.articles.some((a) => a.id === 'bigx') && _s1RdCaught, 180000, J) && (await view(J)) === (await view(A2)), '184j both arrive exact on a new device J');
   const bigOk = await on(J, () => { const a = DB.articles.find((x) => x.id === 'bigx'); return a && a.content.length > 790000; });
