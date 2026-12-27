@@ -83,7 +83,7 @@ async function measureAll() {
 if (MEASURE) { await measureAll(); process.exit(0); }
 
 /* ───────────────────────────── the checks (block 133) ─────────────────────────────
-   133a the seven deferred jobs start after boot's first render(), one at a time (≥ 300 ms apart), each within 5 s of "booted", and each
+   133a every deferred job starts after boot's first render(), one at a time (≥ 300 ms apart), each within 5 s of "booted", and each
         job's own timer then really calls its tick (a wrapped tick is seen);
    133b a change made on device A before B's start — and one made right after B opened, inside the delay — reaches B with no tap;
    133c a pagehide during the delay still saves; a pagehide/visibility "hidden" fired at every moment of the start writes NOTHING to the
@@ -94,7 +94,8 @@ if (MEASURE) { await measureAll(); process.exit(0); }
 import { report, playwright, serve } from './harness.mjs';
 import { makeCloud, addDevice, on, quiet, waitSeeded } from './s1-fake.mjs';
 const r = report('J117 part 2 — a faster start, faster Smart Views and MyWall');
-const NAMES = ['news', 'ms', 'mp', 'mi', 'pk', 'mydb', 'mmj'];
+/* v06.31: every job of the app's own _JOB_ORDER, in order (it waited for "7 started", which the ninth job, pkk, made one short of mmj); 133a compares the two lists. */
+const NAMES = ['news', 'ms', 'mp', 'mi', 'pk', 'pkk', 'mydb', 'mmj', 'op'];
 
 /* the notebook the oracle draws: dates of every shape, four Note Types, favourites, pinned, archived */
 function seedOracle(page, N) {
@@ -135,14 +136,14 @@ for (const [w, h, touch] of [[390, 844, true], [820, 1180, true], [1440, 900, fa
     const app = await openApp({ viewport: { width: w, height: h }, hasTouch: touch, db: seedDB(), initScript: WATCH });
     const p = app.page;
     try {
-      await p.waitForFunction(() => typeof _jobs !== 'undefined' && _jobs.armed && Object.keys(_jobs.t).length === 7, null, { timeout: 8000 });
+      await p.waitForFunction((n) => typeof _jobs !== 'undefined' && _jobs.armed && n.every((k) => _jobs.t[k]), NAMES, { timeout: 8000 });
       const s = await p.evaluate(() => {
         const m = performance.getEntriesByName('siy-render1')[0], origin = performance.timeOrigin;
-        return { t: { ..._jobs.t }, render1: Math.round(origin + (m ? m.startTime : 0)), armedAt: _jobs.at, origin: Math.round(origin), now: Math.round(performance.now()), ok: { ..._jobs.ok } };
+        return { t: { ..._jobs.t }, render1: Math.round(origin + (m ? m.startTime : 0)), armedAt: _jobs.at, origin: Math.round(origin), now: Math.round(performance.now()), ok: { ..._jobs.ok }, order: _JOB_ORDER.join() };
       });
       const ts = NAMES.map((n) => s.t[n]);
       const after = ts.every((x) => x >= s.render1), gaps = ts.slice(1).every((x, i) => x - ts[i] >= 300), within = ts.every((x) => x - s.origin <= 5000 + 1500);
-      r.check(after && gaps && within && NAMES.every((n) => s.ok[n]), `133a${t} the 7 deferred jobs start after the first render, 350 ms apart, all within 5 s`, JSON.stringify({ after, gaps, within, rel: ts.map((x) => x - s.origin), render1: s.render1 - s.origin }));
+      r.check(after && gaps && within && s.order === NAMES.join() && NAMES.every((n) => s.ok[n]), `133a${t} the 9 deferred jobs start after the first render, 350 ms apart, all within 5 s`, JSON.stringify({ after, gaps, within, order: s.order, rel: ts.map((x) => x - s.origin), render1: s.render1 - s.origin }));
       /* each job's own timer calls its tick: wrap the global tick after boot and wait one period */
       const calls = await p.evaluate(async () => {
         const c = {}; const names = { news: '_newsTick', ms: '_msTick', mp: '_mpTick', mi: '_miTick', mydb: '_mydbTick' };
