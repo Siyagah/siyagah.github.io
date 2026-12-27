@@ -18123,7 +18123,7 @@ function _pkBarHTML(idAttr,mode){
 }
 const _pkRoot=el=>el&&el.closest?el.closest('#p3.modal-mode,.float-win'):null;
 const _PK_ED='#ed,.fw-ed,#ti,.fw-ti';
-let _pkCur=null,_pkT=0,_pkTapAt=0,_pkTapRoot=null,_pkMaxH=0,_pkMaxW=0;
+let _pkCur=null,_pkT=0,_pkTapAt=0,_pkTapRoot=null,_pkTapOn=false,_pkMaxH=0,_pkMaxW=0;
 /* Is the on-screen keyboard really up? iPhone (Safari ignores
    interactive-widget): the visual viewport is shorter than the layout one.
    Android Chrome (resizes-content): the layout viewport itself shrinks, so
@@ -18193,16 +18193,18 @@ function _pkFull(btn,on){
   requestAnimationFrame(()=>{const f=r.querySelector(on?'.pk-exit':'.pk-full-btn');if(f)try{f.focus();}catch(e){}});
 }
 document.addEventListener('pointerdown',e=>{
+  _pkTapOn=false;
   if(window.innerWidth>=640)return;
   const t=e.target&&e.target.closest?e.target.closest(_PK_ED):null;
   const r=t&&_pkRoot(t);if(!r)return;
-  _pkTapRoot=r;_pkTapAt=Date.now();
+  _pkTapRoot=r;_pkTapAt=Date.now();_pkTapOn=true;
 },true);
 /* v06.31 — the layout may change only when the tap is OVER. It used to change at finger-down: with the caret already in the note text (as a pop-up opens), a tap
    on the title moved the title away before the browser placed the tap, which then landed in the note text, and the typing went into the note (check 75e). A tap
-   that focuses another field still switches at once through focusin, after the browser has chosen the field. */
-document.addEventListener('pointerup',()=>{if(_pkTapRoot){_pkTapAt=Date.now();setTimeout(_pkCheck,350);}},true);   /* in case no click follows */
-document.addEventListener('click',()=>{if(_pkTapRoot&&Date.now()-_pkTapAt<1500)setTimeout(_pkCheck,0);},true);
+   that focuses another field still switches at once through focusin, after the browser has chosen the field. _pkTapOn: only a tap that BEGAN in the title or the text counts; a tap on 💾 must
+   not turn the layout on again (check 44d). */
+document.addEventListener('pointerup',()=>{if(_pkTapOn&&_pkTapRoot){_pkTapAt=Date.now();setTimeout(_pkCheck,350);}},true);   /* in case no click follows */
+document.addEventListener('click',()=>{if(_pkTapOn&&_pkTapRoot&&Date.now()-_pkTapAt<1500)setTimeout(_pkCheck,0);},true);
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
   const r=document.querySelector('.pk-full:not(.pk-typing)');if(!r)return;
