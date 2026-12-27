@@ -12,6 +12,27 @@ session.
 
 ---
 
+## v06.30 — Excel's functions in the note's table (27 Dec 2026)
+
+J07, round 2c-1, built by the Architect. The owner, 27 Dec 2026: "Enable all the standard functions of MS excel in the note pane."
+
+**What changed (`SGE` in `index.html`):**
+- **485 functions** (was about 115): maths and trigonometry, statistics and distributions, regression, finance and bonds, engineering and complex numbers, dates and times, text and regular expressions, lookups, databases (DSUM…), information, LET / LAMBDA / MAP / REDUCE. Two new groups in ƒx Functions: Engineering, Database.
+- **Results that fill several cells**, as in Excel: SORT, FILTER, UNIQUE, SEQUENCE, TRANSPOSE and any range calculation. `A1#` means the whole result of A1. The filled cells are never stored: only the formula is. A cell in the way is never overwritten: the formula shows `#SPILL!` with the reason. A range formula written before this version that has no room keeps showing its top value, never an error.
+- **Calculations on whole ranges**: `=SUM(A1:A3*2)`, `=SUMPRODUCT((A1:A9="x")*B1:B9)`, constants such as `{1,2;3,4}`.
+- **TEXT()** follows Excel's formats: times, leading zeros, sections, quoted words, thousands, E+00.
+- Text that reads as a time ("9:30", "2:15 pm") counts as a time in a calculation; it gave `#VALUE!`. What such a cell shows is unchanged.
+- SUBTOTAL and AGGREGATE count only the rows the table's filter shows.
+- **Fixed on the way:** two tables in one note shared one answer store, so one could show the other's value; each now has its own.
+
+**Checks:** block 185 (38): 354 formulas against LibreOffice Calc 24.2's answers (`tools/sheet-functions-j07.json`), 40 array and newer functions against Excel's documented behaviour, and the real grid typed into at 390, 820 and 1440. Of 371 formulas first compared, 17 differ and were read one by one: LibreOffice lacks the function (8), uses older unit constants (3), or treats a default or a rounding differently (6; for DURATION and MDURATION ours are Excel's own documented answers).
+
+**Not done, and why:**
+- Not possible here (they need Microsoft's services or an outside data source): CUBE…, STOCKHISTORY, WEBSERVICE, RTD, IMAGE, TRANSLATE, GETPIVOTDATA, CALL.
+- Not built, rarely used: FORECAST.ETS…, GROUPBY, PIVOTBY, ODDF…/ODDL…, AMOR…, INFO, FILTERXML, EUROCONVERT, and the Thai and Japanese text functions.
+- Whole-column references (`A:A`), several sheets, CSV, charts and .xlsx files: the next rounds of J07.
+- An older Siyagah that opens and edits such a table shows `#NAME?` for the new functions until it updates; the formulas are kept.
+
 ## v06.29 — The sync loop's memory no longer depends on localStorage (27 Dec 2026)
 
 Found by the Architect while reviewing v06.28; no report from the owner. v06.28 remembers which whole-notebook copy ("blob") a device has merged, so it is read once and its fallback mark (`s1fb`) is then cleared. That memory was only in localStorage (`siyagah-blob-v1`), which this project has recorded as full on the owner's devices, and the failed write was swallowed.
