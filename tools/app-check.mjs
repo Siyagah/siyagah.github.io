@@ -13035,6 +13035,18 @@ await r.block('150-bookpage-j140', async () => {
   for (const row of rows) r.check(row.ok, '150: ' + row.label, row.detail);
   r.check(out.status === 0, 'the bookpage-j140.mjs check exits cleanly', `exit ${out.status}`);
 });
+/* 151 — v05.93, J133 + J137: narrow a search word by word, the movable search from the middle pane, two menu pointers. tools/search-j133.mjs (registered in J223; it had been written and never run by the suite). */
+await r.block('151-search-j133', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./search-j133.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 900000, maxBuffer: 1 << 28 });
+  const txt = (out.stdout || '') + (out.stderr || '');
+  const lines = txt.split('\n');
+  const rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 15, 'the search-j133.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, '151: ' + row.label, row.detail);
+  r.check(out.status === 0, 'the search-j133.mjs check exits cleanly', `exit ${out.status}`);
+});
 /* 152 — v05.94, J134: move one note, or many at once, to another folder (menu row, ☑ Choose, Ctrl/Shift-click, drag move / Ctrl = add; one persist, one undo frame). tools/move-j134.mjs. */
 await r.block('152-move-j134', async () => {
   const { spawnSync } = await import('node:child_process');
