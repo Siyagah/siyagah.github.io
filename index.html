@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="07.03">
+<meta name="app-version" content="07.04">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4402,6 +4402,11 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 .sg-keys .sg-ok{background:var(--green);color:var(--on-accent);border-color:var(--green)}
 .sg-status{display:flex;gap:14px;justify-content:flex-end;flex-wrap:wrap;font-size:12px;color:var(--t2);padding:5px 10px;border-top:1px solid var(--border);background:var(--paper)}
 .sg-status b{color:var(--t1);font-weight:500}
+.sg-tabs{display:flex;gap:4px;align-items:center;padding:5px 6px;border-top:1px solid var(--border);background:var(--paper);overflow-x:auto;scrollbar-width:thin;position:relative}
+.sg-tabs[hidden]{display:none}
+.sg-tabs .sg-b{flex:none;white-space:nowrap}
+@media(max-width:1199.98px){.sg-tabs .sg-b{min-height:44px;min-width:44px}}
+.sg-static .sg-sn th{text-align:left;font-weight:700;border:1px solid var(--border);padding:4px 8px}
 .sg-read .sg-g td{cursor:default}
 .sg-menu{position:fixed;z-index:9000;background:var(--white);border:1px solid var(--border2);border-radius:10px;box-shadow:0 14px 34px -12px rgba(30,20,0,.35);padding:5px;min-width:210px;font:13px 'DM Sans',system-ui,sans-serif;color:var(--t1)}
 .sg-menu[hidden],.sg-fnp[hidden]{display:none}
@@ -4607,7 +4612,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.03</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.04</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -32687,6 +32692,9 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'07.04', d:'28 Dec 2026', t:[
+    'A table in a note can now hold several sheets: tap ＋ under the table to add one, and ⋯ beside its name to rename, move or delete it.',
+    'Formulas still work within one sheet; formulas that read another sheet come next.']},
   {v:'07.03', d:'28 Dec 2026', t:[
     'A folder you move to another section, or inside another folder, now stays moved. Before, a device that had not seen the move could put it back by renaming or renumbering its old copy.',
     'Nothing is moved by this update. A folder that went back earlier needs moving once more.'
@@ -43910,7 +43918,19 @@ function _sgCrFor(state,r,c,v){
    colour rule's range counts as used the same way, so a rule that colours
    an otherwise-empty cell (e.g. "is empty") isn't pushed out of the
    snapshot at the sheet's edge. */
+/* J07 — several sheets in one table. The top level of the state IS sheet 1
+   (so a one-sheet table is stored exactly as before, and an older build shows
+   sheet 1 and writes `more` back untouched); `more` holds sheets 2 onwards.
+   Which sheet is open is never stored. The snapshot is ONE table, one tbody
+   per sheet under its name, so search and export see every value. */
+const _SG_MAX_SHEETS=20;
+function _sgSheetList(state){return[state].concat(Array.isArray(state.more)?state.more:[]);}
+function _sgSheetName(state,i){const x=_sgSheetList(state)[i];return(x&&x.name)||'Sheet'+(i+1);}
 function _sgStaticHTML(state){
+  const all=_sgSheetList(state);
+  return'<table class="sg-static">'+all.map(function(x,i){return _sgStaticBody(x,all.length>1?_sgSheetName(state,i):null);}).join('')+'</table>';
+}
+function _sgStaticBody(state,title){
   const get=SGE.evaluate(state);
   let r2=-1,c2=-1;
   for(const k in state.cells){const [r,c]=k.split(',').map(Number);if(_sgCellHasContent(state.cells[k])){if(r>r2)r2=r;if(c>c2)c2=c;}}
@@ -43921,7 +43941,8 @@ function _sgStaticHTML(state){
   const mgAnchor={},mgCov={};
   for(const m of (state.mg||[])){mgAnchor[m[0]+','+m[1]]=m;
     for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++){if(r===m[0]&&c===m[1])continue;mgCov[r+','+c]=true;}}
-  let h='<table class="sg-static"><tbody>';
+  let h='<tbody>';
+  if(title!==null)h+='<tr class="sg-sn"><th colspan="'+(c2+1)+'">'+esc(title)+'</th></tr>';
   for(let r=0;r<=r2;r++){h+='<tr>';for(let c=0;c<=c2;c++){
     if(mgCov[r+','+c])continue;
     const o=state.cells[r+','+c]||{};const v=get(r,c);const t=SGE.display(v,o.fmt);
@@ -43935,7 +43956,7 @@ function _sgStaticHTML(state){
       if(o.bd.includes('l'))st.push('border-left:1px solid var(--t1)');if(o.bd.includes('r'))st.push('border-right:1px solid var(--t1)');}
     const mm=mgAnchor[r+','+c];const span=mm?(' colspan="'+(mm[3]-mm[1]+1)+'" rowspan="'+(mm[2]-mm[0]+1)+'"'):'';
     h+='<td'+span+(st.length?' style="'+st.join(';')+'"':'')+'>'+esc(t)+'</td>';}h+='</tr>';}
-  return h+'</tbody></table>';
+  return h+'</tbody>';
 }
 /* Called by _edColClean() on every save path: strip the live grid back to the
    stored shape. Works on a CLONE, never on the live editor. */
@@ -44145,7 +44166,7 @@ document.addEventListener('mousedown',function(e){
 },true);
 
 function _sgMount(root,state,editable){
-  const S0=state;let S=state;
+  let S0=state,S=state,shIdx=0;
   const self={root,editable};root._sg=self;
   let A={r:0,c:0},SEL={r1:0,c1:0,r2:0,c2:0},E=null,drag=null,clip=null,lastPtr='mouse',TD=[],sugg=[],get=null;
   let fillDrag=null,fillLastPt={x:0,y:0};
@@ -44300,6 +44321,7 @@ function _sgMount(root,state,editable){
     +'<div class="sg-gw" tabindex="0"><table class="sg-g"></table><input class="sg-ced" hidden autocomplete="off" spellcheck="false" aria-label="Cell editor">'
       +'<div class="sg-fill" hidden><span class="sg-fill-dot"></span></div><div class="sg-fillprev" hidden></div></div>'
     +'<div class="sg-keys" hidden></div>'
+    +'<div class="sg-tabs" hidden></div>'
     +'<div class="sg-status"></div>';
   root.appendChild(ui);
   const q=s=>ui.querySelector(s);
@@ -44315,17 +44337,104 @@ function _sgMount(root,state,editable){
   });
 
   function changed(){
-    const json=JSON.stringify(S);
+    const json=JSON.stringify(S0);
     if(root.getAttribute('data-sg')===json)return;
     root.setAttribute('data-sg',json);
-    const fresh=document.createElement('div');fresh.innerHTML=_sgStaticHTML(S);
+    const fresh=document.createElement('div');fresh.innerHTML=_sgStaticHTML(S0);
     const nt=fresh.firstChild;nt.setAttribute('hidden','');st.replaceWith(nt);st=nt;
     const host=_edHost(root);if(host)_edTouched(host);
   }
-  function snap(){U.push(JSON.stringify(S));if(U.length>100)U.shift();R.length=0;}
-  function undo(){if(!U.length)return toast('Nothing to undo in this table');R.push(JSON.stringify(S));S=JSON.parse(U.pop());after();}
-  function redo(){if(!R.length)return toast('Nothing to redo in this table');U.push(JSON.stringify(S));S=JSON.parse(R.pop());after();}
-  function after(){clampSel();renderGrid();changed();}
+  const frame=()=>[JSON.stringify(S0),shIdx];
+  const restore=f=>{S0=JSON.parse(f[0]);openAt(f[1]);};
+  function openAt(i){const all=_sgSheetList(S0);shIdx=Math.max(0,Math.min(i,all.length-1));S=all[shIdx];}
+  function snap(){U.push(frame());if(U.length>100)U.shift();R.length=0;}
+  function undo(){if(!U.length)return toast('Nothing to undo in this table');R.push(frame());restore(U.pop());after();}
+  function redo(){if(!R.length)return toast('Nothing to redo in this table');U.push(frame());restore(R.pop());after();}
+  function after(){clampSel();renderTabs();renderGrid();changed();}
+
+  /* ── sheet tabs (J07) ── */
+  const tabsEl=q('.sg-tabs');
+  function renderTabs(){
+    const n=_sgSheetList(S0).length;
+    tabsEl.hidden=!editable&&n<2;
+    let h='';
+    for(let i=0;i<n;i++){const nm=esc(_sgSheetName(S0,i));
+      h+='<button type="button" class="sg-b sg-tab'+(i===shIdx?' on':'')+'" data-sh="'+i+'" aria-pressed="'+(i===shIdx)+'">'+nm+'</button>';
+      if(editable&&i===shIdx)h+='<button type="button" class="sg-b sg-tabm" data-shm="1" title="Rename, move or delete this sheet" aria-label="Sheet options">⋯</button>';}
+    if(editable)h+='<button type="button" class="sg-b sg-taba" data-sha="1" title="Add a sheet" aria-label="Add a sheet">＋</button>';
+    tabsEl.innerHTML=h;
+    const on=tabsEl.querySelector('.sg-tab.on');
+    if(on&&(on.offsetLeft<tabsEl.scrollLeft||on.offsetLeft+on.offsetWidth>tabsEl.scrollLeft+tabsEl.clientWidth))tabsEl.scrollLeft=on.offsetLeft-8;
+  }
+  function closePops(){['sg-crp','sg-fltp','sg-fnp','sg-menu'].forEach(id=>{const p=document.getElementById(id);if(p)p.hidden=true;});}
+  function showSheet(i){
+    openAt(i);A={r:0,c:0};SEL={r1:0,c1:0,r2:0,c2:0};
+    closePops();gw.scrollTop=0;gw.scrollLeft=0;renderTabs();renderGrid();
+  }
+  const nameTaken=(n,but)=>_sgSheetList(S0).some((x,i)=>i!==but&&_sgSheetName(S0,i).toLowerCase()===n.toLowerCase());
+  function addSheet(){
+    const n=_sgSheetList(S0).length;
+    if(n>=_SG_MAX_SHEETS)return toast('A table holds up to '+_SG_MAX_SHEETS+' sheets');
+    let k=n+1;while(nameTaken('Sheet'+k,-1))k++;
+    snap();
+    const ns=Object.assign({name:'Sheet'+k},_sgNew());delete ns.v;
+    S0.more=(S0.more||[]).concat([ns]);
+    showSheet(n);changed();
+  }
+  /* The sheets as separate objects, names written out, and back again. Sheet 1
+     is the top level itself, so moving or deleting rebuilds it; only `v` and
+     `more` belong to the table, every other key travels with its sheet. */
+  const takeSheets=()=>_sgSheetList(S0).map((x,i)=>{const o=Object.assign({},x,{name:_sgSheetName(S0,i)});delete o.v;delete o.more;return o;});
+  function putSheets(list){
+    const first=Object.assign({},list[0]);if(first.name==='Sheet1')delete first.name;
+    S0=Object.assign({v:S0.v},first);if(list.length>1)S0.more=list.slice(1);
+  }
+  function moveSheet(d){
+    const i=shIdx,j=i+d,list=takeSheets();
+    if(j<0||j>=list.length)return;
+    snap();const t=list[i];list[i]=list[j];list[j]=t;putSheets(list);showSheet(j);changed();
+  }
+  const stillHere=()=>root.isConnected&&root._sg===self;
+  function renameSheet(){
+    const i=shIdx;
+    showModal('<div class="mt">Rename sheet</div><input class="mi" id="sg-shn" maxlength="40" autocomplete="off" enterkeyhint="done" aria-label="Sheet name" value="'+esc(_sgSheetName(S0,i))+'"><div class="ma"><button type="button" class="btn bg" id="sg-shx">Cancel</button><button type="button" class="btn bp" id="sg-shok">OK</button></div>');
+    const mb=document.getElementById('mb'),inp=mb.querySelector('#sg-shn');
+    const save=()=>{
+      const n=inp.value.replace(/[\[\]:*?\/\\!']/g,'').replace(/\s+/g,' ').trim();
+      if(!n)return toast('Type a name for the sheet');
+      if(nameTaken(n,i))return toast('Another sheet already has that name');
+      closeModal();
+      if(!stillHere())return toast('The note changed — rename the sheet again');
+      if(n===_sgSheetName(S0,i))return;
+      snap();const x=_sgSheetList(S0)[i];if(i===0&&n==='Sheet1')delete x.name;else x.name=n;
+      renderTabs();changed();
+    };
+    mb.querySelector('#sg-shok').addEventListener('click',save);
+    mb.querySelector('#sg-shx').addEventListener('click',()=>closeModal());
+    inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'&&!e.isComposing){e.preventDefault();save();}else if(e.key==='Escape'){e.preventDefault();closeModal();}});
+    setTimeout(()=>{inp.focus();inp.select();},0);
+  }
+  function deleteSheet(){
+    const i=shIdx;
+    if(_sgSheetList(S0).length<2)return toast('This is the only sheet. “Remove” takes the whole table out');
+    showModal('<div class="mt">Delete “'+esc(_sgSheetName(S0,i))+'”?</div><p>Everything on this sheet goes. ↶ in the table brings it back while the note stays open.</p><div class="ma"><button type="button" class="btn bg" id="sg-shx">Cancel</button><button type="button" class="btn bp" id="sg-shok">Delete sheet</button></div>');
+    const mb=document.getElementById('mb');
+    mb.querySelector('#sg-shx').addEventListener('click',()=>closeModal());
+    mb.querySelector('#sg-shok').addEventListener('click',()=>{
+      closeModal();
+      if(!stillHere())return toast('The note changed — delete the sheet again');
+      const list=takeSheets();snap();list.splice(i,1);putSheets(list);showSheet(Math.min(i,list.length-1));changed();
+    });
+  }
+  const shItems=()=>{const n=_sgSheetList(S0).length;return[['shRen','Rename…'],...(shIdx>0?[['shL','Move left']]:[]),...(shIdx<n-1?[['shR','Move right']]:[]),...(n>1?['-',['shDel','Delete sheet…']]:[])];};
+  tabsEl.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});
+  tabsEl.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;_sgCur=self;
+    if(E)commit();
+    if(b.dataset.sha)return addSheet();
+    if(b.dataset.shm){const r=b.getBoundingClientRect();return openMenu(r.left,r.bottom+4,shItems());}
+    if(+b.dataset.sh!==shIdx)showSheet(+b.dataset.sh);
+  });
   function clampSel(){A.r=Math.min(A.r,S.rows-1);A.c=Math.min(A.c,S.cols-1);SEL={r1:Math.min(SEL.r1,S.rows-1),c1:Math.min(SEL.c1,S.cols-1),r2:Math.min(SEL.r2,S.rows-1),c2:Math.min(SEL.c2,S.cols-1)};}
   const val=(r,c)=>get?get(r,c):null;
 
@@ -45108,7 +45217,8 @@ function _sgMount(root,state,editable){
     bdAll:()=>applyBorders('all'),bdOut:()=>applyBorders('outside'),bdTop:()=>applyBorders('top'),bdBot:()=>applyBorders('bottom'),
     bdLeft:()=>applyBorders('left'),bdRight:()=>applyBorders('right'),bdNone:()=>applyBorders('none'),
     merge:()=>mergeAction(),flt:()=>{if(S.flt)clearFilter();else turnOnFilter();},
-    sumDown:()=>autoSum('down'),sumRight:()=>autoSum('right'),sumBoth:()=>autoSum('both'),sumAuto:autoSumSmart,csvOpen,csvSave};
+    sumDown:()=>autoSum('down'),sumRight:()=>autoSum('right'),sumBoth:()=>autoSum('both'),sumAuto:autoSumSmart,csvOpen,csvSave,
+    shRen:renameSheet,shL:()=>moveSheet(-1),shR:()=>moveSheet(1),shDel:deleteSheet};
   self.act=k=>{(ACT[k]||(()=>{}))();gw.focus({preventScroll:true});};
   self.editing=()=>!!E;
   self.commit=commit;
@@ -45292,7 +45402,7 @@ function _sgMount(root,state,editable){
     fillEl.addEventListener('pointerup',fillEnd);
     fillEl.addEventListener('pointercancel',fillEnd);
   }
-  renderGrid();
+  renderTabs();renderGrid();
   return self;
 }
 
