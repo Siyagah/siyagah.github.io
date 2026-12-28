@@ -12164,3 +12164,11 @@ Built by the Architect (`claude/J07-SHEETS-PLAN.md`, round B).
 - Not done: tapping a cell on another sheet while typing a formula (the name is typed). `CHOOSE({1,2},…)` as a table for `VLOOKUP` gives `#REF!`, on one sheet too (already so before this round).
 - Check: block 192, `tools/sheet-refs-j07.mjs`; reference answers from LibreOffice Calc.
 
+## v07.06 — buttons a Windows PC or a phone could not show or tap well; old checks repaired (28 Dec 2026)
+
+Built by the Architect. The owner's PC screenshot showed the button beside the side pane's search box as an empty square: its glyph, U+1FA9F, is newer than Windows 10's fonts. All five uses are now ❐. On a phone, the search box's "All" filter chip was 43 px wide and a note window's full-screen button 40×40 px; both are now at least 44 px.
+
+Check repairs (J211–J221, J223): 44a and 45a open Details through `detOpen37`; 22c, 93 and the phone's Zab checks leave the typing layout or tap the row's open button; 78a-1's seed is dated relative to today; 84d and 112a follow the row buttons (J203) and the two-row header (J198); 90d's baseline moved from v05.29 to v07.05; block 151 (search) is now run by the full check.
+
+Not done: the two-row side-pane header at its default width on a computer is left as it is.
+

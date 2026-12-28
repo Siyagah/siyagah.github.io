@@ -38,9 +38,22 @@ function makeBase() {
   try { const f = join(dir, 'index.html'); writeFileSync(f, z12Words(readFileSync(f, 'utf8'))); } catch {}
   return dir;
 }
+/* J219: 90d's own baseline. It compared tablet / laptop boxes with v05.29 and, some forty releases later, failed on screens changed on purpose (search's
+   "In:" filters, 🌐 Sites, the section buttons). The baseline is now v07.05 (PR #399). A round that moves a box there on purpose moves this one line to its
+   release and says why. 90a-90c are unchanged. */
+const WIDE_BASE = 'Merge pull request #399';
+function makeWideBase() {
+  const dir = mkdtempSync(join(tmpdir(), 't2-wide-'));
+  const sha = execFileSync('git', ['log', '--format=%H', '-n', '1', `--grep=${WIDE_BASE}`], { encoding: 'utf8' }).trim();
+  if (!sha) throw new Error(`the 90d baseline ("${WIDE_BASE}") is not in this clone - fetch more history (git fetch --unshallow)`);
+  for (const f of ['index.html', 'sw.js', 'manifest.json']) { try { writeFileSync(join(dir, f), execFileSync('git', ['show', `${sha}:${f}`], { encoding: 'buffer', maxBuffer: 1 << 28 })); } catch {} }
+  return dir;
+}
 const pw = await playwright();
 const baseDir = makeBase();
 const srvBase = await serve(baseDir);
+const wideDir = makeWideBase();
+const srvWide = await serve(wideDir);
 const srv = argv.includes('--unpatched') ? srvBase : await serve();
 const browser = await pw.chromium.launch();
 
@@ -95,7 +108,7 @@ async function open(s, w, h, touch, goto) {
   if (w >= 640) await ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#sites-btn{display:none!important}.sec-cnt{display:none!important}.sec-hd{container-type:normal!important;flex-wrap:nowrap!important}#jm-top{display:none!important}.sec-pop{display:none!important}.zn-area{display:none!important}.sb-mi[onclick^="openMmjImport"]{display:none!important}.sb-mi[onclick^="openMydb"]{display:none!important}.sf-row[data-sfid="sf-mydb"]{display:none!important}.sb-mi[onclick^="openKeepImport"]{display:none!important}.sf-row[data-sfid="sf-keep"]{display:none!important}.sb-mi[onclick^="openOneNoteImport"]{display:none!important}.sb-mi[onclick^="openDupFinder"]{display:none!important}.sf-row[data-sfid="sf-onenote"]{display:none!important}.sb-pp-btn,.p2-pp-btn,.sb-pp-mi{display:none!important}.jeb-ph .jeb-set,#jeb-deck .jd-hd button[data-d="set"]{display:none!important}.jlk-wrap{display:none!important}.nw-bar{display:none!important}'; document.head.appendChild(st); }); });
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e));
-  page.on('console', (m) => { if (m.type() === 'error' && !/net::ERR_FAILED/.test(m.text())) errors.push('console: ' + m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/net::ERR_(FAILED|TUNNEL_CONNECTION_FAILED)/.test(m.text()) /* J219: a host the builder's network refuses (noembed.com) is not a page error */) errors.push('console: ' + m.text()); });
   await page.goto(s.base + (goto || '/'), { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__appBooted === true && !!document.getElementById('tree'));
   await sleep(800);
@@ -247,7 +260,7 @@ try {
   /* ══ 90d — tablet and laptop equal v05.28 ══ */
   if (want('90d')) {
     for (const [w, h, touch] of [[820, 1180, true], [1440, 900, false]]) {
-      const cur = await surfaceRows(srv, w, h, touch, WIDE_SURF), old = await surfaceRows(srvBase, w, h, touch, WIDE_SURF);
+      const cur = await surfaceRows(srv, w, h, touch, WIDE_SURF), old = await surfaceRows(srvWide, w, h, touch, WIDE_SURF);
       const diffs = []; let n = 0;
       for (const name of WIDE_SURF) {
         const a = cur.out[name], b = old.out[name];
@@ -267,7 +280,7 @@ try {
         for (const x of A) if (!sb.has(x)) diffs.push(`${name}: now ${x}`);
         for (const x of B) if (!sa.has(x)) diffs.push(`${name}: was ${x}`);
       }
-      check(n > 100 && diffs.length === 0, `90d (${w}) the boxes of ${n} tappable elements on ${WIDE_SURF.length} surfaces equal the build before this round's (v05.29)`, diffs.slice(0, 6).join(' · '));
+      check(n > 100 && diffs.length === 0, `90d (${w}) the boxes of ${n} tappable elements on ${WIDE_SURF.length} surfaces equal the baseline build's (v07.05)`, diffs.slice(0, 6).join(' · '));
     }
   }
 
@@ -292,7 +305,7 @@ try {
   results.push({ ok: false, label: 'threw' });
 } finally {
   await browser.close();
-  await srv.close(); if (srvBase !== srv) await srvBase.close();
+  await srv.close(); if (srvBase !== srv) await srvBase.close(); await srvWide.close();
 }
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} passed${failed ? `, ${failed} FAILED` : ''}`);

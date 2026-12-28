@@ -2,12 +2,12 @@
 /* tools/pane-pop-j82.mjs — v05.52, J82: the owner (27 Oct): "Enable a pop-up buttons for both sidepane and middle pane and moveable/ resizeable
    from all sides and corners. Enable full-width/ resizeable of all panes while on the dock as well." Checks 112a–112j, real clicks/taps/drags at
    390 (touch) / 820 (touch) / 1440 (mouse):
-   112a the side pane's 🪟 button (beside the search box) and 🧰 → 🪟 Side pane open the menu with "Pop out the side pane as a window"; the header is no taller than on v05.51;
+   112a the side pane's ❐ button (beside the search box) and 🧰 → ❐ Side pane open the menu with "Pop out the side pane as a window"; the header is no taller than on v05.51;
    112b popped out: the pane floats inside the screen, with its bar and the 8 edge/corner handles (a phone: a full-width sheet, edges hidden);
    112c dragging its bar moves it (a phone: up and down only);
    112d dragging an edge and a corner resizes it (a phone: the top edge);
    112e a reload keeps it popped out, in the same place and size;
-   112f the note list pops out too, from "🪟 Pane" (both at once; the Zab bar starts at the left edge on the PC);
+   112f the note list pops out too, from "❐ Pane" (both at once; the Zab bar starts at the left edge on the PC);
    112g "⇲ Dock" puts each back: no window left, the PC's panes side by side again;
    112h PC: the dividers drag past the old 540 / 520 px limits, keep the note pane ≥ 320 px, and the note list's width survives a reload;
    112i PC: "⤢ … full width" for the side pane, the note list and the note; ⤡ brings all back; a folder click leaves the side pane's full width;
@@ -36,19 +36,19 @@ for (const [w, h, touch] of [[390, 844, true], [820, 1180, true], [1440, 900, fa
     if (tier !== 'pc') await page.evaluate(() => showPane('sb'));
     await page.waitForTimeout(300);
     /* 112a */
-    /* the header stays one row (a phone reaches it through 🧰 → 🪟 Side pane; v05.51's header is 65 px high at 390) */
-    /* J217: on a computer the header is 117 since v06.12 added 🌐 Sites (J198, asked for by the owner): at the pane's default 200 px its buttons take two rows. 🪟 is still not in the header. */
+    /* the header stays one row (a phone reaches it through 🧰 → ❐ Side pane; v05.51's header is 65 px high at 390) */
+    /* J217: on a computer the header is 117 since v06.12 added 🌐 Sites (J198, asked for by the owner): at the pane's default 200 px its buttons take two rows. ❐ is still not in the header. */
     const hh0 = { phone: 65, tablet: 63, pc: 117 }[tier] + 2;   /* phone and tablet: the header's height on v05.51 (measured 27 Oct) */
     const hd = await page.evaluate((hh0) => { const hd = document.querySelector('.sb-hd'), hh = Math.round(hd.getBoundingClientRect().height); const b = document.querySelector('.sb-pp-btn'), rc = b.getBoundingClientRect(); const hit = document.elementFromPoint(rc.left + rc.width / 2, rc.top + rc.height / 2); return { inView: rc.width > 0 && rc.left >= 0 && rc.right <= innerWidth, onTop: !!hit && (hit === b || b.contains(hit)), fits: hd.scrollWidth <= hd.clientWidth + 1 && hh <= hh0, hh, w: Math.round(rc.width), h: Math.round(rc.height) }; }, hh0);
     /* the 🧰 Tools menu reaches the same menu */
     await tap('[onclick*="toggleSBTools"]'); await tap('#sb-tools .sb-pp-mi');
-    const viaTools = (await menuItems()).includes('🪟 Pop out the side pane as a window');
+    const viaTools = (await menuItems()).includes('❐ Pop out the side pane as a window');
     await page.evaluate(() => hideCtx());
     await tap('.sb-pp-btn');
     const it1 = await menuItems();
-    r.check(hd.inView && hd.onTop && hd.fits && viaTools && it1.includes('🪟 Pop out the side pane as a window'), `112a@${w} the side pane's 🪟 button (beside the search box) and 🧰 → 🪟 Side pane both open the menu with Pop out; the header is no taller than on v05.51`, JSON.stringify({ hd, viaTools, it1 }));
+    r.check(hd.inView && hd.onTop && hd.fits && viaTools && it1.includes('❐ Pop out the side pane as a window'), `112a@${w} the side pane's ❐ button (beside the search box) and 🧰 → ❐ Side pane both open the menu with Pop out; the header is no taller than on v05.51`, JSON.stringify({ hd, viaTools, it1 }));
     /* 112b */
-    await pick(/^🪟 Pop out/);
+    await pick(/^❐ Pop out/);
     const g1 = await geo(page, 'sb');
     const wantVis = tier === 'phone' ? 2 : 8;
     r.check(g1.pp && g1.vis && inside(g1) && g1.bar && g1.hs === 8 && g1.hsVis === wantVis && (tier !== 'phone' || (g1.l === 0 && g1.w === w)),
@@ -79,10 +79,10 @@ for (const [w, h, touch] of [[390, 844, true], [820, 1180, true], [1440, 900, fa
     if (tier !== 'pc') await page.evaluate(() => showPane('p2'));
     await page.waitForTimeout(300);
     await tap('#p2 .p2-pp-btn');
-    await pick(/^🪟 Pop out the note list/);
+    await pick(/^❐ Pop out the note list/);
     const g5 = await geo(page, 'p2'), g5s = await geo(page, 'sb');
     const jebL = await page.evaluate(() => { const b = document.getElementById('jeb-bar'); return b ? Math.round(b.getBoundingClientRect().left) : 0; });
-    r.check(g5.pp && g5.vis && inside(g5) && g5.bar && g5s.pp && (tier !== 'pc' || jebL === 0), `112f@${w} the note list pops out too, from "🪟 Pane" (both windows at once${tier === 'pc' ? '; the Zab bar starts at the left edge' : ''})`, JSON.stringify({ g5, jebL }));
+    r.check(g5.pp && g5.vis && inside(g5) && g5.bar && g5s.pp && (tier !== 'pc' || jebL === 0), `112f@${w} the note list pops out too, from "❐ Pane" (both windows at once${tier === 'pc' ? '; the Zab bar starts at the left edge' : ''})`, JSON.stringify({ g5, jebL }));
     /* 112g */
     await tap('#p2>.pp-bar .pp-dock'); await tap('#sb>.pp-bar .pp-dock');
     const d = await page.evaluate(() => ({ left: document.querySelectorAll('.pp,.pp-bar').length, sb: Math.round(document.getElementById('sb').getBoundingClientRect().left), vars: document.getElementById('sb').style.getPropertyValue('--pp-l') }));
