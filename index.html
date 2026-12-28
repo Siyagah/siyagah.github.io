@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="07.04">
+<meta name="app-version" content="07.05">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4612,7 +4612,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.04</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.05</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -32692,6 +32692,9 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'07.05', d:'28 Dec 2026', t:[
+    'In a table with several sheets, a formula can now read another sheet: type =Bills!A1 or =SUM(Bills!A1:A5). A name with spaces goes in quotes: =\'My bills\'!A1.',
+    'Renaming a sheet, or adding and removing its rows and columns, updates the formulas that read it.']},
   {v:'07.04', d:'28 Dec 2026', t:[
     'A table in a note can now hold several sheets: tap ＋ under the table to add one, and ⋯ beside its name to rename, move or delete it.',
     'Formulas still work within one sheet; formulas that read another sheet come next.']},
@@ -43021,6 +43024,14 @@ function startRenameArtTitle(aid){
    the document) never act on a keystroke meant for a cell. */
 const SGE=(function(){
   let S=null,cache=new Map();const BUSY={};const astCache=new Map();
+  /* v07.05 · J07 — formulas that read another sheet: Sheet2!A1, 'My sheet'!A1:B3. BOOK = every sheet of the table, each with its own cache; SHCX = the one being worked out. */
+  let BOOK=null,SHCX=null;
+  const SHEETPFX=/^(?:'((?:[^']|'')+)'|([\p{L}_][\p{L}\p{M}\p{N}_.]*))!/u;
+  const sheetOfPfx=m=>m[1]!==undefined?m[1].replace(/''/g,"'"):m[2];
+  const sheetQ=n=>/^[A-Za-z_][A-Za-z0-9_.]*$/.test(n)&&!/^[A-Za-z]{1,3}\d+$/.test(n)&&!/^(true|false)$/i.test(n)?n:"'"+n.replace(/'/g,"''")+"'";
+  const sheetIx=n=>BOOK?BOOK.findIndex(x=>x.name.toLowerCase()===String(n).toLowerCase()):-1;
+  function onSheet(i,f){const t=BOOK&&BOOK[i];if(!t)return ERR('#REF!');if(t===SHCX)return f();const k=[S,cache,SP,SHCX];SHCX=t;S=t.S;cache=t.cache;SP=t.SP;try{return f();}finally{[S,cache,SP,SHCX]=k;}}
+  const onRef=(x,f)=>x.si===undefined?f():onSheet(x.si,f);
   /* v06.30 · J07 — results that fill several cells ("spill"), as in Excel. SP.own: cell -> the formula cell whose result covers it; SP.arr: formula cell -> its whole
      result; SP.bad: formula cells whose result has no room. CUR = the cell being worked out (ROW(), CELL()); ENV = the names of LET and LAMBDA.
      LIFT: functions that work cell by cell when given a range (1 = every argument, [i] = only those); ARRF: functions whose result is meant to spill. */
@@ -43130,14 +43141,15 @@ const SGE=(function(){
       const ch=s[i];
       if(/\s/.test(ch)){i++;continue;}
       if(ch==='"'){let j=i+1,out='';for(;;){if(j>=s.length)throw perr('#ERROR!');if(s[j]==='"'){if(s[j+1]==='"'){out+='"';j+=2;continue;}break;}out+=s[j++];}t.push({k:'str',v:out});i=j+1;continue;}
-      const rest=s.slice(i);let m;
-      if((m=WHOLE1.exec(rest))){const x=wholeRef(m[0]);if(!x)throw perr('#ERROR!');t.push({k:'range',r1:x.r1,c1:x.c1,r2:x.r2,c2:x.c2});i+=m[0].length;continue;}
+      let rest=s.slice(i),m,sh;
+      if((m=SHEETPFX.exec(rest))){sh=sheetOfPfx(m);i+=m[0].length;rest=s.slice(i);if(!/^(\$?[A-Za-z]{1,3}\$?\d|\$?[A-Za-z]{1,3}:|\$?\d+:|#REF!)/.test(rest))throw perr('#ERROR!');}
+      if((m=WHOLE1.exec(rest))){const x=wholeRef(m[0]);if(!x)throw perr('#ERROR!');t.push({k:'range',r1:x.r1,c1:x.c1,r2:x.r2,c2:x.c2,sh});i+=m[0].length;continue;}
       if((m=/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(rest))){t.push({k:'num',v:parseFloat(m[0])});i+=m[0].length;continue;}
       if((m=/^#(DIV\/0!|N\/A|NAME\?|REF!|VALUE!|NUM!|NULL!|CIRC!|SPILL!|CALC!)/.exec(rest))){t.push({k:'err',v:m[0]});i+=m[0].length;continue;}
       if((m=/^(\$?[A-Za-z]{1,3}\$?\d+)(?::(\$?[A-Za-z]{1,3}\$?\d+))?(?![A-Za-z0-9_(.])/.exec(rest))){
         const a=parseRef(m[1]);
-        if(m[2]){const b=parseRef(m[2]);t.push({k:'range',r1:Math.min(a.r,b.r),c1:Math.min(a.c,b.c),r2:Math.max(a.r,b.r),c2:Math.max(a.c,b.c)});}
-        else{t.push({k:'ref',r:a.r,c:a.c});if(s[i+m[0].length]==='#'){t[t.length-1].k='sref';i++;}}
+        if(m[2]){const b=parseRef(m[2]);t.push({k:'range',r1:Math.min(a.r,b.r),c1:Math.min(a.c,b.c),r2:Math.max(a.r,b.r),c2:Math.max(a.c,b.c),sh});}
+        else{t.push({k:'ref',r:a.r,c:a.c,sh});if(s[i+m[0].length]==='#'){t[t.length-1].k='sref';i++;}}
         i+=m[0].length;continue;
       }
       if((m=/^[A-Za-z_][A-Za-z0-9_.]*/.exec(rest))){t.push({k:'id',v:m[0].toUpperCase()});i+=m[0].length;continue;}
@@ -43166,7 +43178,7 @@ const SGE=(function(){
       const t=next();if(!t)throw perr('#ERROR!');
       switch(t.k){
         case'num':return{t:'num',v:t.v};case'str':return{t:'str',v:t.v};case'err':return{t:'err',v:t.v};
-        case'sref':return{t:'sref',r:t.r,c:t.c};case'ref':return{t:'ref',r:t.r,c:t.c};case'range':return{t:'range',r1:t.r1,c1:t.c1,r2:t.r2,c2:t.c2};
+        case'sref':return{t:'sref',r:t.r,c:t.c,sh:t.sh};case'ref':return{t:'ref',r:t.r,c:t.c,sh:t.sh};case'range':return{t:'range',r1:t.r1,c1:t.c1,r2:t.r2,c2:t.c2,sh:t.sh};
         case'id':
           if(isOp(peek(),'(')){
             next();const args=argList();
@@ -43203,12 +43215,16 @@ const SGE=(function(){
     const at=(m,i,j)=>{if(m.length===1)i=0;if(m[0].length===1)j=0;return i<m.length&&j<m[0].length?m[i][j]:ERR('#N/A');};
     const out=[];for(let i=0;i<R;i++){const row=[];for(let j=0;j<C;j++)row.push(sc(f(args.map((x,k)=>ms[k]?at(ms[k],i,j):x))));out.push(row);}return{m:out};}
   /* the cell or range a piece of a formula points at (null = it is not a reference) */
-  function refOf(n){if(!n)return null;if(n.t==='ref'||n.t==='sref')return{r1:n.r,c1:n.c,r2:n.r,c2:n.c};if(n.t==='range')return shut({r1:n.r1,c1:n.c1,r2:n.r2,c2:n.c2});if(n.t==='fn'&&n.name==='OFFSET')return offRef(n.args);if(n.t==='fn'&&n.name==='INDIRECT')return indRef(n.args);return null;}
-  const inGrid=x=>x.r1<0||x.c1<0||x.r2>=S.rows||x.c2>=S.cols?ERR('#REF!'):x;
+  function refOf(n){if(!n)return null;
+    if(n.t==='ref'||n.t==='sref'||n.t==='range'){const here=()=>n.t==='range'?shut({r1:n.r1,c1:n.c1,r2:n.r2,c2:n.c2}):{r1:n.r,c1:n.c,r2:n.r,c2:n.c};if(n.sh===undefined)return here();const si=sheetIx(n.sh);return si<0?ERR('#REF!'):onSheet(si,()=>Object.assign(here(),{si}));}
+    if(n.t==='fn'&&n.name==='OFFSET')return offRef(n.args);if(n.t==='fn'&&n.name==='INDIRECT')return indRef(n.args);return null;}
+  const inGrid=x=>onRef(x,()=>x.r1<0||x.c1<0||x.r2>=S.rows||x.c2>=S.cols?ERR('#REF!'):x);
   function offRef(a){const b=refOf(a[0]);if(!b)return ERR('#VALUE!');if(isErr(b))return b;const g=(i,d)=>a[i]&&a[i].t!=='blank'?num(sc(ev(a[i]))):d;const dr=g(1,0),dc=g(2,0),h=g(3,b.r2-b.r1+1),w=g(4,b.c2-b.c1+1);for(const x of[dr,dc,h,w])if(isErr(x))return x;const H=Math.trunc(h),W=Math.trunc(w);if(!H||!W)return ERR('#REF!');
-    let r=b.r1+Math.trunc(dr),c=b.c1+Math.trunc(dc);if(H<0)r+=H+1;if(W<0)c+=W+1;return inGrid({r1:r,c1:c,r2:r+Math.abs(H)-1,c2:c+Math.abs(W)-1});}
-  function indRef(a){const t=sc(ev(a[0]));if(isErr(t))return t;const tx=str(t).trim(),wm=WHOLE1.exec(tx);if(wm&&wm[0]===tx){const w=wholeRef(tx);return w?inGrid(shut(w)):ERR('#REF!');}const p=tx.split(':');const x=parseRef(p[0]),y=p.length>1?parseRef(p[1]):x;if(!x||!y||p.length>2)return ERR('#REF!');return inGrid({r1:Math.min(x.r,y.r),c1:Math.min(x.c,y.c),r2:Math.max(x.r,y.r),c2:Math.max(x.c,y.c)});}
+    let r=b.r1+Math.trunc(dr),c=b.c1+Math.trunc(dc);if(H<0)r+=H+1;if(W<0)c+=W+1;const o={r1:r,c1:c,r2:r+Math.abs(H)-1,c2:c+Math.abs(W)-1};if(b.si!==undefined)o.si=b.si;return inGrid(o);}
+  function indRef(a){const t=sc(ev(a[0]));if(isErr(t))return t;let tx=str(t).trim(),si;const pm=SHEETPFX.exec(tx);if(pm){si=sheetIx(sheetOfPfx(pm));if(si<0)return ERR('#REF!');tx=tx.slice(pm[0].length);}
+    const at=o=>{if(si!==undefined)o.si=si;return inGrid(o);},wm=WHOLE1.exec(tx);if(wm&&wm[0]===tx){const w=wholeRef(tx);return w?at(si===undefined?Object.assign({},shut(w)):onSheet(si,()=>Object.assign({},shut(w)))):ERR('#REF!');}const p=tx.split(':');const x=parseRef(p[0]),y=p.length>1?parseRef(p[1]):x;if(!x||!y||p.length>2)return ERR('#REF!');return at({r1:Math.min(x.r,y.r),c1:Math.min(x.c,y.c),r2:Math.max(x.r,y.r),c2:Math.max(x.c,y.c)});}
   function ev(n){
+    if(n.sh!==undefined){const i=sheetIx(n.sh);return i<0?ERR('#REF!'):onSheet(i,()=>ev(Object.assign({},n,{sh:undefined})));}
     switch(n.t){
       case'num':case'str':case'bool':return n.v;
       case'blank':return null;
@@ -43719,10 +43735,10 @@ const SGE=(function(){
   RDEF('Lookup','ROW',0,1,'[reference]','The row number of a cell',n=>{if(!n.length)return CUR.r+1;const x=refOf(n[0]);if(!x)return E_V();if(isErr(x))return x;return x.r2>x.r1?M(range(x.r2-x.r1+1,i=>[x.r1+1+i])):x.r1+1;});
   RDEF('Lookup','COLUMN',0,1,'[reference]','The column number of a cell',n=>{if(!n.length)return CUR.c+1;const x=refOf(n[0]);if(!x)return E_V();if(isErr(x))return x;return x.c2>x.c1?M([range(x.c2-x.c1+1,i=>x.c1+1+i)]):x.c1+1;});
   RDEF('Lookup','AREAS',1,1,'reference','How many areas a reference has',n=>refOf(n[0])?1:E_V());
-  const atRef=x=>isErr(x)?x:ev(x.r1===x.r2&&x.c1===x.c2?{t:'ref',r:x.r1,c:x.c1}:Object.assign({t:'range'},x));
+  const atRef=x=>isErr(x)?x:onRef(x,()=>ev(x.r1===x.r2&&x.c1===x.c2?{t:'ref',r:x.r1,c:x.c1}:{t:'range',r1:x.r1,c1:x.c1,r2:x.r2,c2:x.c2}));
   RDEF('Lookup','OFFSET',3,5,'reference, rows, columns, [height], [width]','A range some rows and columns away',n=>atRef(offRef(n)));RDEF('Lookup','INDIRECT',1,2,'text, [a1_style]','The cell named by a text such as "B3"',n=>atRef(indRef(n)));
   def('Lookup','ADDRESS',2,5,'row, column, [fixed], [a1_style], [sheet]','A cell address as text',a=>{const r=N(a[0]),c=N(a[1]),k=N(a[2],1),s=has(a,3)?bool(sc(a[3])):true;const e=firstErr([r,c,k,s]);if(e)return e;if(r<1||c<1||k<1||k>4)return E_V();const R=k===1||k===2,C=k===1||k===3,t=s?(C?'$':'')+colName(Math.trunc(c)-1)+(R?'$':'')+Math.trunc(r):(R?'R'+r:'R['+r+']')+(C?'C'+c:'C['+c+']');return has(a,4)?textOf(a[4])+'!'+t:t;});
-  RDEF('Lookup','FORMULATEXT',1,1,'reference','The formula in a cell, as text',n=>{const x=refOf(n[0]);if(!x||isErr(x))return x||E_V();const o=S.cells[K(x.r1,x.c1)];return o&&o.raw&&o.raw[0]==='='?o.raw:E_A();});
+  RDEF('Lookup','FORMULATEXT',1,1,'reference','The formula in a cell, as text',n=>{const x=refOf(n[0]);if(!x||isErr(x))return x||E_V();const o=onRef(x,()=>S.cells[K(x.r1,x.c1)]);return o&&o.raw&&o.raw[0]==='='?o.raw:E_A();});
   def('Lookup','HYPERLINK',1,2,'address, [label]','Shows the label of a link (it does not open)',a=>has(a,1)?sc(a[1]):sc(a[0]));
   const lookM=(v,l,t,rev)=>{const ix=range(l.length,i=>i);if(rev)ix.reverse();for(const i of ix){const x=l[i];if(t===2?lookupEq(x,v):rank(x)===rank(v)&&x!==null&&cmp(x,v)===0)return i;}if(t===-1||t===1){let b=-1;for(const i of ix){const x=l[i];if(x===null||isErr(x)||rank(x)!==rank(v))continue;const d=cmp(x,v);if(t===-1?d<0&&(b<0||cmp(x,l[b])>0):d>0&&(b<0||cmp(x,l[b])<0))b=i;}return b;}return-1;};
   LIFT.XMATCH=[0];def('Lookup','XMATCH',2,4,'value, range, [match_mode], [search_mode]','The position of a value — the modern MATCH',a=>{const v=sc(a[0]),t=N(a[2],0),s=N(a[3],1);const e=firstErr([v,t,s]);if(e)return e;const i=lookM(v,vec(a[1]),t,s<0);return i<0?E_A():i+1;});
@@ -43752,13 +43768,13 @@ const SGE=(function(){
   def('Information','ISERR',1,1,'value','TRUE for any error except #N/A',a=>{const v=sc(a[0]);return isErr(v)&&v.err!=='#N/A';});def('Information','NA',0,0,'','The error #N/A',E_A);
   def('Information','ERROR.TYPE',1,1,'error','A number for each kind of error',a=>{const v=sc(a[0]);return isErr(v)?({'#NULL!':1,'#DIV/0!':2,'#VALUE!':3,'#REF!':4,'#NAME?':5,'#NUM!':6,'#N/A':7,'#SPILL!':9,'#CALC!':14}[v.err]||E_A()):E_A();});
   def('Information','TYPE',1,1,'value','Kind of value: 1 number, 2 text, 4 true/false, 16 error, 64 range',a=>{if(bigM(a[0]))return 64;const v=sc(a[0]);return isErr(v)?16:typeof v==='string'?2:typeof v==='boolean'?4:1;});
-  RDEF('Information','ISREF',1,1,'value','TRUE if this is a cell or range',n=>!!refOf(n[0])&&!isErr(refOf(n[0])));RDEF('Information','ISFORMULA',1,1,'reference','TRUE if the cell holds a formula',n=>{const x=refOf(n[0]);if(!x||isErr(x))return x||E_V();const o=S.cells[K(x.r1,x.c1)];return!!(o&&o.raw&&o.raw[0]==='='&&o.raw.length>1);});
-  RDEF('Information','SHEET',0,1,'[value]','The number of this table (always 1)',()=>1);RDEF('Information','SHEETS',0,1,'[reference]','How many sheets (always 1)',()=>1);
-  RDEF('Information','CELL',1,2,'info ("address", "row", "col", "contents", "type"), [reference]','A fact about a cell',n=>{const k=String(textOf(ev(n[0]))).toLowerCase(),x=n[1]?refOf(n[1]):{r1:CUR.r,c1:CUR.c};if(!x||isErr(x))return x||E_V();const v=()=>cellValue(x.r1,x.c1);switch(k){case'address':return'$'+colName(x.c1)+'$'+(x.r1+1);case'row':return x.r1+1;case'col':return x.c1+1;case'contents':return v();case'type':{const y=v();return y===null?'b':typeof y==='string'?'l':'v';}}return E_V();});
+  RDEF('Information','ISREF',1,1,'value','TRUE if this is a cell or range',n=>!!refOf(n[0])&&!isErr(refOf(n[0])));RDEF('Information','ISFORMULA',1,1,'reference','TRUE if the cell holds a formula',n=>{const x=refOf(n[0]);if(!x||isErr(x))return x||E_V();const o=onRef(x,()=>S.cells[K(x.r1,x.c1)]);return!!(o&&o.raw&&o.raw[0]==='='&&o.raw.length>1);});
+  RDEF('Information','SHEET',0,1,'[reference or name]','The number of a sheet in this table',n=>{if(!n.length)return BOOK?BOOK.indexOf(SHCX)+1:1;const x=refOf(n[0]);if(x){if(isErr(x))return x;return x.si!==undefined?x.si+1:BOOK?BOOK.indexOf(SHCX)+1:1;}const t=textOf(ev(n[0]));if(isErr(t))return t;const i=sheetIx(t);return i<0?E_A():i+1;});RDEF('Information','SHEETS',0,1,'[reference]','How many sheets the table has',n=>n.length?1:BOOK?BOOK.length:1);
+  RDEF('Information','CELL',1,2,'info ("address", "row", "col", "contents", "type"), [reference]','A fact about a cell',n=>{const k=String(textOf(ev(n[0]))).toLowerCase(),x=n[1]?refOf(n[1]):{r1:CUR.r,c1:CUR.c};if(!x||isErr(x))return x||E_V();const v=()=>onRef(x,()=>cellValue(x.r1,x.c1));switch(k){case'address':return'$'+colName(x.c1)+'$'+(x.r1+1);case'row':return x.r1+1;case'col':return x.c1+1;case'contents':return v();case'type':{const y=v();return y===null?'b':typeof y==='string'?'l':'v';}}return E_V();});
   /* ── totals that skip rows hidden by the table's filter, and other subtotals ── */
   const SUBF=[,'AVERAGE','COUNT','COUNTA','MAX','MIN','PRODUCT','STDEV','STDEVP','SUM','VAR','VARP','MEDIAN','MODE','LARGE','SMALL','PERCENTILE.INC','QUARTILE.INC','PERCENTILE.EXC','QUARTILE.EXC'];
   function rowHid(r){const f=S.flt;if(!f||!f.hide||r<=f.r)return false;for(const c in f.hide){const h=f.hide[c];if(!h||!h.length)continue;const o=S.cells[K(r,+c)];if(h.includes(display(cellValue(r,+c),o&&o.fmt)))return true;}return false;}
-  function subRows(n,skipErr,nest){const o=[];for(const y of n){const x=refOf(y);if(isErr(x))return x;if(!x){o.push(...cells(ev(y)));continue;}for(let r=x.r1;r<=x.r2;r++){if(rowHid(r))continue;for(let c=x.c1;c<=x.c2;c++){const q=S.cells[K(r,c)];if(!nest&&q&&q.raw&&/^=\s*(SUBTOTAL|AGGREGATE)\s*\(/i.test(q.raw))continue;const v=cellValue(r,c);if(skipErr&&isErr(v))continue;o.push(v);}}}return o;}
+  function subRows(n,skipErr,nest){const o=[];for(const y of n){const x=refOf(y);if(isErr(x))return x;if(!x){o.push(...cells(ev(y)));continue;}onRef(x,()=>{for(let r=x.r1;r<=x.r2;r++){if(rowHid(r))continue;for(let c=x.c1;c<=x.c2;c++){const q=S.cells[K(r,c)];if(!nest&&q&&q.raw&&/^=\s*(SUBTOTAL|AGGREGATE)\s*\(/i.test(q.raw))continue;const v=cellValue(r,c);if(skipErr&&isErr(v))continue;o.push(v);}}});}return o;}
   RDEF('Maths','SUBTOTAL',2,-1,'kind (9 = sum, 1 = average, 2 = count …), range1, …','A total of the rows the filter shows',n=>{let k=N(ev(n[0]));if(isErr(k))return k;k=Math.trunc(k)%100;if(k<1||k>11)return E_V();const v=subRows(n.slice(1));return isErr(v)?v:FN[SUBF[k]].fn([{m:[v.length?v:[null]]}]);});
   RDEF('Maths','AGGREGATE',3,-1,'kind, options (6 = ignore errors), range, [k]','A total that can ignore errors',n=>{let k=N(ev(n[0])),o=N(ev(n[1]));const e=firstErr([k,o]);if(e)return e;k=Math.trunc(k);if(k<1||k>19||o<0||o>7)return E_V();const last=k>=14;if(last&&n.length<4)return E_V();const v=subRows(last?[n[2]]:n.slice(2),[2,3,6,7].includes(o),o>=4);if(isErr(v))return v;const A={m:[v.length?v:[null]]};return FN[SUBF[k]].fn(last?[A,ev(n[3])]:[A]);});
   /* ── database ── */
@@ -43787,63 +43803,86 @@ const SGE=(function(){
   def('Statistics','PERCENTOF',2,2,'part, whole','The share one range is of another',a=>{const x=nums([a[0]]),y=nums([a[1]]);const e=firstErr([x,y]);return e||(sum(y)?sum(x)/sum(y):E_D());});
   ADEF('Lookup','TRIMRANGE',1,3,'range, [rows], [columns]','A range without its empty edges (0 none, 1 start, 2 end, 3 both)',a=>{let m=A1(a[0]);const r=N(a[1],3),c=N(a[2],3);const e=firstErr([r,c]);if(e)return e;const emp=x=>x.every(v=>v===null||v===''),go=(q,k)=>{q=[...q];if(k&1)while(q.length&&emp(q[0]))q.shift();if(k&2)while(q.length&&emp(q[q.length-1]))q.pop();return q;};m=go(m,r);if(!m.length)return ERR('#REF!');return M(tr(go(tr(m),c)));});
   FF('ACCRINT',6,8,'issue, first_interest, settlement, rate, par, frequency, [basis], [method]','Interest built up on a bond',(i,fi,s,r,p,f,b,m)=>{f=Math.trunc(f);b=Math.trunc(b);if(i>=s||r<=0||p<=0||![1,2,4].includes(f)||b<0||b>4)return NaN;const from=!m&&s>fi?fi:i;let t=0,k=0;while(cpAt(fi,f,k)<s)k--;for(let j=k;;j++){const e=cpAt(fi,f,j),st=cpAt(fi,f,j+1);if(e<=from)break;const a=Math.max(st,from),z=Math.min(e,s);if(z>a)t+=dys(a,z,b)/(b===1?e-st:b===3?365/f:360/f);}return p*r/f*t;},[0,0,0,0,0,0,0,1]);
-  const REFRE=/("(?:[^"]|"")*")|(\$?[A-Za-z]{1,3}\$?\d+)(?::(\$?[A-Za-z]{1,3}\$?\d+))?(?![A-Za-z0-9_(.])|(\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}|\$?\d+:\$?\d+)(?![A-Za-z0-9_(.$])/g;
-  function mapRefs(raw,fnRef,fnRange){
+  const REFRE=/("(?:[^"]|"")*")|((?:'(?:[^']|'')+'|[\p{L}_][\p{L}\p{M}\p{N}_.]*)!)?(?:(\$?[A-Za-z]{1,3}\$?\d+)(?::(\$?[A-Za-z]{1,3}\$?\d+))?(?![A-Za-z0-9_(.])|(\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}|\$?\d+:\$?\d+)(?![A-Za-z0-9_(.$]))/gu;
+  const WORDC=/[\p{L}\p{N}_.]/u;
+  const pfxName=p=>p?sheetOfPfx(SHEETPFX.exec(p)):null;
+  /* `pick(name)` says which references to change: name = the sheet written in front of it, null = none (its own sheet) */
+  function mapRefs(raw,fnRef,fnRange,pick){
     if(!raw||raw[0]!=='=')return raw;
-    return raw.replace(REFRE,(m,s,a,b,wh,off,whole)=>{
-      if(s)return m;const prev=whole[off-1];if(prev&&/[A-Za-z0-9_.]/.test(prev))return m;
-      if(wh){if(prev==='$'||prev===':')return m;const e=wholeEnds(wh);if(!e)return m;const res=fnRange?fnRange(e[0],e[1]):(()=>{const x=fnRef(e[0]),y=fnRef(e[1]);return x&&y?[x,y]:null;})();return res?wholeText(res[0])+':'+wholeText(res[1]):'#REF!';}
+    return raw.replace(REFRE,(m,s,pf,a,b,wh,off,whole)=>{
+      if(s)return m;const prev=whole[off-1];if(prev&&WORDC.test(prev))return m;
+      if(pick&&!pick(pfxName(pf)))return m;const P=pf||'';
+      if(wh){if(!pf&&(prev==='$'||prev===':'))return m;const e=wholeEnds(wh);if(!e)return m;const res=fnRange?fnRange(e[0],e[1]):(()=>{const x=fnRef(e[0]),y=fnRef(e[1]);return x&&y?[x,y]:null;})();return res?P+wholeText(res[0])+':'+wholeText(res[1]):'#REF!';}
       const A=parseRef(a);if(!A)return m;
-      if(b){const B=parseRef(b);if(!B)return m;const res=fnRange?fnRange(A,B):(()=>{const x=fnRef(A),y=fnRef(B);return x&&y?[x,y]:null;})();return res?refText(res[0])+':'+refText(res[1]):'#REF!';}
-      const res=fnRef(A);return res?refText(res):'#REF!';
+      if(b){const B=parseRef(b);if(!B)return m;const res=fnRange?fnRange(A,B):(()=>{const x=fnRef(A),y=fnRef(B);return x&&y?[x,y]:null;})();return res?P+refText(res[0])+':'+refText(res[1]):'#REF!';}
+      const res=fnRef(A);return res?P+refText(res):'#REF!';
     });
   }
   const shiftF=(raw,dr,dc)=>mapRefs(raw,x=>{const r=x.ar?x.r:x.r+dr,c=x.ac?x.c:x.c+dc;return r<0||c<0?null:Object.assign({},x,{r,c});});
-  function axisOp(raw,axis,at,n){
+  function axisOp(raw,axis,at,n,pick){
+    pick=pick||(nm=>nm===null);
     const g=x=>axis==='r'?x.r:x.c,s=(x,v)=>Object.assign({},x,axis==='r'?{r:v}:{c:v});
     const off=x=>x.w&&x.w!==axis;   /* a whole column has no row to move, and the other way round */
-    if(n>0)return mapRefs(raw,x=>!off(x)&&g(x)>=at?s(x,g(x)+n):x);
+    if(n>0)return mapRefs(raw,x=>!off(x)&&g(x)>=at?s(x,g(x)+n):x,null,pick);
     const k=-n,end=at+k-1;
     return mapRefs(raw,x=>{const v=g(x);if(v<at)return x;if(v<=end)return null;return s(x,v-k);},(A,B)=>{
       if(off(A))return[A,B];let a=g(A),b=g(B);if(a>=at&&b<=end)return null;
-      a=a<at?a:a<=end?at:a-k;b=b<at?b:b<=end?at-1:b-k;if(b<a)return null;return[s(A,a),s(B,b)];});
+      a=a<at?a:a<=end?at:a-k;b=b<at?b:b<=end?at-1:b-k;if(b<a)return null;return[s(A,a),s(B,b)];},pick);
   }
-  function refsIn(t){
-    if(!t||t[0]!=='=')return[];const out=[];let m;const re=new RegExp(REFRE.source,'g');
-    while((m=re.exec(t))){if(m[1])continue;const prev=t[m.index-1];if(prev&&/[A-Za-z0-9_.]/.test(prev))continue;if(m[4]){const w=wholeRef(m[4]);if(w)out.push(w);continue;}const a=parseRef(m[2]),b=m[3]?parseRef(m[3]):a;if(a&&b)out.push({r1:Math.min(a.r,b.r),c1:Math.min(a.c,b.c),r2:Math.max(a.r,b.r),c2:Math.max(a.c,b.c)});}
+  /* a sheet renamed (`nu` = its new name) or deleted (`nu` = null): every formula that names it follows */
+  function sheetRefs(raw,old,nu){
+    if(!raw||raw[0]!=='=')return raw;const o=old.toLowerCase();
+    return raw.replace(REFRE,(m,s,pf,a,b,wh,off,whole)=>{
+      if(s||!pf)return m;const prev=whole[off-1];if(prev&&WORDC.test(prev))return m;
+      if(pfxName(pf).toLowerCase()!==o)return m;return nu===null?'#REF!':sheetQ(nu)+'!'+m.slice(pf.length);});
+  }
+  /* the cells a formula being typed points at ON THIS SHEET (`name`), for the coloured outlines */
+  function refsIn(t,name){
+    if(!t||t[0]!=='=')return[];const out=[];let m;const re=new RegExp(REFRE.source,'gu');
+    while((m=re.exec(t))){if(m[1])continue;const prev=t[m.index-1];if(prev&&WORDC.test(prev))continue;if(m[2]&&pfxName(m[2]).toLowerCase()!==String(name||'').toLowerCase())continue;if(m[5]){const w=wholeRef(m[5]);if(w)out.push(w);continue;}const a=parseRef(m[3]),b=m[4]?parseRef(m[4]):a;if(a&&b)out.push({r1:Math.min(a.r,b.r),c1:Math.min(a.c,b.c),r2:Math.max(a.r,b.r),c2:Math.max(a.c,b.c)});}
     return out;
   }
   /* Evaluates every cell of `state` fresh; returns a getter. One state at a
      time — the engine is synchronous, so a shared S/cache is safe. */
   /* v06.30 — each getter keeps its own state, cache and spill map (they were shared, so a second table in a note could answer for the first). Spilled results need to
      know who covers whom before a cell is read, so formulas that can fill several cells are worked out first, again until the shapes settle. */
-  function evaluate(state){
-    const cx={S:state,cache:new Map(),SP:newSP()};
-    const within=f=>{const k=[S,cache,SP,CUR,ENV];S=cx.S;cache=cx.cache;SP=cx.SP;ENV=null;try{return f();}finally{[S,cache,SP,CUR,ENV]=k;}};
-    const cand=[];for(const k in state.cells){const o=state.cells[k];if(o&&o.raw&&o.raw[0]==='='&&o.raw.length>1&&mayFill(o.raw)){const p=k.split(',');cand.push([+p[0],+p[1],k,strictFill(o.raw)]);}}
-    cand.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);
-    if(cand.length){const inMg=(r,c)=>(state.mg||[]).some(m=>r>=m[0]&&r<=m[2]&&c>=m[1]&&c<=m[3]);let sig='|',prev=new Set(),stuck=new Map();
+  const mkBook=sheets=>sheets.map(x=>({name:x.name,S:x.st,cache:new Map(),SP:newSP()}));
+  function inBook(book,cx,f){const k=[S,cache,SP,CUR,ENV,BOOK,SHCX];BOOK=book;SHCX=cx;S=cx.S;cache=cx.cache;SP=cx.SP;ENV=null;try{return f();}finally{[S,cache,SP,CUR,ENV,BOOK,SHCX]=k;}}
+  /* v07.05 — the sheets of one table are worked out together: one getter each, in the order given. Spill shapes on every sheet settle in the same passes. */
+  function evaluateAll(sheets){
+    const book=mkBook(sheets);
+    for(const cx of book){const state=cx.S,cand=[];for(const k in state.cells){const o=state.cells[k];if(o&&o.raw&&o.raw[0]==='='&&o.raw.length>1&&mayFill(o.raw)){const p=k.split(',');cand.push([+p[0],+p[1],k,strictFill(o.raw)]);}}
+      cand.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);cx.cand=cand;cx.prev=new Set();cx.stuck=new Map();}
+    if(book.some(cx=>cx.cand.length)){let sig=book.map(()=>'|').join('/');
       for(let pass=0;pass<8;pass++){
-        cx.cache=new Map();cx.SP.arr=new Map();within(()=>cand.forEach(x=>cellValue(x[0],x[1])));
-        const own=new Map(),bad=new Map(stuck),now=new Set();
-        for(const [r,c,k,strict] of cand){const A=cx.SP.arr.get(k);if(!A||stuck.has(k))continue;now.add(k);const R=A.m.length,C=A.m[0].length;let ok=r+R<=state.rows&&c+C<=state.cols&&!inMg(r,c);
-          for(let i=0;i<R&&ok;i++)for(let j=0;j<C&&ok;j++){if(!i&&!j)continue;const o=state.cells[K(r+i,c+j)];if((o&&o.raw)||own.has(K(r+i,c+j))||inMg(r+i,c+j))ok=false;}
-          if(ok){for(let i=0;i<R;i++)for(let j=0;j<C;j++)if(i||j)own.set(K(r+i,c+j),[r,c]);}else bad.set(k,strict?'#SPILL!':'');}
-        const g=[...own].map(e=>e[0]+'<'+e[1]).join(' ')+'|'+[...bad].join(' ');if(g===sig)break;
-        if(pass===5)for(const k of new Set([...prev,...now]))if(!prev.has(k)||!now.has(k))stuck.set(k,'#CIRC!');   /* a result that covers its own source never settles */
-        sig=g;prev=now;cx.SP={own,arr:cx.SP.arr,bad};}
-      cx.SP.bad.forEach((v,k)=>{if(v)cx.cache.set(k,ERR(v));});}
-    const get=(r,c)=>within(()=>cellValue(r,c));
-    get.spillEnd=()=>{let r2=-1,c2=-1;cx.SP.own.forEach((v,k)=>{const p=k.split(',');r2=Math.max(r2,+p[0]);c2=Math.max(c2,+p[1]);});return{r2,c2};};
-    get.spilledFrom=(r,c)=>cx.SP.own.get(K(r,c))||null;
-    return get;
+        for(const cx of book){cx.cache=new Map();cx.SP.arr=new Map();}
+        for(const cx of book)inBook(book,cx,()=>cx.cand.forEach(x=>cellValue(x[0],x[1])));
+        const next=book.map(cx=>{const state=cx.S,inMg=(r,c)=>(state.mg||[]).some(m=>r>=m[0]&&r<=m[2]&&c>=m[1]&&c<=m[3]);
+          const own=new Map(),bad=new Map(cx.stuck),now=new Set();
+          for(const [r,c,k,strict] of cx.cand){const A=cx.SP.arr.get(k);if(!A||cx.stuck.has(k))continue;now.add(k);const R=A.m.length,C=A.m[0].length;let ok=r+R<=state.rows&&c+C<=state.cols&&!inMg(r,c);
+            for(let i=0;i<R&&ok;i++)for(let j=0;j<C&&ok;j++){if(!i&&!j)continue;const o=state.cells[K(r+i,c+j)];if((o&&o.raw)||own.has(K(r+i,c+j))||inMg(r+i,c+j))ok=false;}
+            if(ok){for(let i=0;i<R;i++)for(let j=0;j<C;j++)if(i||j)own.set(K(r+i,c+j),[r,c]);}else bad.set(k,strict?'#SPILL!':'');}
+          return{cx,own,bad,now,g:[...own].map(e=>e[0]+'<'+e[1]).join(' ')+'|'+[...bad].join(' ')};});
+        const g=next.map(x=>x.g).join('/');if(g===sig)break;
+        if(pass===5)for(const {cx,now} of next)for(const k of new Set([...cx.prev,...now]))if(!cx.prev.has(k)||!now.has(k))cx.stuck.set(k,'#CIRC!');   /* a result that covers its own source never settles */
+        sig=g;for(const {cx,own,bad,now} of next){cx.prev=now;cx.SP={own,arr:cx.SP.arr,bad};}}
+      for(const cx of book)cx.SP.bad.forEach((v,k)=>{if(v)cx.cache.set(k,ERR(v));});}
+    return book.map(cx=>{
+      const get=(r,c)=>inBook(book,cx,()=>cellValue(r,c));
+      get.spillEnd=()=>{let r2=-1,c2=-1;cx.SP.own.forEach((v,k)=>{const p=k.split(',');r2=Math.max(r2,+p[0]);c2=Math.max(c2,+p[1]);});return{r2,c2};};
+      get.spilledFrom=(r,c)=>cx.SP.own.get(K(r,c))||null;
+      return get;});
   }
+  /* one sheet's getter; `sheets` = the whole table's sheets [{name,st}], so a formula can read the others */
+  const solo=state=>[{name:state.name||'Sheet1',st:state}];
+  function evaluate(state,sheets){const list=sheets||solo(state),i=list.findIndex(x=>x.st===state);return evaluateAll(list)[i<0?0:i];}
   let arrRe=null;const bareF=t=>t.replace(/"(?:[^"]|"")*"/g,'""');
   function mayFill(raw){const t=bareF(raw);if(/[:{#]/.test(t))return true;if(!arrRe)arrRe=new RegExp('(?:^|[^A-Z0-9_.])(?:'+Object.keys(ARRF).concat(['OFFSET','INDIRECT']).map(k=>k.replace(/\./g,'\\.')).join('|')+')\\s*\\(','i');return arrRe.test(t);}
   const strictFill=raw=>{const m=/^=\s*([A-Z][A-Z0-9_.]*)\s*\(/i.exec(raw);return!!(m&&ARRF[m[1].toUpperCase()]);};
-  return {evaluate,display,literal,autoFmt,shiftF,axisOp,refsIn,cmp,sum,fmtPattern,colName,addr,parseRef,isErr,FN,ERRTXT,
-    evalFormula:(state,src)=>{const k=[S,cache,SP,CUR,ENV];S=state;cache=new Map();SP=newSP();CUR={r:0,c:0};ENV=null;try{return evalFormula(src);}finally{[S,cache,SP,CUR,ENV]=k;}},
-    evalArray:(state,src)=>{const k=[S,cache,SP,CUR,ENV];S=state;cache=new Map();SP=newSP();CUR={r:0,c:0};ENV=null;try{return asM(evalRaw(src)).m;}finally{[S,cache,SP,CUR,ENV]=k;}}};
+  const once=(state,sheets,f)=>{const book=mkBook(sheets||solo(state)),cx=book.find(x=>x.S===state)||book[0];return inBook(book,cx,()=>{CUR={r:0,c:0};return f();});};
+  return {evaluate,evaluateAll,sheetRefs,display,literal,autoFmt,shiftF,axisOp,refsIn,cmp,sum,fmtPattern,colName,addr,parseRef,isErr,FN,ERRTXT,
+    evalFormula:(state,src,sheets)=>once(state,sheets,()=>evalFormula(src)),
+    evalArray:(state,src,sheets)=>once(state,sheets,()=>asM(evalRaw(src)).m)};
 })();
 
 const _SG_MAX_ROWS=500,_SG_MAX_COLS=52;
@@ -43926,12 +43965,13 @@ function _sgCrFor(state,r,c,v){
 const _SG_MAX_SHEETS=20;
 function _sgSheetList(state){return[state].concat(Array.isArray(state.more)?state.more:[]);}
 function _sgSheetName(state,i){const x=_sgSheetList(state)[i];return(x&&x.name)||'Sheet'+(i+1);}
+function _sgBook(state){return _sgSheetList(state).map(function(st,i){return{name:_sgSheetName(state,i),st:st};});}
 function _sgStaticHTML(state){
   const all=_sgSheetList(state);
-  return'<table class="sg-static">'+all.map(function(x,i){return _sgStaticBody(x,all.length>1?_sgSheetName(state,i):null);}).join('')+'</table>';
+  const gets=SGE.evaluateAll(_sgBook(state));
+  return'<table class="sg-static">'+all.map(function(x,i){return _sgStaticBody(x,all.length>1?_sgSheetName(state,i):null,gets[i]);}).join('')+'</table>';
 }
-function _sgStaticBody(state,title){
-  const get=SGE.evaluate(state);
+function _sgStaticBody(state,title,get){
   let r2=-1,c2=-1;
   for(const k in state.cells){const [r,c]=k.split(',').map(Number);if(_sgCellHasContent(state.cells[k])){if(r>r2)r2=r;if(c>c2)c2=c;}}
   for(const m of (state.mg||[])){if(m[2]>r2)r2=m[2];if(m[3]>c2)c2=m[3];}
@@ -44394,20 +44434,21 @@ function _sgMount(root,state,editable){
     if(j<0||j>=list.length)return;
     snap();const t=list[i];list[i]=list[j];list[j]=t;putSheets(list);showSheet(j);changed();
   }
+  function sheetRefsAll(old,nu){for(const x of _sgSheetList(S0))for(const k in x.cells)if(x.cells[k].raw)x.cells[k].raw=SGE.sheetRefs(x.cells[k].raw,old,nu);}
   const stillHere=()=>root.isConnected&&root._sg===self;
   function renameSheet(){
     const i=shIdx;
     showModal('<div class="mt">Rename sheet</div><input class="mi" id="sg-shn" maxlength="40" autocomplete="off" enterkeyhint="done" aria-label="Sheet name" value="'+esc(_sgSheetName(S0,i))+'"><div class="ma"><button type="button" class="btn bg" id="sg-shx">Cancel</button><button type="button" class="btn bp" id="sg-shok">OK</button></div>');
     const mb=document.getElementById('mb'),inp=mb.querySelector('#sg-shn');
     const save=()=>{
-      const n=inp.value.replace(/[\[\]:*?\/\\!']/g,'').replace(/\s+/g,' ').trim();
+      const n=inp.value.replace(/[\[\]:*?\/\\!'"]/g,'').replace(/\s+/g,' ').trim();
       if(!n)return toast('Type a name for the sheet');
       if(nameTaken(n,i))return toast('Another sheet already has that name');
       closeModal();
       if(!stillHere())return toast('The note changed — rename the sheet again');
       if(n===_sgSheetName(S0,i))return;
-      snap();const x=_sgSheetList(S0)[i];if(i===0&&n==='Sheet1')delete x.name;else x.name=n;
-      renderTabs();changed();
+      snap();const x=_sgSheetList(S0)[i];sheetRefsAll(_sgSheetName(S0,i),n);if(i===0&&n==='Sheet1')delete x.name;else x.name=n;
+      renderTabs();refresh();changed();
     };
     mb.querySelector('#sg-shok').addEventListener('click',save);
     mb.querySelector('#sg-shx').addEventListener('click',()=>closeModal());
@@ -44417,13 +44458,13 @@ function _sgMount(root,state,editable){
   function deleteSheet(){
     const i=shIdx;
     if(_sgSheetList(S0).length<2)return toast('This is the only sheet. “Remove” takes the whole table out');
-    showModal('<div class="mt">Delete “'+esc(_sgSheetName(S0,i))+'”?</div><p>Everything on this sheet goes. ↶ in the table brings it back while the note stays open.</p><div class="ma"><button type="button" class="btn bg" id="sg-shx">Cancel</button><button type="button" class="btn bp" id="sg-shok">Delete sheet</button></div>');
+    showModal('<div class="mt">Delete “'+esc(_sgSheetName(S0,i))+'”?</div><p>Everything on this sheet goes, and formulas that read it will show #REF!. ↶ in the table brings it back while the note stays open.</p><div class="ma"><button type="button" class="btn bg" id="sg-shx">Cancel</button><button type="button" class="btn bp" id="sg-shok">Delete sheet</button></div>');
     const mb=document.getElementById('mb');
     mb.querySelector('#sg-shx').addEventListener('click',()=>closeModal());
     mb.querySelector('#sg-shok').addEventListener('click',()=>{
       closeModal();
       if(!stillHere())return toast('The note changed — delete the sheet again');
-      const list=takeSheets();snap();list.splice(i,1);putSheets(list);showSheet(Math.min(i,list.length-1));changed();
+      snap();sheetRefsAll(_sgSheetName(S0,i),null);const list=takeSheets();list.splice(i,1);putSheets(list);showSheet(Math.min(i,list.length-1));changed();
     });
   }
   const shItems=()=>{const n=_sgSheetList(S0).length;return[['shRen','Rename…'],...(shIdx>0?[['shL','Move left']]:[]),...(shIdx<n-1?[['shR','Move right']]:[]),...(n>1?['-',['shDel','Delete sheet…']]:[])];};
@@ -44465,7 +44506,7 @@ function _sgMount(root,state,editable){
     }
   }
   function refresh(){
-    get=SGE.evaluate(S);
+    get=SGE.evaluate(S,_sgBook(S0));
     hiddenRows=fltHiddenRowSet();
     for(let r=0;r<S.rows;r++)for(let c=0;c<S.cols;c++){
       const td=TD[r][c],o=cellO(r,c),v=get(r,c);
@@ -44490,7 +44531,7 @@ function _sgMount(root,state,editable){
     paint();
   }
   function paint(){
-    const s=normM(SEL);const refs=E?SGE.refsIn(inputEl().value):[];
+    const s=normM(SEL);const refs=E?SGE.refsIn(inputEl().value,_sgSheetName(S0,shIdx)):[];
     for(let r=0;r<S.rows;r++)for(let c=0;c<S.cols;c++){
       const td=TD[r][c];const inS=r>=s.r1&&r<=s.r2&&c>=s.c1&&c<=s.c2;
       td.classList.toggle('sg-sel',inS&&!(s.r1===s.r2&&s.c1===s.c2));
@@ -44599,7 +44640,7 @@ function _sgMount(root,state,editable){
     ced.style.minWidth=td.offsetWidth+'px';ced.style.width=Math.max(td.offsetWidth,Math.min(420,(ced.value.length+2)*8))+'px';}
   function commit(){
     if(!E)return;let v=inputEl().value;const {r,c}=E;
-    if(v[0]==='='){let d=0,qq=false;for(const ch of v){if(ch==='"')qq=!qq;else if(!qq){if(ch==='(')d++;else if(ch===')')d--;}}if(d>0&&!qq)v+=')'.repeat(d);}
+    if(v[0]==='='){let d=0,qq=false,sq=false;for(const ch of v){if(ch==='"'&&!sq)qq=!qq;else if(ch==="'"&&!qq)sq=!sq;else if(!qq&&!sq){if(ch==='(')d++;else if(ch===')')d--;}}if(d>0&&!qq&&!sq)v+=')'.repeat(d);}
     E=null;ced.hidden=true;keys.hidden=true;hint.hidden=true;
     if(v!==rawOf(r,c)){snap();setRaw(r,c,v);const f=SGE.autoFmt(v);if(f&&!(cellO(r,c)||{}).fmt)setProp(r,c,'fmt',f);refresh();changed();}
     else paint();
@@ -44945,8 +44986,11 @@ function _sgMount(root,state,editable){
   function rekey(axis,at,n){
     const out={};for(const k in S.cells){let [r,c]=k.split(',').map(Number);let v=axis==='r'?r:c;
       if(n<0&&v>=at&&v<at-n)continue;if(v>=at)v+=n;if(axis==='r')r=v;else c=v;out[K(r,c)]=S.cells[k];}
-    for(const k in out)out[k].raw=SGE.axisOp(out[k].raw,axis,at,n);
+    const me=_sgSheetName(S0,shIdx).toLowerCase(),mine=nm=>nm!==null&&nm.toLowerCase()===me;
+    for(const k in out)out[k].raw=SGE.axisOp(out[k].raw,axis,at,n,nm=>nm===null||mine(nm));
     S.cells=out;
+    /* the other sheets' formulas that read this one move with it */
+    for(const x of _sgSheetList(S0))if(x!==S)for(const k in x.cells)if(x.cells[k].raw)x.cells[k].raw=SGE.axisOp(x.cells[k].raw,axis,at,n,mine);
     if(axis==='c'){const w={};for(const k in (S.colW||{})){let c=+k;if(n<0&&c>=at&&c<at-n)continue;if(c>=at)c+=n;w[c]=S.colW[k];}S.colW=w;}
     rekeyMerges(axis,at,n);
     rekeyColorRules(axis,at,n);
@@ -45038,7 +45082,7 @@ function _sgMount(root,state,editable){
       while(r2>r1&&/^\s*total/i.test(rawOf(r2,0)))r2--;}
     if(r2<=r1)return toast('Nothing to sort here');
     if((S.mg||[]).some(m=>m[0]<=r2&&m[2]>=r1))return toast('Cannot sort a range containing a merged cell — unmerge it first');
-    snap();const g=SGE.evaluate(S);
+    snap();const g=SGE.evaluate(S,_sgBook(S0));
     const rows=[];for(let r=r1;r<=r2;r++){const cs=[];for(let c=0;c<S.cols;c++){const o=cellO(r,c);cs.push(o?JSON.parse(JSON.stringify(o)):null);}rows.push({r,key:g(r,col),cs});}
     rows.sort((x,y)=>{const a=x.key,b=y.key;if(a===null&&b===null)return 0;if(a===null)return 1;if(b===null)return-1;const d=SGE.cmp(a,b);return desc?-d:d;});
     rows.forEach((row,i)=>{const nr=r1+i;row.cs.forEach((o,c)=>{const k=K(nr,c);if(!o){delete S.cells[k];return;}o.raw=SGE.shiftF(o.raw,nr-row.r,0);S.cells[k]=o;});});
@@ -45157,7 +45201,7 @@ function _sgMount(root,state,editable){
     const rng=fltDataRange();
     if(rng.r2<rng.r1)return;
     if((S.mg||[]).some(m=>m[0]<=rng.r2&&m[2]>=rng.r1))return toast('Cannot sort a range containing a merged cell — unmerge it first');
-    snap();const g=SGE.evaluate(S);
+    snap();const g=SGE.evaluate(S,_sgBook(S0));
     const rows=[];for(let r=rng.r1;r<=rng.r2;r++){const cs=[];for(let cc=0;cc<S.cols;cc++){const o=cellO(r,cc);cs.push(o?JSON.parse(JSON.stringify(o)):null);}rows.push({r,key:g(r,c),cs});}
     rows.sort((x,y)=>{const a=x.key,b=y.key;if(a===null&&b===null)return 0;if(a===null)return 1;if(b===null)return-1;const d=SGE.cmp(a,b);return desc?-d:d;});
     rows.forEach((row,i)=>{const nr=rng.r1+i;row.cs.forEach((o,cc)=>{const k=K(nr,cc);if(!o){delete S.cells[k];return;}o.raw=SGE.shiftF(o.raw,nr-row.r,0);S.cells[k]=o;});});

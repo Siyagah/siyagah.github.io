@@ -12151,3 +12151,16 @@ Built by the builder (issue #372, PR #374) as v06.25; renumbered to v06.26 by th
 - A device on an older version shows and edits sheet 1 and keeps the other sheets; its saved picture then shows sheet 1 only, until the table is next edited on v07.04.
 - Not done: formulas across sheets (round B); copying a whole sheet.
 - Checks: block 191 (`tools/sheet-tabs-j07.mjs`), 390 / 820 / 1440, with the real v07.03 build for the older-version case.
+
+## v07.05 — J07 round B: formulas that read another sheet (28 Dec 2026)
+
+Built by the Architect (`claude/J07-SHEETS-PLAN.md`, round B).
+
+- `Sheet2!A1`, `'My sheet'!A1:B3`, whole columns and rows, `INDIRECT` and `OFFSET`; `SHEET()` and `SHEETS()` now answer truly.
+- The sheets of a table are worked out together, so a range filled on one sheet can be read on another, and two sheets reading each other give `#CIRC!`.
+- Renaming a sheet, or inserting and deleting its rows or columns, updates the formulas that read it; deleting a sheet leaves `#REF!` (↶ brings both back).
+- A build before this one keeps the formulas as typed and shows `#ERROR!` for them until it updates.
+- Sheet names can no longer hold `"`.
+- Not done: tapping a cell on another sheet while typing a formula (the name is typed). `CHOOSE({1,2},…)` as a table for `VLOOKUP` gives `#REF!`, on one sheet too (already so before this round).
+- Check: block 192, `tools/sheet-refs-j07.mjs`; reference answers from LibreOffice Calc.
+
