@@ -6698,6 +6698,9 @@ await r.block(`22c-folded-actions-${mode}`, async () => {
     await s.page.click(edSel);
     await s.page.keyboard.press('Control+End');
     await s.page.keyboard.type(' UNDOTESTTEXT');
+    /* J221, updated in place: since v06.20 a phone typing in Single's text hides the formatting row behind the keyboard bar; its ⌃ "Done typing" brings the row back. */
+    await s.page.waitForTimeout(150);
+    if (await s.page.locator(`${containerSel} .pk-bar .pk-up`).isVisible()) { await s.page.click(`${containerSel} .pk-bar .pk-up`); await s.page.waitForTimeout(400); }
     await s.page.waitForTimeout(200);
     await s.page.click(`${containerSel} .pop-fmt-row .eb-grp-btn[data-g="lists"]`);
     await s.page.waitForTimeout(250);
@@ -10573,7 +10576,7 @@ await r.block(`44a-details-with-full-storage-${vp.name}-${mode}`, async () => {
   await s37open(page, mode);
   const full = await page.evaluate(() => { try { localStorage.setItem('x44', '1'); return false; } catch (e) { return true; } });
   r.check(full, `${vp.name} ${mode}: the device's storage is full (as on the owner's)`, String(full));
-  await tap37(page, vp, page.locator(`${S.strip} .pop-details-btn`, { hasText: '▾' }).first());
+  await detOpen37(page, vp, S, mode);
   await page.waitForTimeout(400);
   const o = await page.evaluate((S) => !!document.querySelector(S.strip + '.pop-details-open'), S);
   r.check(o, `${vp.name} ${mode}: a real tap on ▾ Details OPENS the strip even with storage full`, String(o));
@@ -10679,7 +10682,7 @@ await r.block(`45a-tools-move-with-details-${vp.name}-${mode}`, async () => {
   r.check(w0.n === 1 && w0.inLine, `${vp.name} ${mode}: closed — one formatting row, inside the Details line`, JSON.stringify(w0));
   await page.locator(S.ed).click();
   await page.keyboard.type(' kept45');
-  await tap37(page, vp, page.locator(`${S.strip} .pop-details-btn`, { hasText: '▾' }).first());
+  await detOpen37(page, vp, S, mode);
   await page.waitForTimeout(500);
   const w1 = await where();
   const txt1 = await page.evaluate((S) => document.querySelector(S.ed).textContent.includes('kept45'), S);
