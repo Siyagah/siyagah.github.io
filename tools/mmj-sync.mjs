@@ -258,7 +258,7 @@ let pre = null, post = null;
     const sB = await run(page);
     const B = await page.evaluate(() => JSON.parse(JSON.stringify({ f: DB.folders, a: DB.articles })));
     const skip = new Set(['mmj-p-102', 'mmj-p-103', 'mmj-c-12', 'mmj-p-104', 'mmj-c-38']), bad = [];
-    const nf = (f) => { const c = JSON.parse(JSON.stringify(f)); delete c.updatedAt; return JSON.stringify(c); };
+    const nf = (f) => { const c = JSON.parse(JSON.stringify(f)); delete c.updatedAt; delete c.placedAt; return JSON.stringify(c); };   /* v07.03 · J229: placedAt is the move's edit time, so it differs between devices exactly as a folder's updatedAt does */
     post.folders.filter((f) => f.id.startsWith('mmj-') && !skip.has(f.id)).forEach((f) => { const g = B.f.find((x) => x.id === f.id); if (!g || nf(g) !== nf(f)) bad.push('f:' + f.id + (g ? ' ' + nf(g).slice(0, 120) + ' vs ' + nf(f).slice(0, 120) : ' missing')); });
     post.articles.filter((a) => a.id.startsWith('mmj-') && !skip.has(a.id)).forEach((a) => { const g = B.a.find((x) => x.id === a.id); if (!g || JSON.stringify(g) !== JSON.stringify(a)) bad.push('a:' + a.id); });
     r.check(sB && bad.length === 0, '109g a second device running the same check produces the same records (names, parents, order, notes, updatedAt, marks)', JSON.stringify({ sB, bad: bad.slice(0, 3) }));
