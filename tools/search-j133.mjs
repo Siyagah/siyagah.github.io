@@ -147,7 +147,7 @@ for (const [w, h, touch] of [[1440, 900, false], [820, 1180, true], [390, 844, t
       r.check(bad === 0 && /not connected to Cloud Sync: use ⚙ → 💽 Storage/.test(src) && /⚙ → 💽 Storage/.test(src.slice(src.indexOf('A copy of your current notebook has been saved'), src.indexOf('A copy of your current notebook has been saved') + 300)), '151g J137: both messages say ⚙ → 💽 Storage & Backup; no "🧰 → 💽" is left in the source', `left ${bad}`);
       const row = await p.evaluate(() => { const mi = [...document.querySelectorAll('#sb-menu .sb-mi')].find((e) => /Storage/.test(e.textContent)); return !!mi; });
       r.check(row, '151g the 💽 Storage & Backup row really is in the ⚙ menu', '');
-      const sweep = [...src.matchAll(/🧰 ?→ ?([^ ,.;)<'"]+ ?[^ ,.;)<'"]*)/g)].map((m) => m[1]).filter((x) => !/Appearance|Siyagah|Zab|🎨|👝/.test(x));
+      const sweep = [...src.matchAll(/🧰 ?→ ?([^ ,.;)<'"]+ ?[^ ,.;)<'"]*)/g)].map((m) => m[1]).filter((x) => !/Appearance|Siyagah|Zab|Auto-fit|🎨|👝/.test(x));   /* J223: ↔ Auto-fit width is a 🧰 row too (J228 names it in a comment) */
       r.check(sweep.length === 0, '151g every "🧰 →" in the source points at a row that is in 🧰 (Appearance / Siyagah Zab)', sweep.join(' | '));
     }
 
