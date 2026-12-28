@@ -122,8 +122,9 @@ async function check52b(browser, srv) {
   /* mergeDB() itself, byte for byte, is the one last changed ON PURPOSE: the faster path changed what is fed to it, never it.
      Baseline moved in v04.98 (Architect, J1 review): J1 deliberately added jebPockets/jeb to mergeDB()'s merge, _alive and
      Trash activeMap lists and stopped it inventing empty Jeb arrays (commit 0d7ddc4). Until then the baseline was v04.90
-     (42e1165). A round that changes mergeDB() on purpose moves this baseline, with its reason, in the same round. */
-  const BASE = '0d7ddc4', BASE_NAME = 'v04.98';
+     (42e1165). A round that changes mergeDB() on purpose moves this baseline, with its reason, in the same round.
+     Moved again in v07.03 (J229): mergeDB() now settles a folder's section and parent by their own time (_mergePlace). */
+  const BASE = 'ed8319f', BASE_NAME = 'v07.03';
   const cut = (txt) => { const a = txt.indexOf('function _mergeById('), b = txt.indexOf('/* ── Chunked cloud storage'); return a < 0 || b < a ? null : txt.slice(a, b); };
   let was = null;
   try { was = cut(execFileSync('git', ['show', BASE + ':index.html'], { cwd: ROOT, maxBuffer: 1 << 28 }).toString()); } catch (e) { was = null; }

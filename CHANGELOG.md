@@ -22,14 +22,14 @@ move was undone on every device. `tools/folder-place-j229.mjs` showed it on the 
 owner's 18 folders is not confirmed: their devices cannot be read.
 
 **What changed (`index.html`):**
-- `_stampRecordTouches()` sets `placedAt` on a folder whose section or parent changed (`_fPlaceMoved`).
+- `_stampRecordTouches()` sets `placedAt` (the edit's own `updatedAt`) on a folder whose section or parent changed (`_fPlaceMoved`).
 - `mergeDB()` → `_mergePlace()`: the side with the later `placedAt` decides `parentId`, `sectionId` and `order`; the rest of the record still goes to
   the newer one. A folder never moved since this version has no `placedAt` and is settled as before.
 
 **Not done:** nothing of the owner's is moved or repaired (waiting on their answer to J229). Moves made before v07.03 carry no mark. A device still
 on an older version can override an older move until it updates. Undo stays local, as since v04.68.
 
-**Checked:** block 190 (new, two devices on the pretend cloud).
+**Checked:** block 190 (new, two devices on the pretend cloud). Block 52b's merge-code baseline moved to this round; 109g ignores `placedAt` as it ignores a folder's `updatedAt`.
 
 ---
 
