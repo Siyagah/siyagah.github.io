@@ -12,6 +12,27 @@ session.
 
 ---
 
+## v07.03 — J229: a folder that was moved stays moved (28 Dec 2026)
+
+Built by the Architect. The owner's two PC screenshots: the section MyWorkflow-Data showed 18 folders and 36 notes on v06.32, and 0 and 0 after v07.00.
+
+**The fault, reproduced on the pretend cloud.** A folder record is settled whole by its newest `updatedAt`. A device that had not seen a move and then
+renumbered (auto-numbering runs after a drag), renamed or coloured its old copy wrote the newer record, with the old section or parent in it, and the
+move was undone on every device. `tools/folder-place-j229.mjs` showed it on the unchanged build (190a, b, c). Whether this is what happened to the
+owner's 18 folders is not confirmed: their devices cannot be read.
+
+**What changed (`index.html`):**
+- `_stampRecordTouches()` sets `placedAt` on a folder whose section or parent changed (`_fPlaceMoved`).
+- `mergeDB()` → `_mergePlace()`: the side with the later `placedAt` decides `parentId`, `sectionId` and `order`; the rest of the record still goes to
+  the newer one. A folder never moved since this version has no `placedAt` and is settled as before.
+
+**Not done:** nothing of the owner's is moved or repaired (waiting on their answer to J229). Moves made before v07.03 carry no mark. A device still
+on an older version can override an older move until it updates. Undo stays local, as since v04.68.
+
+**Checked:** block 190 (new, two devices on the pretend cloud).
+
+---
+
 ## v07.02 — J228: a new note's window where the owner wants it, and the side pane's tab on its edge (28 Dec 2026)
 
 Built by the Architect. The owner, 28 Dec 2026, with two PC screenshots: "Let the new note open in PC in this size n measurement and location." "The resize handle looks odd and stays in a wrong place. Finetune it."

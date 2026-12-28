@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="07.02">
+<meta name="app-version" content="07.03">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4607,7 +4607,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.02</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.03</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -6184,6 +6184,7 @@ function _stampRecordTouches(){
          puts back the older copy, stamp and all, and that is a change too. */
       const moved=r.updatedAt!=null&&(p?(p[1]==null||r.updatedAt>p[1]):true);
       let stamped=false;
+      if(c==='folders'&&p&&!same&&_fPlaceMoved(p[3],r)){ r.placedAt=now; stamped=true; }   /* v07.03 · J229 */
       if(p && !same && !moved){ r.updatedAt=now; stamped=true; }
       const ua=r.updatedAt, nh=Array.isArray(r.noteHistory)?r.noteHistory.length:0;
       if(p&&same&&p[1]===ua&&p[2]===nh) m[r.id]=p;
@@ -6207,6 +6208,28 @@ function _stampRecordTouches(){
     _recSnap=next;
     return sw;
   }catch(_){ return null; }
+}
+/* v07.03 · J229 — WHERE a folder sits (its section and the folder it is inside) has a time of its own, `placedAt`, set here when it changes.
+   A folder record is otherwise settled whole by its newest updatedAt, so a device that had not seen a move undid it just by renumbering,
+   renaming or colouring its old copy. See _mergePlace(). `e` is the baseline's entry: the folder as it was. */
+function _fPlaceMoved(e,r){
+  const was=k=>{ const i=e.ks.indexOf(k); return i<0?'':(e.vs[i]||''); };
+  return was('parentId')!==(r.parentId||'')||was('sectionId')!==(r.sectionId||'');
+}
+/* The side that moved the folder last decides where it sits (section, parent, and its place among the folders there); everything else about
+   the folder still goes to the newer record. A folder never moved since v07.03 has no placedAt, and is settled exactly as before. */
+function _mergePlace(localArr, remoteArr, out){
+  const byId=arr=>{ const m=new Map(); (arr||[]).forEach(f=>{ if(f&&f.id!=null&&!m.has(f.id)) m.set(f.id,f); }); return m; };
+  const L=byId(localArr), R=byId(remoteArr);
+  return out.map(f=>{
+    if(!f||f.id==null) return f;
+    const a=L.get(f.id), b=R.get(f.id); if(!a||!b) return f;
+    const pa=a.placedAt||'', pb=b.placedAt||''; if(pa===pb) return f;
+    const s=pa>pb?a:b; if(f===s) return f;
+    const c=Object.assign({},f);
+    ['parentId','sectionId','order','placedAt'].forEach(k=>{ if(k in s) c[k]=s[k]; else delete c[k]; });
+    return c;
+  });
 }
 /* A change that must NOT count as an edit of these records (see trashFolder):
    refresh their baseline so the next sweep leaves their updatedAt alone. */
@@ -32678,6 +32701,10 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'07.03', d:'28 Dec 2026', t:[
+    'A folder you move to another section, or inside another folder, now stays moved. Before, a device that had not seen the move could put it back by renaming or renumbering its old copy.',
+    'Nothing is moved by this update. A folder that went back earlier needs moving once more.'
+  ]},
   {v:'07.02', d:'28 Dec 2026', t:[
     'On a computer, a new note opens at the size and place you chose, to the right of the side pane.',
     'The small tab on the side pane\'s edge now stays on the edge. Click it to hide the pane, drag it to resize the pane. The width you drag is kept.'
@@ -34077,6 +34104,7 @@ function mergeDB(local, remote){
      four default pockets only when the key is absent, and an empty one is
      how the owner's "I emptied it" looks. */
   ['jebPockets','jeb'].forEach(k=>{ if(!(k in local)&&!(k in remote)) delete out[k]; });
+  out.folders=_mergePlace(local.folders, remote.folders, out.folders);   /* v07.03 · J229 */
   out.trash=_mergeById(local.trash, remote.trash, "deletedAt");
   out.tombstones=_mergeById(local.tombstones, remote.tombstones, "deletedAt");
   out.globalTags=_mergeStrs(local.globalTags, remote.globalTags);

@@ -13622,6 +13622,18 @@ await r.block('189-window-handle-j228', async () => {
   for (const row of rows) r.check(row.ok, row.label, row.detail);
   r.check(out.status === 0, 'the window-handle-j228.mjs check exits cleanly', `exit ${out.status}`);
 });
+/* 190 — v07.03, J229: a folder that was moved stays moved when a stale device saves its old copy: tools/folder-place-j229.mjs. */
+await r.block('190-folder-place-j229', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./folder-place-j229.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 27 });
+  const txt = (out.stdout || '') + (out.stderr || '');
+  const lines = txt.split('\n');
+  const rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 7, 'the folder-place-j229.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, row.label, row.detail);
+  r.check(out.status === 0, 'the folder-place-j229.mjs check exits cleanly', `exit ${out.status}`);
+});
 /* ── run everything registered above, or a --only subset ─────────────────
    v04.49: every r.block() call above this line only REGISTERED a block —
    nothing has actually run yet. With no --only, every registered block runs
