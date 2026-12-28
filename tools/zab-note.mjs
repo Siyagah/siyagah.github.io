@@ -83,7 +83,8 @@ const typeNote = async (d, id, text) => { try {
   await d.page.locator(`#fw-ed-${id}`).click(); await sleep(150);
   await d.page.keyboard.type(text, { delay: 15 });
 } catch {} };
-const closeWin = async (d, id) => { try { await tap(d, `#fw-${id} .fw-close`); } catch {} await sleep(300); };
+/* J214: while typing on a phone the window's ✕ is hidden until ⌃ "Done typing" (v06.20) */
+const closeWin = async (d, id) => { try { const up = d.page.locator(`#fw-${id} .pk-bar .pk-up`); if (d.vp.w < 640 && await up.isVisible()) { await up.tap(); await sleep(400); } await tap(d, `#fw-${id} .fw-close`); } catch {} await sleep(300); };
 const waitFor = async (fn, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(250); } return false; };
 
 const devs = {};
