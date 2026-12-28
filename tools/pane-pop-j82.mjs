@@ -37,7 +37,8 @@ for (const [w, h, touch] of [[390, 844, true], [820, 1180, true], [1440, 900, fa
     await page.waitForTimeout(300);
     /* 112a */
     /* the header stays one row (a phone reaches it through 🧰 → 🪟 Side pane; v05.51's header is 65 px high at 390) */
-    const hh0 = { phone: 65, tablet: 63, pc: 84 }[tier] + 2;   /* the header's height on v05.51 at this size (measured 27 Oct) */
+    /* J217: on a computer the header is 117 since v06.12 added 🌐 Sites (J198, asked for by the owner): at the pane's default 200 px its buttons take two rows. 🪟 is still not in the header. */
+    const hh0 = { phone: 65, tablet: 63, pc: 117 }[tier] + 2;   /* phone and tablet: the header's height on v05.51 (measured 27 Oct) */
     const hd = await page.evaluate((hh0) => { const hd = document.querySelector('.sb-hd'), hh = Math.round(hd.getBoundingClientRect().height); const b = document.querySelector('.sb-pp-btn'), rc = b.getBoundingClientRect(); const hit = document.elementFromPoint(rc.left + rc.width / 2, rc.top + rc.height / 2); return { inView: rc.width > 0 && rc.left >= 0 && rc.right <= innerWidth, onTop: !!hit && (hit === b || b.contains(hit)), fits: hd.scrollWidth <= hd.clientWidth + 1 && hh <= hh0, hh, w: Math.round(rc.width), h: Math.round(rc.height) }; }, hh0);
     /* the 🧰 Tools menu reaches the same menu */
     await tap('[onclick*="toggleSBTools"]'); await tap('#sb-tools .sb-pp-mi');

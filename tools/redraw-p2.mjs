@@ -53,7 +53,8 @@ if (process.env.RDP2_BREAK || argv.includes('--break')) {
 const pw = await playwright();
 const srv = await serve(root);
 const browser = await pw.chromium.launch({ args: ['--js-flags=--max-old-space-size=8192'] });
-const T0 = '2026-10-01T00:00:00.000Z';
+/* J213: relative to today, not a fixed date — once the seed left "this or last month", a remote edit rightly redrew the side pane and 78a-1 failed */
+const T0 = new Date(Date.now() - 2 * 864e5).toISOString();
 const VPS = [{ name: '390', w: 390, h: 844, touch: true }, { name: '820', w: 820, h: 1180, touch: true }, { name: '1440', w: 1440, h: 900, touch: false }];
 
 const seed = () => {
