@@ -12142,3 +12142,12 @@ Built by the builder (issue #372, PR #374) as v06.25; renumbered to v06.26 by th
   `window.__pkOn` turns it on for checks), the counters `_pkStat` and a 🩺 row.
 - Nothing is wired into the sync: with the switch off the app behaves exactly as v06.25. Writer (R1b), reader and switch-on (R1c) follow.
 - Check: block 179, `tools/sync-packs-j208.mjs` (22 checks).
+
+## v07.04 — 28 Dec 2026 — J07: several sheets in one table (round A)
+
+- A row of sheet tabs under a table: ＋ adds a sheet; ⋯ on the open sheet renames, moves left or right, or deletes it (asks first). ↶ undoes each. Read view switches sheets; a one-sheet table shows no tabs when reading.
+- Stored: the table's top level is still sheet 1 (a one-sheet table is byte for byte as before); `more` holds the others, `name` names sheet 1. Which sheet is open is never stored.
+- The saved picture of the table is one table with every sheet under its name, so search and export see all values.
+- A device on an older version shows and edits sheet 1 and keeps the other sheets; its saved picture then shows sheet 1 only, until the table is next edited on v07.04.
+- Not done: formulas across sheets (round B); copying a whole sheet.
+- Checks: block 191 (`tools/sheet-tabs-j07.mjs`), 390 / 820 / 1440, with the real v07.03 build for the older-version case.
