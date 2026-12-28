@@ -6184,8 +6184,9 @@ function _stampRecordTouches(){
          puts back the older copy, stamp and all, and that is a change too. */
       const moved=r.updatedAt!=null&&(p?(p[1]==null||r.updatedAt>p[1]):true);
       let stamped=false;
-      if(c==='folders'&&p&&!same&&_fPlaceMoved(p[3],r)){ r.placedAt=now; stamped=true; }   /* v07.03 · J229 */
       if(p && !same && !moved){ r.updatedAt=now; stamped=true; }
+      /* v07.03 · J229 — the time of the move is the edit's own time, so two devices applying one change from outside (the website sync) still make the same record */
+      if(c==='folders'&&p&&!same&&_fPlaceMoved(p[3],r)){ r.placedAt=r.updatedAt; stamped=true; }
       const ua=r.updatedAt, nh=Array.isArray(r.noteHistory)?r.noteHistory.length:0;
       if(p&&same&&p[1]===ua&&p[2]===nh) m[r.id]=p;
       else{ m[r.id]=[p?(same?p[0]:_rcTok(e,r)):null,ua,nh,stamped?_rcEntry(r):e]; _s1Dirty.keys.add(_s1DirtyKey(c,r.id)); }   /* v04.90 — S1c */
@@ -6215,21 +6216,6 @@ function _stampRecordTouches(){
 function _fPlaceMoved(e,r){
   const was=k=>{ const i=e.ks.indexOf(k); return i<0?'':(e.vs[i]||''); };
   return was('parentId')!==(r.parentId||'')||was('sectionId')!==(r.sectionId||'');
-}
-/* The side that moved the folder last decides where it sits (section, parent, and its place among the folders there); everything else about
-   the folder still goes to the newer record. A folder never moved since v07.03 has no placedAt, and is settled exactly as before. */
-function _mergePlace(localArr, remoteArr, out){
-  const byId=arr=>{ const m=new Map(); (arr||[]).forEach(f=>{ if(f&&f.id!=null&&!m.has(f.id)) m.set(f.id,f); }); return m; };
-  const L=byId(localArr), R=byId(remoteArr);
-  return out.map(f=>{
-    if(!f||f.id==null) return f;
-    const a=L.get(f.id), b=R.get(f.id); if(!a||!b) return f;
-    const pa=a.placedAt||'', pb=b.placedAt||''; if(pa===pb) return f;
-    const s=pa>pb?a:b; if(f===s) return f;
-    const c=Object.assign({},f);
-    ['parentId','sectionId','order','placedAt'].forEach(k=>{ if(k in s) c[k]=s[k]; else delete c[k]; });
-    return c;
-  });
 }
 /* A change that must NOT count as an edit of these records (see trashFolder):
    refresh their baseline so the next sweep leaves their updatedAt alone. */
@@ -34091,6 +34077,21 @@ function _mergeThemeVals(local,remote,sa,sb){
     if((+SB[k]||0)>(+SA[k]||0)) out[k]=bv;
   });
   return out;
+}
+/* The side that moved the folder last decides where it sits (section, parent, and its place among the folders there); everything else about
+   the folder still goes to the newer record. A folder never moved since v07.03 has no placedAt, and is settled exactly as before. */
+function _mergePlace(localArr, remoteArr, out){
+  const byId=arr=>{ const m=new Map(); (arr||[]).forEach(f=>{ if(f&&f.id!=null&&!m.has(f.id)) m.set(f.id,f); }); return m; };
+  const L=byId(localArr), R=byId(remoteArr);
+  return out.map(f=>{
+    if(!f||f.id==null) return f;
+    const a=L.get(f.id), b=R.get(f.id); if(!a||!b) return f;
+    const pa=a.placedAt||'', pb=b.placedAt||''; if(pa===pb) return f;
+    const s=pa>pb?a:b; if(f===s) return f;
+    const c=Object.assign({},f);
+    ['parentId','sectionId','order','placedAt'].forEach(k=>{ if(k in s) c[k]=s[k]; else delete c[k]; });
+    return c;
+  });
 }
 function mergeDB(local, remote){
   if(!remote||typeof remote!=="object") return local;
