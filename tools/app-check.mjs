@@ -6698,6 +6698,9 @@ await r.block(`22c-folded-actions-${mode}`, async () => {
     await s.page.click(edSel);
     await s.page.keyboard.press('Control+End');
     await s.page.keyboard.type(' UNDOTESTTEXT');
+    /* J221, updated in place: since v06.20 a phone typing in Single's text hides the formatting row behind the keyboard bar; its ⌃ "Done typing" brings the row back. */
+    await s.page.waitForTimeout(150);
+    if (await s.page.locator(`${containerSel} .pk-bar .pk-up`).isVisible()) { await s.page.click(`${containerSel} .pk-bar .pk-up`); await s.page.waitForTimeout(400); }
     await s.page.waitForTimeout(200);
     await s.page.click(`${containerSel} .pop-fmt-row .eb-grp-btn[data-g="lists"]`);
     await s.page.waitForTimeout(250);
@@ -10573,7 +10576,7 @@ await r.block(`44a-details-with-full-storage-${vp.name}-${mode}`, async () => {
   await s37open(page, mode);
   const full = await page.evaluate(() => { try { localStorage.setItem('x44', '1'); return false; } catch (e) { return true; } });
   r.check(full, `${vp.name} ${mode}: the device's storage is full (as on the owner's)`, String(full));
-  await tap37(page, vp, page.locator(`${S.strip} .pop-details-btn`, { hasText: '▾' }).first());
+  await detOpen37(page, vp, S, mode);
   await page.waitForTimeout(400);
   const o = await page.evaluate((S) => !!document.querySelector(S.strip + '.pop-details-open'), S);
   r.check(o, `${vp.name} ${mode}: a real tap on ▾ Details OPENS the strip even with storage full`, String(o));
@@ -10679,7 +10682,7 @@ await r.block(`45a-tools-move-with-details-${vp.name}-${mode}`, async () => {
   r.check(w0.n === 1 && w0.inLine, `${vp.name} ${mode}: closed — one formatting row, inside the Details line`, JSON.stringify(w0));
   await page.locator(S.ed).click();
   await page.keyboard.type(' kept45');
-  await tap37(page, vp, page.locator(`${S.strip} .pop-details-btn`, { hasText: '▾' }).first());
+  await detOpen37(page, vp, S, mode);
   await page.waitForTimeout(500);
   const w1 = await where();
   const txt1 = await page.evaluate((S) => document.querySelector(S.ed).textContent.includes('kept45'), S);
@@ -13034,6 +13037,18 @@ await r.block('150-bookpage-j140', async () => {
   r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 20, 'the bookpage-j140.mjs check ran to the end', txt.slice(-400));
   for (const row of rows) r.check(row.ok, '150: ' + row.label, row.detail);
   r.check(out.status === 0, 'the bookpage-j140.mjs check exits cleanly', `exit ${out.status}`);
+});
+/* 151 — v05.93, J133 + J137: narrow a search word by word, the movable search from the middle pane, two menu pointers. tools/search-j133.mjs (registered in J223; it had been written and never run by the suite). */
+await r.block('151-search-j133', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./search-j133.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 900000, maxBuffer: 1 << 28 });
+  const txt = (out.stdout || '') + (out.stderr || '');
+  const lines = txt.split('\n');
+  const rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 15, 'the search-j133.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, '151: ' + row.label, row.detail);
+  r.check(out.status === 0, 'the search-j133.mjs check exits cleanly', `exit ${out.status}`);
 });
 /* 152 — v05.94, J134: move one note, or many at once, to another folder (menu row, ☑ Choose, Ctrl/Shift-click, drag move / Ctrl = add; one persist, one undo frame). tools/move-j134.mjs. */
 await r.block('152-move-j134', async () => {

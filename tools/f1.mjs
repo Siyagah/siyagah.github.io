@@ -125,7 +125,9 @@ try {
       await d.page.evaluate(() => jebOpenPanel('A')); await sleep(700);
       const g = await d.page.evaluate(() => [...document.querySelectorAll('#jeb-panel .jx-kid')].map((k) => {
         const kr = k.getBoundingClientRect(), c = k.querySelector('.jeb-ct').getBoundingClientRect(), s = k.querySelector('.jx-in'), sr = s && s.getBoundingClientRect(), n = k.querySelector('.jx-nm').getBoundingClientRect();
-        return { id: k.dataset.pid, gap: kr.right - c.right, arrowBeforeCount: s ? sr.right <= c.left + 1 : null, nameR: n.right, ctL: c.left, w: kr.width };
+        /* J218: since J203 each line ends in ▶ ▾ ⋯, so the count sits just before them */
+        const bs = [...k.querySelectorAll('.zrb-b')].map((b) => b.getBoundingClientRect()).filter((b) => b.width), end = bs.length ? Math.min(...bs.map((b) => b.left)) : kr.right;
+        return { id: k.dataset.pid, gap: end - c.right, arrowBeforeCount: s ? sr.right <= c.left + 1 : null, nameR: n.right, ctL: c.left, w: kr.width };
       }));
       check(g.length === 2, `${t} two lines are drawn (A1, A2)`, JSON.stringify(g));
       for (const l of g) check(l.gap <= 16, `${t} ${l.id}: the count's right edge is ${Math.round(l.gap * 10) / 10} px from the line's right edge (limit 16)`, JSON.stringify(l));

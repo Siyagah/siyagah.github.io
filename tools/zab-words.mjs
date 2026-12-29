@@ -89,7 +89,7 @@ if (wantRun) {
   const tap = async (d, sel) => { if (/^#jeb-bar[ >]+\.jeb-(?:chip|all)/.test(sel)) { await zabAct(d.page, sel, { touch: d.vp.touch }); await sleep(400); return; } const l = d.page.locator(sel).first(); await l.waitFor({ state: 'visible', timeout: 5000 }); if (d.vp.touch) await l.tap(); else await l.click(); await sleep(400); };
   const phone = (d) => d.vp.w < 640 && !d.vp.jeb;   /* no bar: the round button */
   async function openZab(d, pid) {
-    if (phone(d)) { await tap(d, '#zab-btn'); await tap(d, `#zab-lay .zr-b[data-pid="${pid}"]`); }
+    if (phone(d)) { await tap(d, '#zab-btn'); await tap(d, `#zab-lay .zr-b[data-pid="${pid}"] .zr-main`); }
     else await tap(d, `#jeb-bar .jeb-chip[data-pid="${pid}"] .jeb-main`);
     await d.page.waitForSelector('#jeb-panel.on', { timeout: 4000 }); await sleep(300);
   }

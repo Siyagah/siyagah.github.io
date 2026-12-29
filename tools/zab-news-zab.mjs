@@ -80,7 +80,7 @@ const pressRow = async (d, needle) => {
 async function openZab(d, pid) {
   if (d.vp.name === '390') {
     await press(d, '#zab-btn'); await sleep(500);
-    await press(d, `#zab-lay .zr-b[data-pid="${pid}"]`);
+    await press(d, `#zab-lay .zr-b[data-pid="${pid}"] .zr-main`);
   } else await press(d, `#jeb-bar .jeb-chip[data-pid="${pid}"] .jeb-main`);
   await d.page.waitForSelector('#jeb-panel.on', { timeout: 4000 }); await sleep(500);
 }

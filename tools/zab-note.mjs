@@ -70,7 +70,7 @@ async function openDev(vp, o = {}) {
 const tap = async (d, sel) => { const l = d.page.locator(sel).first(); await l.waitFor({ state: 'visible', timeout: 5000 }); if (d.vp.touch) await l.tap(); else await l.click(); await sleep(400); };
 /* a real tap on the Zab: the bar's chip (≥ 640), the round button's Rail (phone), the docked bar (Zab mode) */
 async function openZab(d, pid, jebMode) {
-  if (d.vp.w < 640 && !jebMode) { await tap(d, '#zab-btn'); await tap(d, `#zab-lay .zr-b[data-pid="${pid}"]`); }
+  if (d.vp.w < 640 && !jebMode) { await tap(d, '#zab-btn'); await tap(d, `#zab-lay .zr-b[data-pid="${pid}"] .zr-main`); }  /* J214: since J203 a Rail bubble row also holds ▶ ▾ ⋯; the open target is .zr-main, not the row's middle */
   else { /* v05.40 · Z15: the chip may be folded into "▸ N more"; reach it through the list as the owner does */ await zabTap(d.page, `#jeb-bar .jeb-chip[data-pid="${pid}"] .jeb-main`, { touch: d.vp.touch }); await sleep(400); }
   await d.page.waitForSelector('#jeb-panel.on', { timeout: 4000 }); await sleep(300);
 }
@@ -83,7 +83,8 @@ const typeNote = async (d, id, text) => { try {
   await d.page.locator(`#fw-ed-${id}`).click(); await sleep(150);
   await d.page.keyboard.type(text, { delay: 15 });
 } catch {} };
-const closeWin = async (d, id) => { try { await tap(d, `#fw-${id} .fw-close`); } catch {} await sleep(300); };
+/* J214: while typing on a phone the window's ✕ is hidden until ⌃ "Done typing" (v06.20) */
+const closeWin = async (d, id) => { try { const up = d.page.locator(`#fw-${id} .pk-bar .pk-up`); if (d.vp.w < 640 && await up.isVisible()) { await up.tap(); await sleep(400); } await tap(d, `#fw-${id} .fw-close`); } catch {} await sleep(300); };
 const waitFor = async (fn, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(250); } return false; };
 
 const devs = {};
