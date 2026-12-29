@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="07.06">
+<meta name="app-version" content="07.07">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4407,6 +4407,15 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 .sg-tabs .sg-b{flex:none;white-space:nowrap}
 @media(max-width:1199.98px){.sg-tabs .sg-b{min-height:44px;min-width:44px}}
 .sg-static .sg-sn th{text-align:left;font-weight:700;border:1px solid var(--border);padding:4px 8px}
+.sg-static .sg-chr td{white-space:normal}
+.sg-static .sg-chsvg{display:block;max-width:100%;height:auto;color:var(--t1)}
+.sg-charts{display:flex;flex-direction:column;gap:8px;padding:8px;border-top:1px solid var(--border);background:var(--white);color:var(--t1)}
+.sg-charts[hidden]{display:none}
+.sg-chart{position:relative;min-width:0}
+.sg-chart .sg-chsvg{display:block;max-width:100%;height:auto}
+.sg-chm{position:absolute;right:0;top:0}
+.sg-chv{font-size:12px;color:var(--t2);min-height:16px}
+@media(max-width:1199.98px){.sg-chm{min-height:44px;min-width:44px}}
 .sg-read .sg-g td{cursor:default}
 .sg-menu{position:fixed;z-index:9000;background:var(--white);border:1px solid var(--border2);border-radius:10px;box-shadow:0 14px 34px -12px rgba(30,20,0,.35);padding:5px;min-width:210px;font:13px 'DM Sans',system-ui,sans-serif;color:var(--t1)}
 .sg-menu[hidden],.sg-fnp[hidden]{display:none}
@@ -4612,7 +4621,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.06</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.07</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -32692,6 +32701,8 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'07.07', d:'29 Dec 2026', t:[
+    'Tables in a note now draw charts: column, bar, line and pie. Select your numbers, then 📊 Chart in the table\'s toolbar. The ⋯ on a chart changes its kind, names it or removes it.']},
   {v:'07.06', d:'28 Dec 2026', t:[
     'The button that pops the side pane out, beside the search box, showed as an empty square on some Windows computers. It is now ❐.',
     'On a phone, the search filter "All" and a note window\'s full-screen button are easier to tap.']},
@@ -43974,6 +43985,119 @@ function _sgStaticHTML(state){
   const gets=SGE.evaluateAll(_sgBook(state));
   return'<table class="sg-static">'+all.map(function(x,i){return _sgStaticBody(x,all.length>1?_sgSheetName(state,i):null,gets[i]);}).join('')+'</table>';
 }
+/* J07 — charts. A sheet's `ch` key (absent = none): [{rng:[r1,c1,r2,c2], type:
+   'col'|'bar'|'line'|'pie', t?}]. A chart is drawn from the computed values
+   only, as inline SVG: live under the grid (to the measured width) and, at a
+   fixed width, as a last row of the snapshot so export, print and an older
+   build show it too. Colours: the validated categorical order, never cycled. */
+const _SG_CH_TYPES=[['col','Column'],['bar','Bar'],['line','Line'],['pie','Pie']];
+const _SG_CH_COL=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647'];
+const _SG_CH_MAX=200;
+function _sgChartData(st,get,ch,skip){
+  const [r1,c1]=ch.rng,r2=Math.min(ch.rng[2],st.rows-1),c2=Math.min(ch.rng[3],st.cols-1);
+  const fmtOf=(r,c)=>{const o=st.cells[r+','+c];return o&&o.fmt;};
+  const txt=(r,c)=>{const v=get(r,c);return typeof v==='string'&&v!=='';};
+  const shown=(r,c)=>SGE.display(get(r,c),fmtOf(r,c));
+  let head=false;
+  if(r2>r1)for(let c=c2>c1?c1+1:c1;c<=c2;c++)if(txt(r1,c)){head=true;break;}
+  const rows=[];for(let r=r1+(head?1:0);r<=r2;r++)if(!(skip&&skip.has(r)))rows.push(r);
+  let lab=false;
+  if(c2>c1){
+    lab=rows.some(r=>txt(r,c1)||fmtOf(r,c1)==='date')||head&&(get(r1,c1)===null||get(r1,c1)===''||/^(year|month|date|day|week|no\.?|#)$/i.test(String(get(r1,c1)).trim()));
+  }
+  const used=rows.filter(r=>{for(let c=c1;c<=c2;c++){const v=get(r,c);if(v!==null&&v!=='')return true;}return false;});
+  const cut=used.slice(0,_SG_CH_MAX);
+  const series=[];let more=0;
+  for(let c=c1+(lab?1:0);c<=c2;c++){
+    const vals=cut.map(r=>{const v=get(r,c);return typeof v==='number'&&isFinite(v)?v:null;});
+    if(!vals.some(v=>v!==null))continue;
+    if(series.length>=_SG_CH_COL.length){more++;continue;}
+    const at=vals.findIndex(v=>v!==null);
+    series.push({name:head&&shown(r1,c)?shown(r1,c):'Column '+SGE.colName(c),vals,fmt:fmtOf(cut[at],c),named:head&&!!shown(r1,c)});
+  }
+  return{cats:cut.map((r,i)=>lab?shown(r,c1):String(i+1)),series,more,cut:used.length-cut.length};
+}
+function _sgChartSVG(st,get,ch,W,live,skip){
+  const d=_sgChartData(st,get,ch,skip);
+  W=Math.round(Math.max(240,Math.min(W,900)));
+  const esA=v=>esc(String(v)).replace(/"/g,'&quot;');
+  const fit=(t,px)=>{t=String(t);const n=Math.max(1,Math.floor(px/6.6));return t.length>n?t.slice(0,Math.max(1,n-1))+'…':t;};
+  const tx=(x,y,t,a,extra)=>'<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="'+(a||'start')+'" fill="currentColor"'+(extra||'')+'>'+esc(String(t))+'</text>';
+  const say=(cat,se,v)=>(se.named||d.series.length>1?se.name+', ':'')+cat+': '+SGE.display(v,se.fmt);
+  const mark=(tag,attrs,label)=>'<'+tag+' '+attrs+(live?' data-v="'+esA(label)+'"><title>'+esc(label)+'</title></'+tag+'>':'></'+tag+'>');
+  const out=(H,body,label)=>'<svg class="sg-chsvg" xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+Math.ceil(H)+'" viewBox="0 0 '+W+' '+Math.ceil(H)+'" role="img" aria-label="'+esA(label)+'" font-family="sans-serif" font-size="12">'+body+'</svg>';
+  const title=ch.t||(d.series.length===1&&d.series[0].named?d.series[0].name:'');
+  const kind=(_SG_CH_TYPES.find(t=>t[0]===ch.type)||_SG_CH_TYPES[0])[1]+' chart';
+  let body='',top=8;
+  if(title){body+=tx(2,16,fit(title,W),'start',' font-weight="700" font-size="13"');top=28;}
+  if(!d.series.length)return out(top+40,body+tx(2,top+22,'No numbers in these cells yet','start'),kind);
+  const legend=(items,y)=>{let x=2,h='';for(const it of items){const t=fit(it[0],W-20),w=18+t.length*6.6+12;if(x+w>W&&x>2){x=2;y+=18;}
+    h+='<rect x="'+x.toFixed(1)+'" y="'+(y-9)+'" width="10" height="10" rx="2" fill="'+it[1]+'"></rect>'+tx(x+15,y,t);x+=w;}return{h,y};};
+  if(ch.type==='pie'){
+    const se=d.series[0];let parts=se.vals.map((v,i)=>({v,cat:d.cats[i]})).filter(p=>p.v>0);
+    if(!parts.length)return out(top+40,body+tx(2,top+22,'A pie needs numbers above zero'),kind);
+    if(parts.length>8){parts=parts.slice().sort((a,b)=>b.v-a.v);const rest=parts.splice(7);parts.push({v:rest.reduce((n,p)=>n+p.v,0),cat:'Other ('+rest.length+')'});}
+    const total=parts.reduce((n,p)=>n+p.v,0),R=Math.min(96,(W-8)/2),cx=R+4,cy=top+R;let a=-Math.PI/2;
+    const pct=v=>{const p=v/total*100;return(p>0&&p<1?'<1':Math.round(p))+'%';};
+    parts.forEach((p,i)=>{const a2=a+p.v/total*Math.PI*2,col=_SG_CH_COL[i],label=p.cat+': '+SGE.display(p.v,se.fmt)+' ('+pct(p.v)+')';
+      if(parts.length===1)body+=mark('circle','cx="'+cx+'" cy="'+cy+'" r="'+R+'" fill="'+col+'"',label);
+      else{const pt=q=>(cx+R*Math.cos(q)).toFixed(2)+' '+(cy+R*Math.sin(q)).toFixed(2);
+        body+=mark('path','d="M'+cx+' '+cy+'L'+pt(a)+'A'+R+' '+R+' 0 '+(a2-a>Math.PI?1:0)+' 1 '+pt(a2)+'Z" fill="'+col+'" stroke="#fff" stroke-width="2"',label);}
+      a=a2;});
+    const names=parts.map((p,i)=>[p.cat+'  '+pct(p.v),_SG_CH_COL[i]]);
+    const side=W-(cx+R+24);
+    if(side>=150){let y=top+14;names.forEach(n=>{body+='<rect x="'+(cx+R+24)+'" y="'+(y-9)+'" width="10" height="10" rx="2" fill="'+n[1]+'"></rect>'+tx(cx+R+39,y,fit(n[0],side-16));y+=19;});
+      return out(Math.max(cy+R,y)+4,body,kind+(title?': '+title:''));}
+    const l=legend(names,cy+R+20);return out(l.y+8,body+l.h,kind+(title?': '+title:''));
+  }
+  if(d.series.length>1){const l=legend(d.series.map((s,i)=>[s.name,_SG_CH_COL[i]]),top+10);body+=l.h;top=l.y+10;}
+  const all=[0];d.series.forEach(s=>s.vals.forEach(v=>{if(v!==null)all.push(v);}));
+  let lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);if(lo===hi)hi=lo+1;
+  const raw=(hi-lo)/4,mag=Math.pow(10,Math.floor(Math.log10(raw))),step=[1,2,2.5,5,10].map(m=>m*mag).find(v=>v>=raw*(1-1e-9));
+  lo=Math.floor(lo/step+1e-9)*step;hi=Math.ceil(hi/step-1e-9)*step;
+  const ticks=[];for(let v=lo;v<=hi+step/2;v+=step)ticks.push(Math.abs(v)<step/1e6?0:parseFloat(v.toPrecision(12)));
+  const pct=d.series.every(s=>s.fmt==='percent');
+  const short=v=>{if(pct)return parseFloat((v*100).toPrecision(10))+'%';const a=Math.abs(v);return a>=1e9?parseFloat((v/1e9).toPrecision(3))+'B':a>=1e6?parseFloat((v/1e6).toPrecision(3))+'M':a>=1e4?parseFloat((v/1e3).toPrecision(3))+'K':String(v);};
+  const n=d.cats.length,ns=d.series.length,grid='stroke="currentColor" stroke-width="1" opacity="0.18"';
+  const one=ns===1&&n<=12;
+  /* a bar from the zero line, its far end rounded */
+  const barP=(x,y,w,h,horiz,neg)=>{const r=Math.min(4,horiz?Math.min(w,h/2):Math.min(h,w/2));
+    const f=q=>q.toFixed(2);
+    if(horiz)return neg?'M'+f(x+w)+' '+f(y)+'H'+f(x+r)+'Q'+f(x)+' '+f(y)+' '+f(x)+' '+f(y+r)+'V'+f(y+h-r)+'Q'+f(x)+' '+f(y+h)+' '+f(x+r)+' '+f(y+h)+'H'+f(x+w)+'Z'
+      :'M'+f(x)+' '+f(y)+'H'+f(x+w-r)+'Q'+f(x+w)+' '+f(y)+' '+f(x+w)+' '+f(y+r)+'V'+f(y+h-r)+'Q'+f(x+w)+' '+f(y+h)+' '+f(x+w-r)+' '+f(y+h)+'H'+f(x)+'Z';
+    return neg?'M'+f(x)+' '+f(y)+'V'+f(y+h-r)+'Q'+f(x)+' '+f(y+h)+' '+f(x+r)+' '+f(y+h)+'H'+f(x+w-r)+'Q'+f(x+w)+' '+f(y+h)+' '+f(x+w)+' '+f(y+h-r)+'V'+f(y)+'Z'
+      :'M'+f(x)+' '+f(y+h)+'V'+f(y+r)+'Q'+f(x)+' '+f(y)+' '+f(x+r)+' '+f(y)+'H'+f(x+w-r)+'Q'+f(x+w)+' '+f(y)+' '+f(x+w)+' '+f(y+r)+'V'+f(y+h)+'Z';};
+  if(ch.type==='bar'){
+    const labW=Math.min(W*0.35,Math.max.apply(null,d.cats.map(c=>String(c).length*6.6+8)));
+    const th=Math.max(4,Math.min(22,ns>3?9:ns>1?13:18)),band=ns*(th+2)+8,L=labW,R=W-(one?52:14),B=top+n*band;
+    const X=v=>L+(v-lo)/(hi-lo)*(R-L);
+    ticks.forEach(v=>{body+='<line x1="'+X(v).toFixed(1)+'" x2="'+X(v).toFixed(1)+'" y1="'+top+'" y2="'+B+'" '+grid+'></line>'+tx(X(v),B+15,short(v),'middle',' opacity="0.75"');});
+    d.cats.forEach((cat,i)=>{const y0=top+i*band+4;body+=tx(L-6,y0+(band-8)/2+4,fit(cat,labW-6),'end');
+      d.series.forEach((se,k)=>{const v=se.vals[i];if(v===null)return;const x=Math.min(X(0),X(v)),w=Math.max(1,Math.abs(X(v)-X(0))),y=y0+k*(th+2);
+        body+=mark('path','d="'+barP(x,y,w,th,true,v<0)+'" fill="'+_SG_CH_COL[k]+'"',say(cat,se,v));
+        if(one&&v>=0)body+=tx(x+w+4,y+th/2+4,short(v));});});
+    return out(B+22,body,kind+(title?': '+title:''));
+  }
+  const yW=Math.max.apply(null,ticks.map(v=>short(v).length*6.6))+10,L=yW,R=W-6,T=top+(one?16:6),B=T+180;
+  const Y=v=>B-(v-lo)/(hi-lo)*(B-T);
+  ticks.forEach(v=>{body+='<line x1="'+L+'" x2="'+R+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" '+grid+'></line>'+tx(L-6,Y(v)+4,short(v),'end',' opacity="0.75"');});
+  const band=(R-L)/n,longest=Math.max.apply(null,d.cats.map(c=>String(c).length))*6.6+8;
+  const every=Math.max(1,Math.ceil(Math.min(longest,70)/band));
+  d.cats.forEach((cat,i)=>{if(i%every===0)body+=tx(L+band*(i+0.5),B+16,fit(cat,band*every-4),'middle');});
+  if(ch.type==='line'){
+    d.series.forEach((se,k)=>{let path='',pen=false;
+      se.vals.forEach((v,i)=>{if(v===null){pen=false;return;}path+=(pen?'L':'M')+(L+band*(i+0.5)).toFixed(1)+' '+Y(v).toFixed(1);pen=true;});
+      body+='<path d="'+path+'" fill="none" stroke="'+_SG_CH_COL[k]+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>';
+      if(n<=40)se.vals.forEach((v,i)=>{if(v===null)return;const x=L+band*(i+0.5);body+=mark('circle','cx="'+x.toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="4" fill="'+_SG_CH_COL[k]+'" stroke="#fff" stroke-width="2"',say(d.cats[i],se,v));
+        if(one)body+=tx(x,Y(v)-9,short(v),'middle');});});
+  }else{
+    const gap=ns>1&&band/ns<8?0:2,bw=Math.max(1,Math.min(24,(band*0.76-(ns-1)*gap)/ns)),gw=ns*bw+(ns-1)*gap;
+    d.series.forEach((se,k)=>se.vals.forEach((v,i)=>{if(v===null)return;const x=L+band*i+(band-gw)/2+k*(bw+gap),y=Math.min(Y(0),Y(v)),h=Math.max(1,Math.abs(Y(v)-Y(0)));
+      body+=mark('path','d="'+barP(x,y,bw,h,false,v<0)+'" fill="'+_SG_CH_COL[k]+'"',say(d.cats[i],se,v));
+      if(one&&v>=0&&short(v).length*6.6<=band)body+=tx(x+bw/2,y-5,short(v),'middle');}));
+  }
+  return out(B+24,body,kind+(title?': '+title:''));
+}
 function _sgStaticBody(state,title,get){
   let r2=-1,c2=-1;
   for(const k in state.cells){const [r,c]=k.split(',').map(Number);if(_sgCellHasContent(state.cells[k])){if(r>r2)r2=r;if(c>c2)c2=c;}}
@@ -43999,6 +44123,7 @@ function _sgStaticBody(state,title,get){
       if(o.bd.includes('l'))st.push('border-left:1px solid var(--t1)');if(o.bd.includes('r'))st.push('border-right:1px solid var(--t1)');}
     const mm=mgAnchor[r+','+c];const span=mm?(' colspan="'+(mm[3]-mm[1]+1)+'" rowspan="'+(mm[2]-mm[0]+1)+'"'):'';
     h+='<td'+span+(st.length?' style="'+st.join(';')+'"':'')+'>'+esc(t)+'</td>';}h+='</tr>';}
+  for(const ch of (state.ch||[]))h+='<tr class="sg-chr"><td colspan="'+(c2+1)+'">'+_sgChartSVG(state,get,ch,480,false)+'</td></tr>';
   return h+'</tbody>';
 }
 /* Called by _edColClean() on every save path: strip the live grid back to the
@@ -44355,6 +44480,7 @@ function _sgMount(root,state,editable){
       +'<button type="button" class="sg-b" data-a="merge" title="Merge the selected cells into one">Merge cells</button><span class="sg-sep"></span>'
       +'<button type="button" class="sg-b" data-a="cr" title="Colour cells based on their value">Colour rules ▾</button><span class="sg-sep"></span>'
       +'<button type="button" class="sg-b" data-a="flt" title="Show only chosen rows">Filter</button><span class="sg-sep"></span>'
+      +'<button type="button" class="sg-b" data-a="chart" title="Draw a chart from the selected cells">📊 Chart ▾</button>'
       +'<button type="button" class="sg-b sg-fxb" data-a="fn" title="Browse every function">ƒx Functions</button>'
       +'<button type="button" class="sg-b" data-a="csv" title="Open or save a CSV file (Excel, Google Sheets, a bank)">CSV ▾</button>'
       +'<button type="button" class="sg-b sg-del" data-a="del" title="Remove this spreadsheet from the note">Remove</button>'
@@ -44365,7 +44491,8 @@ function _sgMount(root,state,editable){
       +'<div class="sg-fill" hidden><span class="sg-fill-dot"></span></div><div class="sg-fillprev" hidden></div></div>'
     +'<div class="sg-keys" hidden></div>'
     +'<div class="sg-tabs" hidden></div>'
-    +'<div class="sg-status"></div>';
+    +'<div class="sg-status"></div>'
+    +'<div class="sg-charts" hidden></div>';
   root.appendChild(ui);
   const q=s=>ui.querySelector(s);
   const grid=q('.sg-g'),gw=q('.sg-gw'),fx=q('.sg-fx'),ced=q('.sg-ced'),nameBox=q('.sg-name'),hint=q('.sg-hint'),keys=q('.sg-keys'),statusEl=q('.sg-status');
@@ -44532,6 +44659,7 @@ function _sgMount(root,state,editable){
     const trs=grid.tBodies[0].rows;
     for(let r=0;r<S.rows;r++)if(trs[r])trs[r].style.display=hiddenRows.has(r)?'none':'';
     paint();
+    drawCharts();
   }
   function paint(){
     const s=normM(SEL);const refs=E?SGE.refsIn(inputEl().value,_sgSheetName(S0,shIdx)):[];
@@ -44998,6 +45126,7 @@ function _sgMount(root,state,editable){
     rekeyMerges(axis,at,n);
     rekeyColorRules(axis,at,n);
     rekeyFilter(axis,at,n);
+    rekeyCharts(axis,at,n);
   }
   function insRow(below){
     if(hiddenRows.size)return toast('Cannot insert rows while a filter is hiding rows — clear the filter first');
@@ -45231,6 +45360,70 @@ function _sgMount(root,state,editable){
       csvPut(rows);});
     i.click();
   }
+  /* ── charts (J07) ── */
+  const chEl=q('.sg-charts');let chW=0;
+  function drawCharts(){
+    const list=S.ch||[];chEl.hidden=!list.length;
+    if(!list.length){chEl.innerHTML='';return;}
+    chW=chEl.clientWidth;const w=(chW||480)-18;
+    chEl.innerHTML=list.map((ch,i)=>'<div class="sg-chart" data-ch="'+i+'">'
+      +(editable?'<button type="button" class="sg-b sg-chm" data-chm="'+i+'" title="Change or remove this chart" aria-label="Chart options">⋯</button>':'')
+      +_sgChartSVG(S,get,ch,editable?w-48:w,true,hiddenRows)+chNote(ch)+'<div class="sg-chv" aria-live="polite"></div></div>').join('');
+  }
+  function chNote(ch){
+    const d=_sgChartData(S,get,ch,hiddenRows),m=[];
+    if(d.cut)m.push('the first '+_SG_CH_MAX+' rows');
+    if(d.more&&ch.type!=='pie')m.push('the first '+_SG_CH_COL.length+' columns of numbers');
+    if(ch.type==='pie'&&d.series.length>1)m.push('the first column of numbers');
+    return m.length?'<div class="sg-chv">Shows '+m.join(' and ')+'.</div>':'';
+  }
+  const chRO=window.ResizeObserver?new ResizeObserver(()=>{if((S.ch||[]).length&&get&&Math.abs(chEl.clientWidth-chW)>2)drawCharts();}):null;
+  if(chRO)chRO.observe(chEl);
+  chEl.addEventListener('click',e=>{
+    const b=e.target.closest('[data-chm]');
+    if(b){_sgCur=self;if(E)commit();const i=+b.dataset.chm,r=b.getBoundingClientRect();
+      return openMenu(r.left-180,r.bottom+4,[..._SG_CH_TYPES.filter(t=>t[0]!==S.ch[i].type).map(t=>['ch:'+i+':'+t[0],'Make it a '+t[1].toLowerCase()+' chart']),'-',['ch:'+i+':title','Name…'],['ch:'+i+':range','Use the selected cells'],['ch:'+i+':del','Remove chart']]);}
+    const m=e.target.closest('[data-v]'),box=e.target.closest('.sg-chart');
+    if(m&&box)box.querySelector('.sg-chv:last-child').textContent=m.getAttribute('data-v');
+  });
+  /* The cells a new chart reads: the selection, or everything filled when only one cell is chosen. */
+  function chartRange(){
+    const s=normM(SEL);
+    if(s.r1!==s.r2||s.c1!==s.c2)return[s.r1,s.c1,s.r2,s.c2];
+    let a=null;for(const k in S.cells){if(rawOf(+k.split(',')[0],+k.split(',')[1])==='')continue;const [r,c]=k.split(',').map(Number);
+      if(!a)a=[r,c,r,c];else a=[Math.min(a[0],r),Math.min(a[1],c),Math.max(a[2],r),Math.max(a[3],c)];}
+    return a;
+  }
+  function chartOk(rng){return !!rng&&_sgChartData(S,get,{rng}).series.length>0;}
+  function addChart(type){
+    const rng=chartRange();
+    if(!chartOk(rng))return toast('Select the cells with your numbers first');
+    if((S.ch||[]).length>=12)return toast('A sheet holds up to 12 charts');
+    snap();S.ch=(S.ch||[]).concat([{rng,type}]);drawCharts();changed();
+    const last=chEl.lastElementChild;if(last)last.scrollIntoView({block:'nearest'});
+  }
+  function chartAct(i,what){
+    const ch=(S.ch||[])[i];if(!ch)return;
+    const set=nu=>{snap();const list=S.ch.slice();if(nu)list[i]=nu;else list.splice(i,1);S.ch=list.length?list:undefined;drawCharts();changed();};
+    if(what==='del'){set(null);return toast('Chart removed. ↶ brings it back');}
+    if(what==='range'){const rng=chartRange();if(!chartOk(rng))return toast('Select the cells with your numbers first');return set(Object.assign({},ch,{rng}));}
+    if(what==='title'){
+      showModal('<div class="mt">Name the chart</div><input class="mi" id="sg-cht" maxlength="80" autocomplete="off" enterkeyhint="done" aria-label="Chart name" value="'+esc(ch.t||'').replace(/"/g,'&quot;')+'"><div class="ma"><button type="button" class="btn bg" id="sg-chx">Cancel</button><button type="button" class="btn bp" id="sg-chok">OK</button></div>');
+      const mb=document.getElementById('mb'),inp=mb.querySelector('#sg-cht'),sheet=S;
+      const save=()=>{closeModal();if(!stillHere()||sheet!==S||S.ch[i]!==ch)return toast('The note changed — name the chart again');
+        const t=inp.value.replace(/\s+/g,' ').trim(),nu=Object.assign({},ch);if(t)nu.t=t;else delete nu.t;set(nu);};
+      mb.querySelector('#sg-chok').addEventListener('click',save);
+      mb.querySelector('#sg-chx').addEventListener('click',()=>closeModal());
+      inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'&&!e.isComposing){e.preventDefault();save();}else if(e.key==='Escape'){e.preventDefault();closeModal();}});
+      setTimeout(()=>{inp.focus();inp.select();},0);return;
+    }
+    set(Object.assign({},ch,{type:what}));
+  }
+  function rekeyCharts(axis,at,n){
+    if(!S.ch)return;
+    const out=[];for(const ch of S.ch){const r=rekeyRange(ch.rng,axis,at,n);if(r)out.push(Object.assign({},ch,{rng:r}));}
+    S.ch=out.length?out:undefined;
+  }
   function csvPut(rows){
     if(E)commit();if(!rows.length)return toast('That file is empty');if(rows.some(r=>r.some(v=>v.includes('\u0000'))))return toast('That is not a CSV file. Save the sheet as CSV first');
     if(hiddenRows.size)return toast('Cannot open a file into the table while a filter is hiding rows: clear the filter first');
@@ -45266,14 +45459,16 @@ function _sgMount(root,state,editable){
     merge:()=>mergeAction(),flt:()=>{if(S.flt)clearFilter();else turnOnFilter();},
     sumDown:()=>autoSum('down'),sumRight:()=>autoSum('right'),sumBoth:()=>autoSum('both'),sumAuto:autoSumSmart,csvOpen,csvSave,
     shRen:renameSheet,shL:()=>moveSheet(-1),shR:()=>moveSheet(1),shDel:deleteSheet};
-  self.act=k=>{(ACT[k]||(()=>{}))();gw.focus({preventScroll:true});};
+  self.act=k=>{const c=/^ch:(\d+):(\w+)$/.exec(k);if(c)return chartAct(+c[1],c[2]);
+    if(k.startsWith('add:'))return addChart(k.slice(4));
+    (ACT[k]||(()=>{}))();gw.focus({preventScroll:true});};
   self.editing=()=>!!E;
   self.commit=commit;
   self.focusGrid=()=>{gw.focus({preventScroll:true});paint();};
   self.insertFn=name=>{if(!editable)return;if(!E)startEdit('=',false);const el=inputEl();if(el.value==='')el.value='=';insertAtCaretSg(name+'(');};
   self.state=()=>S;
   self.undoDepth=()=>U.length;
-  self.destroy=()=>{if(_sgCur===self)_sgCur=null;ui.remove();st.removeAttribute('hidden');delete root._sg;};
+  self.destroy=()=>{if(_sgCur===self)_sgCur=null;if(chRO)chRO.disconnect();ui.remove();st.removeAttribute('hidden');delete root._sg;};
 
   /* ── events ── */
   const tdFrom=e=>{const t=e.target.closest&&e.target.closest('td');return t&&grid.contains(t)?t:null;};
@@ -45394,6 +45589,7 @@ function _sgMount(root,state,editable){
         case'bd':{const r=b.getBoundingClientRect();openMenu(r.left,r.bottom+4,bdItems());break;}
         case'sum':{if(E)commit();const r=b.getBoundingClientRect();openMenu(r.left,r.bottom+4,sumItems());break;}
         case'csv':{const r=b.getBoundingClientRect();openMenu(r.left,r.bottom+4,csvItems());break;}
+        case'chart':{const r=b.getBoundingClientRect();openMenu(r.left,r.bottom+4,_SG_CH_TYPES.map(t=>['add:'+t[0],t[1]+' chart']));break;}
         case'cr':{const p=_sgCrEl();p.hidden=false;p._open();_sgCrPosition(p,b.getBoundingClientRect());break;}
         case'flt':if(S.flt)clearFilter();else turnOnFilter();break;}
     });
