@@ -13671,6 +13671,16 @@ await r.block('192-sheet-refs-j07', async () => {
   for (const row of rows) r.check(row.ok, row.label, row.detail);
   r.check(out.status === 0, 'the sheet-refs-j07.mjs check exits cleanly', `exit ${out.status}`);
 });
+/* 193 — v07.07, J07: charts in a table: tools/sheet-charts-j07.mjs. */
+await r.block('193-sheet-charts-j07', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./sheet-charts-j07.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 27, cwd: new URL('..', import.meta.url).pathname });
+  const txt = (out.stdout || '') + (out.stderr || ''), lines = txt.split('\n'), rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 70, 'the sheet-charts-j07.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, row.label, row.detail);
+  r.check(out.status === 0, 'the sheet-charts-j07.mjs check exits cleanly', `exit ${out.status}`);
+});
 /* ── run everything registered above, or a --only subset ─────────────────
    v04.49: every r.block() call above this line only REGISTERED a block —
    nothing has actually run yet. With no --only, every registered block runs

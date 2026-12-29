@@ -12172,3 +12172,19 @@ Check repairs (J211–J221, J223): 44a and 45a open Details through `detOpen37`;
 
 Not done: the two-row side-pane header at its default width on a computer is left as it is.
 
+
+## v07.07 — J07: charts in a note's table (29 Dec 2026)
+
+Built by the Architect. The next step of J07 after formulas across sheets (charts first, then .xlsx files).
+
+- **📊 Chart ▾** in a table's toolbar: Column, Bar, Line, Pie. It reads the selected cells, or everything filled when one cell is selected. A header row
+  gives the series names and a first column of words, dates or years gives the labels. At most 8 series (a pie takes the first and keeps 8 slices,
+  the rest as "Other"), 200 rows and 12 charts a sheet; a chart that shows less than was selected says so.
+- The ⋯ on a chart: change kind, Name…, Use the selected cells, Remove. Each is one ↶ step. A tap on a bar, point or slice says what it is.
+- **Stored** as `ch:[{rng,type,t?}]` on the sheet, absent without a chart (additive; v07.06 keeps it, checked). It travels with its sheet, and row and
+  column inserts and deletes move it.
+- **Drawn** as inline SVG: live under the grid at the measured width (all three layouts), and as a last row of the snapshot, so print, export and an
+  older build show it. While a filter hides rows the live chart leaves them out; the snapshot keeps every row.
+- Colours are the validated categorical order; text takes the page's ink.
+- Check: block 193, `tools/sheet-charts-j07.mjs` (73 checks at 390, 820 and 1440).
+- **Not done:** .xlsx import and export (next); charts have no axis titles, stacking or a second axis; no chart from another sheet's cells.
