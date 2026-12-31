@@ -12203,3 +12203,16 @@ Built by the Architect. The table's **CSV ▾** button is now **File ▾**: Open
   and password-protected files (the message says to save as .xlsx). Not tried in Microsoft Excel itself: checked against openpyxl and LibreOffice.
 - Check: block 194, `tools/sheet-xlsx-j07.mjs` (72 checks at 390, 820 and 1440).
 
+
+## v07.09 — J07: the small table gaps (1 Jan 2027)
+
+Built by the Architect.
+
+- **A formula can point at another sheet by tapping.** While a formula is being typed (after `=`, `(`, `,` or an operator), tapping a sheet tab shows that
+  sheet and keeps the edit open; a tap or drag there puts `Sheet2!A1` in. The edit moves to the formula bar; Enter, Tab or Esc return to the sheet it was
+  started on. When the formula is not waiting for a cell, a tab still saves and switches, as before.
+- **`CHOOSE` takes a list of positions** (`CHOOSE({1,2},B1:B3,A1:A3)`), so VLOOKUP can look to the left. It gave `#REF!` before.
+
+Check: block 195, `tools/sheet-gaps-j07.mjs` (390, 820, 1440).
+
+**Not done:** no tapping into a sheet of a different table; not seen on the owner's devices.
