@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="07.07">
+<meta name="app-version" content="07.08">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4621,7 +4621,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.07</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.08</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -32701,6 +32701,9 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'07.08', d:'1 Jan 2027', t:[
+    'Tables in a note now open and save Excel files (.xlsx), with their sheets and formulas: the File button on the table\'s toolbar.',
+    'Opening a file never writes over your table: its sheets are added after yours. Charts and pictures inside an Excel file are not brought in.']},
   {v:'07.07', d:'29 Dec 2026', t:[
     'Tables in a note now draw charts: column, bar, line and pie. Select your numbers, then 📊 Chart in the table\'s toolbar. The ⋯ on a chart changes its kind, names it or removes it.']},
   {v:'07.06', d:'28 Dec 2026', t:[
@@ -43921,6 +43924,261 @@ function _csvRaw(v){v=String(v).replace(/\s*[\r\n]+\s*/g,' ');const t=v.trim();i
 function _csvText(rows){return rows.map(r=>r.map(v=>/[",;\t\r\n]|^\s|\s$/.test(v)?'"'+v.replace(/"/g,'""')+'"':v).join(',')).join('\r\n')+'\r\n';}
 async function _csvRead(f){const b=new Uint8Array(await f.arrayBuffer());if(b[0]===0xFF&&b[1]===0xFE)return new TextDecoder('utf-16le').decode(b);if(b[0]===0xFE&&b[1]===0xFF)return new TextDecoder('utf-16be').decode(b);
   try{return new TextDecoder('utf-8',{fatal:true}).decode(b);}catch(e){return new TextDecoder('windows-1252').decode(b);}}   /* an older Excel saves CSV in the Windows alphabet */
+/* v07.08 · J07 — Excel files (.xlsx), read and written here: a .xlsx is a zip of XML files, and the browser can already unpack, pack and read XML,
+   so nothing is loaded from outside. Only what a table in a note can show is kept: values, formulas, the five number formats, bold, italic,
+   alignment, fill, borders, column widths, merged cells, a frozen top row and the sheets. Charts and pictures in a file are not brought in. */
+const _XL_CELLS=30000,_XL_PART=40e6;
+async function _xlPipe(bytes,stream,max){
+  const rd=new Blob([bytes]).stream().pipeThrough(stream).getReader(),got=[];let n=0;
+  for(;;){const x=await rd.read();if(x.done)break;n+=x.value.length;if(n>max){rd.cancel();throw new Error('big');}got.push(x.value);}
+  const out=new Uint8Array(n);let o=0;for(const g of got){out.set(g,o);o+=g.length;}return out;
+}
+/* The zip's table of contents → name → a function that unpacks that one part. */
+function _xlUnzip(b){
+  const v=new DataView(b.buffer,b.byteOffset,b.byteLength);let e=-1;
+  for(let i=b.length-22;i>=0&&i>b.length-22-65536;i--)if(v.getUint32(i,true)===0x06054b50){e=i;break;}
+  if(e<0)throw new Error('zip');
+  const n=v.getUint16(e+10,true);let p=v.getUint32(e+16,true);const out=new Map(),td=new TextDecoder();
+  for(let i=0;i<n;i++){
+    if(v.getUint32(p,true)!==0x02014b50)throw new Error('zip');
+    const method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),skip=v.getUint16(p+30,true)+v.getUint16(p+32,true),at=v.getUint32(p+42,true);
+    const name=td.decode(b.subarray(p+46,p+46+nl));p+=46+nl+skip;
+    out.set(name,async()=>{const from=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true),raw=b.subarray(from,from+size);
+      if(method===0)return raw;if(method!==8)throw new Error('zip');return _xlPipe(raw,new DecompressionStream('deflate-raw'),_XL_PART);});
+  }
+  return out;
+}
+const _xlAll=(n,tag)=>Array.from(n.getElementsByTagNameNS('*',tag));
+const _xlKid=(n,tag)=>{for(const k of (n?n.children:[]))if(k.localName===tag)return k;return null;};
+/* A string item: plain <t>, or runs <r><t>; phonetic guides (rPh) are not part of the words. */
+const _xlStr=si=>{let s='';for(const k of si.children){if(k.localName==='t')s+=k.textContent;else if(k.localName==='r'){const t=_xlKid(k,'t');if(t)s+=t.textContent;}}return s;};
+function _xlColour(el,theme){
+  if(!el)return'';let hex=el.getAttribute('rgb');
+  if(hex)hex=hex.slice(-6);
+  else if(el.hasAttribute('theme'))hex=theme[+el.getAttribute('theme')];
+  else hex={2:'FF0000',3:'00FF00',4:'0000FF',5:'FFFF00',6:'FF00FF',7:'00FFFF',9:'FFFFFF',10:'FF0000',11:'00FF00',13:'FFFF00',22:'C0C0C0',26:'FFFFCC',27:'CCFFFF',31:'CCCCFF',42:'CCFFCC',43:'FFFF99',44:'99CCFF',45:'FF99CC',47:'FFCC99'}[el.getAttribute('indexed')];
+  if(!/^[0-9a-f]{6}$/i.test(hex||''))return'';
+  let c=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16));const tint=parseFloat(el.getAttribute('tint'))||0;
+  c=c.map(x=>tint>0?x+(255-x)*tint:x*(1+tint));
+  /* The table writes in dark ink: a dark fill is lightened until that ink can be read on it. */
+  const lum=()=>{const l=c.map(x=>{x/=255;return x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4);});return 0.2126*l[0]+0.7152*l[1]+0.0722*l[2];};
+  while(lum()<0.45)c=c.map(x=>x+(255-x)*0.15+1);
+  const out='#'+c.map(x=>Math.min(255,Math.round(x)).toString(16).padStart(2,'0')).join('').toUpperCase();
+  return out==='#FFFFFF'?'':out;
+}
+/* Excel's number format → the table's: number, int, currency, percent, date; 'time' and 'datetime' are kept as words. */
+function _xlKind(id,code){
+  if(code===undefined){
+    if(id===2||id===4||id===39||id===40)return'number';if(id===3||id===37||id===38)return'int';if(id>=5&&id<=8||id===42||id===44)return'currency';
+    if(id===9||id===10)return'percent';if(id>=14&&id<=17)return'date';if(id===22)return'datetime';if(id>=18&&id<=21||id>=45&&id<=47)return'time';return'';}
+  const c=String(code).split(';')[0];
+  if(/\$/.test(c.replace(/\[\$-[^\]]*\]/g,'').replace(/\[\$([^\-\]]*)[^\]]*\]/g,'$1')))return'currency';
+  const bare=c.replace(/"[^"]*"|\\.|\[(?!h|m\]|s\])[^\]]*\]/gi,'');
+  if(/[yd]/i.test(bare))return/[hs]/i.test(bare)?'datetime':'date';
+  if(/[hs]/i.test(bare))return'time';if(/^m{1,4}$/i.test(bare.replace(/[^a-z]/gi,'')))return'date';
+  if(bare.includes('%'))return'percent';
+  if(/#,##0\.0|0\.00/.test(bare))return'number';if(/#,##0(?![.0-9])/.test(bare))return'int';return'';
+}
+function _xlStyles(doc,theme){
+  if(!doc)return[];
+  const codes={};for(const f of _xlAll(doc,'numFmt'))codes[f.getAttribute('numFmtId')]=f.getAttribute('formatCode');
+  const list=tag=>{const p=_xlAll(doc,tag)[0];return p?Array.from(p.children):[];};
+  const on=el=>!!el&&!/^(0|false|none)$/.test(el.getAttribute('val')||'');
+  const fonts=list('fonts').map(f=>({b:on(_xlKid(f,'b')),i:on(_xlKid(f,'i'))}));
+  const fills=list('fills').map(f=>{const p=_xlKid(f,'patternFill');return p&&p.getAttribute('patternType')==='solid'?_xlColour(_xlKid(p,'fgColor'),theme):'';});
+  const borders=list('borders').map(x=>['top','bottom','left','right'].map(s=>{const k=_xlKid(x,s)||_xlKid(x,s==='left'?'start':s==='right'?'end':s);return k&&k.getAttribute('style')&&k.getAttribute('style')!=='none'?s[0]:'';}).join(''));
+  return list('cellXfs').map(x=>{
+    const id=+x.getAttribute('numFmtId')||0,o={kind:_xlKind(id,codes[id])},f=fonts[+x.getAttribute('fontId')||0]||{},a=_xlKid(x,'alignment'),h=a&&a.getAttribute('horizontal');
+    if(f.b)o.b=1;if(f.i)o.i=1;const bg=fills[+x.getAttribute('fillId')||0];if(bg)o.bg=bg;const bd=borders[+x.getAttribute('borderId')||0];if(bd)o.bd=bd;
+    if(h==='left')o.al='l';else if(h==='center'||h==='centerContinuous')o.al='c';else if(h==='right')o.al='r';
+    return o;});
+}
+/* Text as a cell holds it: kept word for word, with the ' mark where the table would otherwise read it as something else. */
+function _xlText(s){s=String(s).replace(/\s*[\r\n]+\s*/g,' ');return s===''?'':s[0]==="'"||s[0]==='='||SGE.literal(s)!==s?"'"+s:s;}
+function _xlNumber(n,kind,d1904){
+  if(kind==='date'||kind==='datetime'||kind==='time'){
+    const two=x=>String(x).padStart(2,'0');let day=Math.floor(n),min=Math.round((n-day)*1440);if(min>=1440){min-=1440;day++;}
+    const clock=Math.floor(min/60)+':'+two(min%60);
+    if(kind==='time'&&n>=0&&n<1)return{raw:clock};
+    const s=day+(d1904?1462:0),d=new Date(Date.UTC(1899,11,30)+s*864e5),y=d.getUTCFullYear();
+    if(kind!=='time'&&s>60&&y<=9999){const date=d.getUTCDate()+'/'+(d.getUTCMonth()+1)+'/'+y;return min?{raw:date+' '+clock}:{raw:date,fmt:'date'};}
+  }
+  return{raw:String(n),fmt:kind==='number'||kind==='int'||kind==='currency'||kind==='percent'?kind:undefined};
+}
+function _xlFormulaIn(f){
+  return String(f).split(/("(?:[^"]|"")*"|'(?:[^']|'')*')/).map((t,i)=>i%2?t:t.replace(/_xlfn\.ANCHORARRAY\((\$?[A-Z]+\$?\d+)\)/gi,'$1#').replace(/_xlfn\.|_xlws\.|_xlpm\./gi,'').replace(/[A-Za-z_][A-Za-z0-9_.]*(?=\()/g,n=>n.toUpperCase())).join('');
+}
+async function _xlsxRead(bytes){
+  const zip=_xlUnzip(bytes),td=new TextDecoder();
+  const xml=async name=>{const f=zip.get(name);if(!f)return null;const d=new DOMParser().parseFromString(td.decode(await f()),'application/xml');if(d.getElementsByTagName('parsererror').length)throw new Error('xml');return d;};
+  const wb=await xml('xl/workbook.xml'),rels=await xml('xl/_rels/workbook.xml.rels');
+  if(!wb||!rels)throw new Error('not-xlsx');
+  const path={};for(const r of _xlAll(rels,'Relationship')){const t=r.getAttribute('Target');path[r.getAttribute('Id')]=t[0]==='/'?t.slice(1):'xl/'+t;}
+  const theme=[];const th=await xml('xl/theme/theme1.xml');
+  if(th){const cs=_xlAll(th,'clrScheme')[0];if(cs){const k=Array.from(cs.children).map(c=>{const x=c.firstElementChild;return x?x.getAttribute('lastClr')||x.getAttribute('val'):'';});for(let i=0;i<k.length;i++)theme[i]=k[i<4?i^1:i];}}
+  const sst=await xml('xl/sharedStrings.xml'),strings=sst?_xlAll(sst,'si').map(_xlStr):[];
+  const styles=_xlStyles(await xml('xl/styles.xml'),theme);
+  const pr=_xlAll(wb,'workbookPr')[0],d1904=!!pr&&/^(1|true)$/.test(pr.getAttribute('date1904')||'');
+  const note={rows:0,cols:0,sheets:0,full:0,values:0,drawings:0};
+  if(Array.from(zip.keys()).some(k=>/^xl\/(charts|media)\//.test(k)))note.drawings=1;
+  const out=[],cached=[];let total=0;
+  let list=_xlAll(wb,'sheet').filter(s=>zip.has(path[s.getAttribute('r:id')||s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')]));
+  if(list.length>_SG_MAX_SHEETS){note.sheets=list.length-_SG_MAX_SHEETS;list=list.slice(0,_SG_MAX_SHEETS);}
+  for(const s of list){
+    const doc=await xml(path[s.getAttribute('r:id')||s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')]);
+    if(!_xlAll(doc,'sheetData').length)continue;   /* a chart sheet */
+    const cells={},st={name:s.getAttribute('name')||'',rows:12,cols:6,cells,colW:{}},vals={},shared={},spill=[];let maxR=-1,maxC=-1,rn=-1,cutR=0,cutC=0;
+    for(const row of _xlAll(doc,'row')){
+      rn=row.hasAttribute('r')?+row.getAttribute('r')-1:rn+1;let cn=-1;
+      for(const c of row.children){
+        if(c.localName!=='c')continue;
+        const ref=c.getAttribute('r'),a=ref?SGE.parseRef(ref):null,r=a?a.r:rn;cn=a?a.c:cn+1;const col=cn;
+        const x=styles[+c.getAttribute('s')||0]||{},t=c.getAttribute('t')||'n',ve=_xlKid(c,'v'),fe=_xlKid(c,'f');
+        const v=ve?ve.textContent:null;let val=null,o={};
+        if(t==='s')val=v===null?null:strings[+v];else if(t==='inlineStr'){const is=_xlKid(c,'is');val=is?_xlStr(is):null;}
+        else if(t==='str'||t==='d')val=v;else if(t==='b')val=v===null?null:v==='1';else if(t==='e')val=v===null?null:{err:v};else val=v===null||v===''?null:+v;
+        if(typeof val==='number'){o=_xlNumber(val,x.kind,d1904);if(!o.fmt)delete o.fmt;}
+        else if(typeof val==='string'){const raw=t==='d'?val.slice(0,10):_xlText(val);if(raw)o={raw};if(t==='d'&&raw)o.fmt='date';}
+        else if(typeof val==='boolean')o={raw:val?'TRUE':'FALSE'};else if(val)o={raw:'='+val.err};
+        const vraw=o.raw;
+        let f=null;
+        if(fe){
+          const si=fe.getAttribute('si'),txt=fe.textContent;
+          if(txt){f='='+_xlFormulaIn(txt);if(fe.getAttribute('t')==='shared'&&si!==null)shared[si]={f,r,c:col};}
+          else if(si!==null&&shared[si])f=SGE.shiftF(shared[si].f,r-shared[si].r,col-shared[si].c);
+          if(f){const rg=fe.getAttribute('t')==='array'&&fe.getAttribute('ref');if(rg&&rg.includes(':')){const e=rg.split(':').map(SGE.parseRef);spill.push({r,c:col,r2:e[1].r,c2:e[1].c});}}
+        }
+        const look={};for(const k of ['b','i','al','bg','bd'])if(x[k])look[k]=x[k];
+        if(!f&&o.raw===undefined&&!look.bg&&!look.bd)continue;
+        if(r>=_SG_MAX_ROWS){if(f||o.raw!==undefined)cutR=1;continue;}if(col>=_SG_MAX_COLS){if(f||o.raw!==undefined)cutC=1;continue;}
+        if(total>=_XL_CELLS){note.full=1;continue;}total++;
+        const cell=Object.assign({},o,look);if(f){cell.raw=f;if(o.fmt)cell.fmt=o.fmt;vals[r+','+col]={raw:vraw,val};}
+        if(cell.raw===undefined)cell.raw='';
+        cells[r+','+col]=cell;if(r>maxR)maxR=r;if(col>maxC)maxC=col;
+      }
+    }
+    const mg=[];for(const m of _xlAll(doc,'mergeCell')){const e=(m.getAttribute('ref')||'').split(':').map(SGE.parseRef);if(e.length===2&&e[0]&&e[1]&&e[1].r<_SG_MAX_ROWS&&e[1].c<_SG_MAX_COLS&&mg.length<2000){mg.push([e[0].r,e[0].c,e[1].r,e[1].c]);maxR=Math.max(maxR,e[1].r);maxC=Math.max(maxC,e[1].c);}}
+    if(mg.length)st.mg=mg;
+    for(const col of _xlAll(doc,'col')){if(!col.getAttribute('customWidth'))continue;const px=Math.max(40,Math.min(400,Math.round((+col.getAttribute('width')||0)*7+5)));
+      for(let c=+col.getAttribute('min')-1;c<+col.getAttribute('max')&&c<Math.max(maxC+1,6);c++)st.colW[c]=px;}
+    const pane=_xlAll(doc,'pane')[0];if(pane&&/frozen/.test(pane.getAttribute('state')||'')&&+pane.getAttribute('ySplit')>=1)st.frz=1;
+    st.rows=Math.max(12,maxR+1);st.cols=Math.max(6,maxC+1);
+    note.rows+=cutR;note.cols+=cutC;out.push(st);cached.push({vals,spill,cut:cutR||cutC});
+  }
+  if(!out.length)throw new Error('empty');
+  /* A formula that fills the cells beside it: the file also holds those results, which would stand in its way. */
+  const taken=out.map((st,i)=>{const gone={};for(const s of cached[i].spill)for(let r=s.r;r<=Math.min(s.r2,_SG_MAX_ROWS-1);r++)for(let c=s.c;c<=Math.min(s.c2,_SG_MAX_COLS-1);c++){const k=r+','+c,o=st.cells[k];if((r!==s.r||c!==s.c)&&o&&String(o.raw)[0]!=='='){gone[k]={anchor:s.r+','+s.c,raw:o.raw};o.raw='';}}return gone;});
+  /* A formula this table cannot work out (an unknown function, a name, another file) keeps the answer the file holds instead of an error. */
+  const full=cached.some(x=>x.cut)||note.full||note.sheets;
+  for(let pass=0;pass<3;pass++){
+    const gets=SGE.evaluateAll(out.map(st=>({name:st.name,st})));let changed=0;
+    out.forEach((st,i)=>{for(const k in cached[i].vals){
+      const o=st.cells[k],w=cached[i].vals[k];if(!o||String(o.raw)[0]!=='=')continue;
+      const [r,c]=k.split(',').map(Number),got=gets[i](r,c),bad=SGE.isErr(got)&&!SGE.isErr(w.val);
+      if(w.val===null&&!bad)continue;
+      if(!bad&&!(full&&SGE.display(got)!==SGE.display(w.val)))continue;
+      o.raw=w.raw===undefined?'':w.raw;note.values++;changed=1;
+      for(const g in taken[i])if(taken[i][g].anchor===k){st.cells[g].raw=taken[i][g].raw;delete taken[i][g];}
+    }});
+    if(!changed)break;
+  }
+  for(const st of out)for(const k in st.cells)if(!_sgCellHasContent(st.cells[k]))delete st.cells[k];
+  return{sheets:out,note};
+}
+/* ── writing ── */
+const _xlEsc=s=>String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+/* Functions newer than Excel 2007 carry a prefix inside the file, or Excel shows #NAME?. */
+const _XL_NEW=/^(XLOOKUP|XMATCH|SORTBY|UNIQUE|SEQUENCE|RANDARRAY|TEXTBEFORE|TEXTAFTER|TEXTSPLIT|VSTACK|HSTACK|TOROW|TOCOL|WRAPROWS|WRAPCOLS|TAKE|DROP|CHOOSEROWS|CHOOSECOLS|EXPAND|IFS|SWITCH|MAXIFS|MINIFS|CONCAT|TEXTJOIN|IFNA|DAYS|ISOWEEKNUM|NUMBERVALUE|UNICHAR|UNICODE|XOR|BITAND|BITOR|BITXOR|BITLSHIFT|BITRSHIFT|ARRAYTOTEXT|VALUETOTEXT|FORMULATEXT|SHEET|SHEETS|AGGREGATE|GAUSS|PHI|RRI|PDURATION|ACOT|ACOTH|COT|COTH|CSC|CSCH|SEC|SECH|ARABIC|BASE|DECIMAL|COMBINA|PERMUTATIONA|ISFORMULA|IMCOSH|IMCOT|IMCSC|IMCSCH|IMSEC|IMSECH|IMSINH|IMTAN|MUNIT|ENCODEURL)$/;
+function _xlFormulaOut(raw){
+  return String(raw).slice(1).split(/("(?:[^"]|"")*"|'(?:[^']|'')*')/).map((t,i)=>i%2?t:t
+    .replace(/([A-Za-z_][A-Za-z0-9_.]*)\(/g,(m,n)=>{const u=n.toUpperCase();return(u==='FILTER'||u==='SORT'?'_xlfn._xlws.':_XL_NEW.test(u)||u.includes('.')&&u!=='ERROR.TYPE'?'_xlfn.':'')+u+'(';})
+    .replace(/(\$?\b[A-Za-z]{1,3}\$?\d+)#/g,'_xlfn.ANCHORARRAY($1)')).join('');
+}
+const _XL_CRC=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[i]=c>>>0;}return t;})();
+async function _xlZip(files){
+  const te=new TextEncoder(),parts=[],dir=[];let at=0,dl=0;
+  for(const [name,text] of files){
+    const data=te.encode(text),nm=te.encode(name);let crc=0xFFFFFFFF;for(let i=0;i<data.length;i++)crc=_XL_CRC[(crc^data[i])&255]^(crc>>>8);crc=(crc^0xFFFFFFFF)>>>0;
+    let body=data,method=0;if(typeof CompressionStream!=='undefined'){try{body=await _xlPipe(data,new CompressionStream('deflate-raw'),_XL_PART*2);method=8;}catch(e){body=data;}}
+    const head=(len,sig)=>{const b=new Uint8Array(len),v=new DataView(b.buffer);v.setUint32(0,sig,true);return[b,v];};
+    const [l,lv]=head(30,0x04034b50),[c,cv]=head(46,0x02014b50);
+    for(const [v,o] of [[lv,4],[cv,6]]){v.setUint16(o,20,true);v.setUint16(o+2,0x800,true);v.setUint16(o+4,method,true);v.setUint16(o+8,0x21,true);v.setUint32(o+10,crc,true);v.setUint32(o+14,body.length,true);v.setUint32(o+18,data.length,true);v.setUint16(o+22,nm.length,true);}
+    cv.setUint16(4,20,true);cv.setUint32(42,at,true);
+    parts.push(l,nm,body);dir.push(c,nm);at+=30+nm.length+body.length;dl+=46+nm.length;
+  }
+  const end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,dl,true);ev.setUint32(16,at,true);
+  return new Blob([...parts,...dir,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+async function _xlsxWrite(book){
+  const gets=SGE.evaluateAll(book),note={values:0,charts:0};
+  const FMT={number:4,int:3,currency:164,percent:165,date:166,time:20,datetime:167};
+  const fonts=['<font><sz val="11"/><name val="Calibri"/></font>'],fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'],borders=['<border><left/><right/><top/><bottom/><diagonal/></border>'],xfs=['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+  const idx=(list,x)=>{let i=list.indexOf(x);if(i<0){i=list.length;list.push(x);}return i;};
+  const argb=h=>{const m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(h||'');return m?'FF'+(m[1].length===3?m[1].replace(/./g,'$&$&'):m[1]).toUpperCase():'';};
+  const style=(o,kind,fill,ink)=>{
+    const fg=argb(fill),ic=argb(ink),bd=o.bd||'',al={l:'left',c:'center',r:'right'}[o.al];
+    const font=o.b||o.i||ic?idx(fonts,'<font>'+(o.b?'<b/>':'')+(o.i?'<i/>':'')+'<sz val="11"/>'+(ic?'<color rgb="'+ic+'"/>':'')+'<name val="Calibri"/></font>'):0;
+    const fl=fg?idx(fills,'<fill><patternFill patternType="solid"><fgColor rgb="'+fg+'"/><bgColor indexed="64"/></patternFill></fill>'):0;
+    const br=bd?idx(borders,'<border>'+['l:left','r:right','t:top','b:bottom'].map(s=>{const [k,n]=s.split(':');return bd.includes(k)?'<'+n+' style="thin"/>':'<'+n+'/>';}).join('')+'<diagonal/></border>'):0;
+    const nf=FMT[kind]||0;if(!font&&!fl&&!br&&!nf&&!al)return 0;
+    return idx(xfs,'<xf numFmtId="'+nf+'" fontId="'+font+'" fillId="'+fl+'" borderId="'+br+'" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"'+(al?' applyAlignment="1"><alignment horizontal="'+al+'"/></xf>':'/>'));
+  };
+  const XH='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',RN='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const ref=(r,c)=>SGE.colName(c)+(r+1);
+  const sheets=book.map((s,i)=>{
+    const st=s.st,get=gets[i];if(st.ch)note.charts+=st.ch.length;
+    let r2=-1,c2=-1;const grow=(r,c)=>{if(r>r2)r2=r;if(c>c2)c2=c;};
+    for(const k in st.cells)if(_sgCellHasContent(st.cells[k]))grow(...k.split(',').map(Number));
+    for(const m of (st.mg||[]))grow(m[2],m[3]);
+    {const e=get.spillEnd();grow(e.r2,e.c2);}
+    for(const rule of (st.cr||[]))grow(Math.min(rule.rng[2],st.rows-1),Math.min(rule.rng[3],st.cols-1));
+    /* the cells a formula fills beside itself */
+    const arr={},covered={};
+    for(const k in st.cells){const raw=st.cells[k].raw;if(!raw||raw[0]!=='=')continue;const [r,c]=k.split(',').map(Number);if(SGE.isErr(get(r,c)))continue;
+      let m;try{m=SGE.evalArray(st,raw.slice(1),book);}catch(e){continue;}
+      const h=m.length,w=h?m[0].length:0;if(h*w>1){arr[k]=ref(r,c)+':'+ref(r+h-1,c+w-1);grow(r+h-1,c+w-1);for(let y=0;y<h;y++)for(let x=0;x<w;x++)covered[(r+y)+','+(c+x)]=1;}}
+    let rows='';
+    for(let r=0;r<=r2;r++){
+      let row='';
+      for(let c=0;c<=c2;c++){
+        const k=r+','+c,o=st.cells[k]||{},raw=o.raw===undefined?'':String(o.raw);let v=get(r,c),kind=o.fmt||'';
+        let f=raw[0]==='='?raw:'';
+        if(f&&/\b(LET|LAMBDA)\s*\(/i.test(f.replace(/"[^"]*"/g,''))){f='';note.values++;}
+        if(!f&&!covered[k]&&raw&&raw[0]!=="'"&&typeof v==='string'){const t=/^(\d{1,2}):([0-5]\d)$/.exec(raw.trim()),d=/^(\d{1,2}\/\d{1,2}\/\d{4}) +(\d{1,2}):([0-5]\d)$/.exec(raw.trim());
+          if(t&&+t[1]<24){v=(+t[1]*60+ +t[2])/1440;kind='time';}else if(d&&typeof SGE.literal(d[1])==='number'){v=SGE.literal(d[1])+(+d[2]*60+ +d[3])/1440;kind='datetime';}}
+        const cr=_sgCrFor(st,r,c,v),sid=style(o,kind,cr&&cr.fill?cr.fill:o.bg,cr&&cr.ink);
+        let type='',body='';
+        if(v===null||v===undefined||v===''&&!f){}
+        else if(typeof v==='number'&&isFinite(v))body='<v>'+v+'</v>';
+        else if(typeof v==='boolean'){type='b';body='<v>'+(v?1:0)+'</v>';}
+        else if(SGE.isErr(v)||typeof v==='number'){type='e';body='<v>'+_xlEsc(SGE.isErr(v)?v.err:'#NUM!')+'</v>';}
+        else if(f){type='str';body='<v>'+_xlEsc(v)+'</v>';}
+        else{type='inlineStr';body='<is><t xml:space="preserve">'+_xlEsc(v)+'</t></is>';}
+        if(f)body=(arr[k]?'<f t="array" ref="'+arr[k]+'">':'<f>')+_xlEsc(_xlFormulaOut(f))+'</f>'+body;
+        if(body||sid)row+='<c r="'+ref(r,c)+'"'+(sid?' s="'+sid+'"':'')+(type?' t="'+type+'"':'')+'>'+body+'</c>';
+      }
+      if(row)rows+='<row r="'+(r+1)+'">'+row+'</row>';
+    }
+    const cw=Object.keys(st.colW||{}).map(Number).filter(c=>st.colW[c]).sort((a,b)=>a-b);
+    let cols='';for(let c=0;c<=Math.max(c2,cw.length?cw[cw.length-1]:-1);c++)cols+='<col min="'+(c+1)+'" max="'+(c+1)+'" width="'+(((((st.colW||{})[c])||96)-5)/7).toFixed(2)+'" customWidth="1"/>';
+    return XH+'<worksheet xmlns="'+NS+'"><sheetViews><sheetView workbookViewId="0">'+(st.frz?'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>':'')+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>'
+      +(cols?'<cols>'+cols+'</cols>':'')+'<sheetData>'+rows+'</sheetData>'+((st.mg||[]).length?'<mergeCells count="'+st.mg.length+'">'+st.mg.map(m=>'<mergeCell ref="'+ref(m[0],m[1])+':'+ref(m[2],m[3])+'"/>').join('')+'</mergeCells>':'')+'</worksheet>';
+  });
+  const styles=XH+'<styleSheet xmlns="'+NS+'"><numFmts count="4"><numFmt numFmtId="164" formatCode="\\$#,##0.00"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy"/><numFmt numFmtId="167" formatCode="d/mm/yyyy h:mm"/></numFmts>'
+    +'<fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts><fills count="'+fills.length+'">'+fills.join('')+'</fills><borders count="'+borders.length+'">'+borders.join('')+'</borders>'
+    +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  const rel=(id,type,target)=>'<Relationship Id="'+id+'" Type="'+RN+'/'+type+'" Target="'+target+'"/>';
+  const rels=x=>XH+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+x+'</Relationships>';
+  const ct='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const files=[
+    ['[Content_Types].xml',XH+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+ct+'sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="'+ct+'styles+xml"/>'+sheets.map((x,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="'+ct+'worksheet+xml"/>').join('')+'</Types>'],
+    ['_rels/.rels',rels(rel('rId1','officeDocument','xl/workbook.xml'))],
+    ['xl/workbook.xml',XH+'<workbook xmlns="'+NS+'" xmlns:r="'+RN+'"><bookViews><workbookView/></bookViews><sheets>'+book.map((s,i)=>'<sheet name="'+_xlEsc(s.name.slice(0,31))+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets><calcPr fullCalcOnLoad="1"/></workbook>'],
+    ['xl/_rels/workbook.xml.rels',rels(sheets.map((x,i)=>rel('rId'+(i+1),'worksheet','worksheets/sheet'+(i+1)+'.xml')).join('')+rel('rId'+(sheets.length+1),'styles','styles.xml'))],
+    ['xl/styles.xml',styles],
+    ...sheets.map((x,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',x])];
+  return{blob:await _xlZip(files),note};
+}
 function _sgNew(){return{v:1,rows:12,cols:6,cells:{},colW:{}};}
 function _sgParse(el){try{const d=JSON.parse(el.getAttribute('data-sg')||'');if(d&&d.cells&&d.rows&&d.cols)return d;}catch(e){}return null;}
 /* Whether a cell object is worth keeping — true if ANY of its properties
@@ -44482,7 +44740,7 @@ function _sgMount(root,state,editable){
       +'<button type="button" class="sg-b" data-a="flt" title="Show only chosen rows">Filter</button><span class="sg-sep"></span>'
       +'<button type="button" class="sg-b" data-a="chart" title="Draw a chart from the selected cells">📊 Chart ▾</button>'
       +'<button type="button" class="sg-b sg-fxb" data-a="fn" title="Browse every function">ƒx Functions</button>'
-      +'<button type="button" class="sg-b" data-a="csv" title="Open or save a CSV file (Excel, Google Sheets, a bank)">CSV ▾</button>'
+      +'<button type="button" class="sg-b" data-a="csv" title="Open or save an Excel or CSV file">File ▾</button>'
       +'<button type="button" class="sg-b sg-del" data-a="del" title="Remove this spreadsheet from the note">Remove</button>'
       +'</div>':'')
     +'<div class="sg-fxbar"><div class="sg-name">A1</div><div class="sg-fxi">ƒx</div><input class="sg-fx" autocomplete="off" spellcheck="false" aria-label="Formula bar"'+(editable?'':' readonly')+'></div>'
@@ -45350,11 +45608,46 @@ function _sgMount(root,state,editable){
     const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
     toast('Saved '+(r2+1)+' row'+(r2?'s':'')+' as '+name);
   }
+  /* v07.08 — Excel files. Opening one never writes over anything: an empty table becomes the file, otherwise its sheets are added after those here. */
+  const fileName=ext=>{const fw=root.closest('.float-win'),aid=fw?fw.id.slice(3):ST.article,art=DB.articles.find(x=>x.id===aid);
+    return(String(art&&art.title||'').replace(/[\\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'Siyagah table')+ext;};
+  const download=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};
+  async function xlsxSave(){
+    if(E)commit();
+    let out;try{out=await _xlsxWrite(_sgBook(S0));}catch(e){return toast('The Excel file could not be made');}
+    const name=fileName('.xlsx'),n=out.note,m=[];download(out.blob,name);
+    if(n.charts)m.push('charts are not included');if(n.values)m.push(n.values+' LET or LAMBDA formula'+(n.values>1?'s':'')+' saved as the answer');
+    toast('Saved as '+name+(m.length?': '+m.join(', '):''));
+  }
+  async function xlsxOpen(f){
+    let got;try{got=await _xlsxRead(new Uint8Array(await f.arrayBuffer()));}
+    catch(e){return toast(typeof DecompressionStream==='undefined'?'This browser cannot open Excel files. Update it, or save the sheet as CSV':e&&e.message==='big'?'That file is too big for a table in a note':e&&e.message==='empty'?'That file has no sheet with cells':'That file could not be read. If it has a password, or is an old .xls, save it again as .xlsx');}
+    if(root._sg!==self)return toast('The table was closed before the file was read. Nothing was changed');
+    if(E)commit();
+    const here=takeSheets(),empty=here.every(x=>!x.ch&&!Object.keys(x.cells).some(k=>_sgCellHasContent(x.cells[k])));
+    const keep=empty?[]:here,room=_SG_MAX_SHEETS-keep.length,add=got.sheets.slice(0,room);
+    if(!add.length)return toast('This table already holds '+_SG_MAX_SHEETS+' sheets');
+    const used=new Set(keep.map(x=>x.name.toLowerCase())),orig=new Set(add.map(x=>x.name.toLowerCase()));
+    add.forEach((sh,i)=>{
+      const old=sh.name,base=old.replace(/[\[\]:*?\/\\!'"]/g,'').replace(/\s+/g,' ').trim().slice(0,36)||'Sheet'+(keep.length+i+1);
+      let nu=base,k=2;while(used.has(nu.toLowerCase())||nu!==old&&orig.has(nu.toLowerCase()))nu=base+' ('+k++ +')';
+      used.add(nu.toLowerCase());
+      if(old&&nu!==old)for(const x of add)for(const c in x.cells){const o=x.cells[c];if(o.raw)o.raw=SGE.sheetRefs(o.raw,old,nu);}
+      sh.name=nu;
+    });
+    snap();putSheets(keep.concat(add));showSheet(keep.length);changed();
+    const n=got.note,cut=[],left=n.sheets+got.sheets.length-add.length;
+    if(n.rows)cut.push('rows after '+_SG_MAX_ROWS);if(n.cols)cut.push('columns after '+_SG_MAX_COLS);if(left)cut.push(left+' sheet'+(left>1?'s':''));if(n.full)cut.push('cells after '+_XL_CELLS);
+    if(n.drawings)cut.push('charts and pictures');
+    toast((empty?'Opened '+add.length+' sheet'+(add.length>1?'s':''):'Added '+add.length+' sheet'+(add.length>1?'s':'')+' after yours')
+      +(cut.length?'. Not brought in: '+cut.join(', '):'')+(n.values?'. '+n.values+' formula'+(n.values>1?'s':'')+' kept as the answer':''));
+  }
   function csvOpen(){
-    if(hiddenRows.size)return toast('Cannot open a file into the table while a filter is hiding rows: clear the filter first');
-    const i=document.createElement('input');i.type='file';i.accept='.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain';i.style.display='none';i.className='sg-csvin';document.body.appendChild(i);
+    const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xlsm,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/tab-separated-values,text/plain';i.style.display='none';i.className='sg-csvin';document.body.appendChild(i);
     i.addEventListener('cancel',()=>i.remove());
     i.addEventListener('change',async()=>{const f=i.files&&i.files[0];i.remove();if(!f)return;if(f.size>20e6)return toast('That file is too big for a table in a note');
+      const sig=new Uint8Array(await f.slice(0,4).arrayBuffer());
+      if(sig[0]===0x50&&sig[1]===0x4B||sig[0]===0xD0&&sig[1]===0xCF)return xlsxOpen(f);
       let rows;try{rows=_csvParse(await _csvRead(f));}catch(e){return toast('That file could not be read');}
       if(root._sg!==self)return toast('The table was closed before the file was read. Nothing was changed');
       csvPut(rows);});
@@ -45448,8 +45741,8 @@ function _sgMount(root,state,editable){
     m.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
   }
   const rcItems=()=>[['insRowA','Insert row above'],['insRowB','Insert row below'],['delRow','Delete row'],'-',['insColL','Insert column left'],['insColR','Insert column right'],['delCol','Delete column']];
-  const cellItems=()=>editable?[['cut','Cut','Ctrl+X'],['copy','Copy','Ctrl+C'],['pasteH','Paste','Ctrl+V'],'-',...rcItems(),'-',['sortA','Sort A→Z'],['sortZ','Sort Z→A'],['clear','Clear contents','Del'],['sumAuto','Σ AutoSum','Alt+='],'-',['merge',mergeBtnLabel()],['flt',S.flt?'Clear filter':'Filter']]:[['copy','Copy','Ctrl+C'],['csvSave','⬇ Save as CSV']];
-  const csvItems=()=>[['csvOpen','⬆ Open a CSV file'],['csvSave','⬇ Save as CSV']];
+  const cellItems=()=>editable?[['cut','Cut','Ctrl+X'],['copy','Copy','Ctrl+C'],['pasteH','Paste','Ctrl+V'],'-',...rcItems(),'-',['sortA','Sort A→Z'],['sortZ','Sort Z→A'],['clear','Clear contents','Del'],['sumAuto','Σ AutoSum','Alt+='],'-',['merge',mergeBtnLabel()],['flt',S.flt?'Clear filter':'Filter']]:[['copy','Copy','Ctrl+C'],['xlsxSave','⬇ Save as Excel'],['csvSave','⬇ Save as CSV']];
+  const csvItems=()=>[['csvOpen','⬆ Open an Excel or CSV file'],['xlsxSave','⬇ Save as Excel'],['csvSave','⬇ Save as CSV (this sheet)']];
   const bdItems=()=>[['bdAll','All borders'],['bdOut','Outside borders'],['bdTop','Top border'],['bdBot','Bottom border'],['bdLeft','Left border'],['bdRight','Right border'],'-',['bdNone','No borders']];
   const ACT={insRowA:()=>insRow(false),insRowB:()=>insRow(true),delRow,insColL:()=>insCol(false),insColR:()=>insCol(true),delCol,
     cut:()=>doCopy(true),copy:()=>doCopy(false),pasteH:()=>{if(clip)doPaste(null);else toast('Press Ctrl+V to paste from another app');},
@@ -45457,7 +45750,7 @@ function _sgMount(root,state,editable){
     bdAll:()=>applyBorders('all'),bdOut:()=>applyBorders('outside'),bdTop:()=>applyBorders('top'),bdBot:()=>applyBorders('bottom'),
     bdLeft:()=>applyBorders('left'),bdRight:()=>applyBorders('right'),bdNone:()=>applyBorders('none'),
     merge:()=>mergeAction(),flt:()=>{if(S.flt)clearFilter();else turnOnFilter();},
-    sumDown:()=>autoSum('down'),sumRight:()=>autoSum('right'),sumBoth:()=>autoSum('both'),sumAuto:autoSumSmart,csvOpen,csvSave,
+    sumDown:()=>autoSum('down'),sumRight:()=>autoSum('right'),sumBoth:()=>autoSum('both'),sumAuto:autoSumSmart,csvOpen,csvSave,xlsxSave,
     shRen:renameSheet,shL:()=>moveSheet(-1),shR:()=>moveSheet(1),shDel:deleteSheet};
   self.act=k=>{const c=/^ch:(\d+):(\w+)$/.exec(k);if(c)return chartAct(+c[1],c[2]);
     if(k.startsWith('add:'))return addChart(k.slice(4));
