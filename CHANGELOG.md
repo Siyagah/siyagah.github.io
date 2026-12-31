@@ -12189,7 +12189,7 @@ Built by the Architect. The next step of J07 after formulas across sheets (chart
 - Check: block 193, `tools/sheet-charts-j07.mjs` (73 checks at 390, 820 and 1440).
 - **Not done:** .xlsx import and export (next); charts have no axis titles, stacking or a second axis; no chart from another sheet's cells.
 
-## v07.08 — J07: Excel files (.xlsx) in and out of a note's table (31 Dec 2026)
+## v07.08 — J07: Excel files (.xlsx) in and out of a note's table (1 Jan 2027)
 
 Built by the Architect. The table's **CSV ▾** button is now **File ▾**: Open an Excel or CSV file · Save as Excel · Save as CSV (this sheet).
 
