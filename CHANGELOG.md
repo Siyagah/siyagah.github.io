@@ -12188,3 +12188,18 @@ Built by the Architect. The next step of J07 after formulas across sheets (chart
 - Colours are the validated categorical order; text takes the page's ink.
 - Check: block 193, `tools/sheet-charts-j07.mjs` (73 checks at 390, 820 and 1440).
 - **Not done:** .xlsx import and export (next); charts have no axis titles, stacking or a second axis; no chart from another sheet's cells.
+
+## v07.08 — J07: Excel files (.xlsx) in and out of a note's table (31 Dec 2026)
+
+Built by the Architect. The table's **CSV ▾** button is now **File ▾**: Open an Excel or CSV file · Save as Excel · Save as CSV (this sheet).
+
+- **Read and written in the app** (`_xlsxRead`, `_xlsxWrite`): the browser's own unpacking and XML reading; nothing is loaded from outside, nothing at start.
+- **Comes across:** sheets and their names, values, formulas (shared and filling ones too), money / percent / number / date formats, times, bold, italic,
+  alignment, fills (a dark one is lightened so the ink can be read), borders, column widths, merged cells, a frozen top row.
+- **Never writes over:** an empty table becomes the file; otherwise its sheets are added after yours, renamed where a name is taken. ↶ takes them away.
+- **A formula this table cannot work out** (an unknown function, a defined name, another file) keeps the answer the file holds, and the message counts them.
+- **Saving:** colour rules are saved as the colour they show now; newer functions carry Excel's `_xlfn.` mark; LET and LAMBDA cells are saved as their answer.
+- **Not done:** charts and pictures (in either direction), filters, conditional formatting rules and data validation from a file, the old `.xls`
+  and password-protected files (the message says to save as .xlsx). Not tried in Microsoft Excel itself: checked against openpyxl and LibreOffice.
+- Check: block 194, `tools/sheet-xlsx-j07.mjs` (72 checks at 390, 820 and 1440).
+

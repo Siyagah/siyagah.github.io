@@ -3,7 +3,7 @@
 Read this first, every session. It is the standing brief, and it is meant to
 stay short enough to read in full before starting work.
 
-**Current version: v07.07.** Live at `siyagah.github.io`, served from `main`.
+**Current version: v07.08.** Live at `siyagah.github.io`, served from `main`.
 
 > **PERMANENT RULE: Project Control File.** The owner keeps ONE shared Project
 > Control File (PCF) for all projects: https://claude.ai/artifact/PhW1KKX28qrqj9dE7Ha8dZ. Siyagah's section is **SIY**:
@@ -72,16 +72,17 @@ must never accumulate here instead of there.
 
 ### The five most recent rounds
 
+- **v07.08** (31 Dec 2026) — J07 Excel files (built by the Architect): a table opens and saves `.xlsx` with its sheets and formulas, read and written in the app (`_xlsxRead` / `_xlsxWrite`, the browser's own unzip and XML reader; nothing loaded from outside). Opening never writes over a filled table: the file's sheets are added after. A formula the table cannot work out keeps the file's answer; newer functions get Excel's `_xlfn.` prefix on the way out. **A file is read by its content, not its name, and every count it claims is capped (rows, columns, sheets, cells, unpacked size).** Check: block 194, `tools/sheet-xlsx-j07.mjs`.
 - **v07.07** (29 Dec 2026) — J07 charts (built by the Architect): 📊 Chart in a table draws column, bar, line and pie charts, stored per sheet as `ch` (absent without one), live under the grid and as a last row of the snapshot. **Anything drawn that must survive saving goes inside `.sg-static` (`_sgCanon` keeps nothing else); a new per-sheet key holding a range is moved in `rekey()`.** Check: block 193, `tools/sheet-charts-j07.mjs`.
 - **v07.06** (28 Dec 2026) — two small display faults and the old failing checks (built by the Architect): 🪟 → ❐ (Windows 10 has no 🪟), search "All" chip and a note window's ⛶ are 44 px on a phone; J211–J221, J223. **A control's glyph must exist in Windows 10's fonts (nothing from Emoji 13 or later); a check's seed dates are relative to today.** Check: blocks 22c, 44a, 45a, 78, 84, 90, 93, 94, 104, 112, 151.
 - **v07.05** (28 Dec 2026) — J07 round B (built by the Architect): a formula reads another sheet (`Sheet2!A1`, `'My sheet'!A1:B3`). The sheets of one table are worked out together (`SGE.evaluateAll(_sgBook(S0))`, one getter each); a reference's sheet travels as `sh` on the token/node and `si` on a ref. Rename, delete and row/column insert rewrite formulas in EVERY sheet (`SGE.sheetRefs`, `axisOp(…, pick)`). **A function that reads cells from a reference itself must do it inside `onRef(x,…)`, or it reads its own sheet.** Check: block 192, `tools/sheet-refs-j07.mjs`.
 - **v07.04** (28 Dec 2026) — J07 sheet tabs (built by the Architect): one table holds several sheets. The stored object's top level IS sheet 1 (a one-sheet table is byte for byte as before), `more` holds the others, `name` names sheet 1; `v` and `more` are the only table-level keys. In `_sgMount`, `S0` is the table and `S` the open sheet; the open sheet is never stored. The snapshot is ONE table, a `tbody` per sheet. **Anything that saves, snapshots or undoes a table uses `S0`; only what draws or edits cells uses `S`; a key added to a sheet must travel with its sheet (`takeSheets`/`putSheets`).** Check: block 191, `tools/sheet-tabs-j07.mjs`.
-- **v07.03** (28 Dec 2026) — J229 (built by the Architect; a section's folders gone from the owner's PC): a folder's section or parent has its own time, `placedAt`, set by the sweep when it changes; `_mergePlace()` lets the later move decide where the folder sits, so a stale device's rename or renumbering no longer undoes it. Nothing existing is moved. **A field that says WHERE something is must not ride on the record's `updatedAt` alone, or any later edit of a stale copy moves it back.** Check: block 190, `tools/folder-place-j229.mjs`.
 
 ### Standing code rules from older rounds
 
 These came with rounds now kept in `claude/ROUNDS-HISTORY.md` (search it by the function name for the background). They still bind.
 
+- A field that says WHERE something is must not ride on the record's `updatedAt` alone, or any later edit of a stale copy moves it back (v07.03, block 190).
 - A control placed on another element's edge follows it with a ResizeObserver; never place it from a width somebody wrote (v07.02, block 189).
 - Text put into a table from a file goes through `_csvRaw`, so a leading 0 or a long number is never changed; anything that reads a range's ends goes through `refOf()`/`shut()`, never `n.r2` raw (v07.01, block 188).
 - A stand-in cloud offers only what the real library has (187a); a sync change that uses a new Firestore call is run on the real library, `tools/real-firestore.mjs` (v07.00).
