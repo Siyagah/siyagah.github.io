@@ -421,7 +421,10 @@ for (const vp of VPS) {
   try {
     const before = await p.evaluate(() => JSON.stringify([DB.calEvents, DB.calCategories, DB.theme.calLayers || null]));
     await calOpen(p); await setView(p, 'month'); await sleep(300);
-    const shown = await p.evaluate(() => [...document.querySelectorAll('.gc-month .gc-chip')].map((c) => c.dataset.ev + ':' + c.closest('.gc-mcell').dataset.ds));
+    const chips = () => p.evaluate(() => [...document.querySelectorAll('.gc-month .gc-chip')].map((c) => c.dataset.ev + ':' + c.closest('.gc-mcell').dataset.ds));
+    /* v07.08: near a month's end the later seeds are in the next month's grid (31 Dec: old3 is 5 Jan), so that month is read too */
+    const shown = await chips(); await p.evaluate((d) => _calGoDate(d, 'month'), dsOff(5)); await sleep(300); shown.push(...await chips());
+    await p.evaluate(() => _calGoDate(todayStr(), 'month')); await sleep(300);
     r.check(shown.some((s) => s.startsWith('old1:' + TODAY)) && shown.some((s) => s.startsWith('old2:' + dsOff(1))) && shown.some((s) => s.startsWith('old2:' + dsOff(3))) && shown.some((s) => s.startsWith('old3:' + dsOff(5))), '168g old events (timed, multi-day, all-day, one without updatedAt) show on their days in Month', J(shown));
     const col = await p.evaluate(() => getComputedStyle(document.querySelector('.gc-chip[data-ev="old1"]')).getPropertyValue('--c').trim());
     r.check(col.toLowerCase() === '#ec4899', '168g … in their category colour', col);
