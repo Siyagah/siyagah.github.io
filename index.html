@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="07.08">
+<meta name="app-version" content="07.09">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4621,7 +4621,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.08</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.09</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -32701,6 +32701,9 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'07.09', d:'1 Jan 2027', t:[
+    'While typing a formula in a table, tap another sheet\'s tab and then a cell to use it. Enter or Esc brings you back.',
+    'CHOOSE now takes a list of positions, so VLOOKUP can look to the left: VLOOKUP(x, CHOOSE({1,2}, B:B, A:A), 2, FALSE).']},
   {v:'07.08', d:'1 Jan 2027', t:[
     'Tables in a note now open and save Excel files (.xlsx), with their sheets and formulas: the File button on the table\'s toolbar.',
     'Opening a file never writes over your table: its sheets are added after yours. Charts and pictures inside an Excel file are not brought in.']},
@@ -43379,7 +43382,15 @@ const SGE=(function(){
   def('Logic','TRUE',0,0,'','The value TRUE',()=>true);
   def('Logic','FALSE',0,0,'','The value FALSE',()=>false);
   def('Logic','SWITCH',3,-1,'value, match1, result1, …, [default]','Picks the result whose match equals the value',a=>{const v=sc(a[0]());if(isErr(v))return v;let i=1;for(;i+1<a.length;i+=2){const m=sc(a[i]());if(rank(m)===rank(v)&&cmp(m,v)===0)return a[i+1]();}return i<a.length?a[i]():ERR('#N/A');},true);
-  def('Logic','CHOOSE',2,-1,'index, value1, [value2], …','Picks a value by its position',a=>{const i=num(sc(a[0]()));if(isErr(i))return i;const k=Math.floor(i);return k>=1&&k<a.length?a[k]():ERR('#VALUE!');},true);
+  def('Logic','CHOOSE',2,-1,'index, value1, [value2], …','Picks a value by its position',a=>{const ix=a[0]();
+    const one=v=>{const n=num(v);if(isErr(n))return n;const k=Math.floor(n);return k>=1&&k<a.length?k:ERR('#VALUE!');};
+    if(!isM(ix)||(ix.m.length===1&&ix.m[0].length===1)){const k=one(sc(ix));return isErr(k)?k:a[k]();}
+    /* J07 — a list of positions, CHOOSE({1,2},B1:B3,A1:A3), builds the chosen ranges side by side (how a VLOOKUP looks to the left) */
+    const got={},pick=ix.m.map(r=>r.map(one));for(const r of pick)for(const k of r)if(!isErr(k)&&!got[k])got[k]=asM(a[k]()).m;
+    const all=Object.values(got),R=Math.max(pick.length,...all.map(m=>m.length)),C=Math.max(pick[0].length,...all.map(m=>m[0].length));
+    if(R*C>30000)return ERR('#VALUE!');
+    const at=(m,r,c)=>{const row=m.length===1?m[0]:m[r];if(!row)return ERR('#N/A');const v=row.length===1?row[0]:row[c];return v===undefined?ERR('#N/A'):v;};
+    return{m:Array.from({length:R},(_,r)=>Array.from({length:C},(_,c)=>{const k=at(pick,r,c);return isErr(k)?k:at(got[k],r,c);}))};},true);
   def('Lookup','VLOOKUP',3,4,'value, table, column, [approximate]','Finds a value in the first column and returns one from the same row',a=>{
     const v=sc(a[0]);if(isErr(v))return v;const m=asM(a[1]).m;const col=N(a[2]);if(isErr(col))return col;if(col<1||col>m[0].length)return ERR('#REF!');
     const approx=has(a,3)?bool(sc(a[3])):true;
@@ -43854,9 +43865,10 @@ const SGE=(function(){
       if(pfxName(pf).toLowerCase()!==o)return m;return nu===null?'#REF!':sheetQ(nu)+'!'+m.slice(pf.length);});
   }
   /* the cells a formula being typed points at ON THIS SHEET (`name`), for the coloured outlines */
-  function refsIn(t,name){
+  /* `named`: only references that name the sheet (the sheet shown is not the formula's own) */
+  function refsIn(t,name,named){
     if(!t||t[0]!=='=')return[];const out=[];let m;const re=new RegExp(REFRE.source,'gu');
-    while((m=re.exec(t))){if(m[1])continue;const prev=t[m.index-1];if(prev&&WORDC.test(prev))continue;if(m[2]&&pfxName(m[2]).toLowerCase()!==String(name||'').toLowerCase())continue;if(m[5]){const w=wholeRef(m[5]);if(w)out.push(w);continue;}const a=parseRef(m[3]),b=m[4]?parseRef(m[4]):a;if(a&&b)out.push({r1:Math.min(a.r,b.r),c1:Math.min(a.c,b.c),r2:Math.max(a.r,b.r),c2:Math.max(a.c,b.c)});}
+    while((m=re.exec(t))){if(m[1])continue;const prev=t[m.index-1];if(prev&&WORDC.test(prev))continue;if(named&&!m[2])continue;if(m[2]&&pfxName(m[2]).toLowerCase()!==String(name||'').toLowerCase())continue;if(m[5]){const w=wholeRef(m[5]);if(w)out.push(w);continue;}const a=parseRef(m[3]),b=m[4]?parseRef(m[4]):a;if(a&&b)out.push({r1:Math.min(a.r,b.r),c1:Math.min(a.c,b.c),r2:Math.max(a.r,b.r),c2:Math.max(a.c,b.c)});}
     return out;
   }
   /* Evaluates every cell of `state` fresh; returns a getter. One state at a
@@ -43897,7 +43909,7 @@ const SGE=(function(){
   function mayFill(raw){const t=bareF(raw);if(/[:{#]/.test(t))return true;if(!arrRe)arrRe=new RegExp('(?:^|[^A-Z0-9_.])(?:'+Object.keys(ARRF).concat(['OFFSET','INDIRECT']).map(k=>k.replace(/\./g,'\\.')).join('|')+')\\s*\\(','i');return arrRe.test(t);}
   const strictFill=raw=>{const m=/^=\s*([A-Z][A-Z0-9_.]*)\s*\(/i.exec(raw);return!!(m&&ARRF[m[1].toUpperCase()]);};
   const once=(state,sheets,f)=>{const book=mkBook(sheets||solo(state)),cx=book.find(x=>x.S===state)||book[0];return inBook(book,cx,()=>{CUR={r:0,c:0};return f();});};
-  return {evaluate,evaluateAll,sheetRefs,display,literal,autoFmt,shiftF,axisOp,refsIn,cmp,sum,fmtPattern,colName,addr,parseRef,isErr,FN,ERRTXT,
+  return {evaluate,evaluateAll,sheetRefs,sheetQ,display,literal,autoFmt,shiftF,axisOp,refsIn,cmp,sum,fmtPattern,colName,addr,parseRef,isErr,FN,ERRTXT,
     evalFormula:(state,src,sheets)=>once(state,sheets,()=>evalFormula(src)),
     evalArray:(state,src,sheets)=>once(state,sheets,()=>asM(evalRaw(src)).m)};
 })();
@@ -44859,6 +44871,7 @@ function _sgMount(root,state,editable){
   tabsEl.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});
   tabsEl.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;_sgCur=self;
+    if(E&&b.dataset.sh!==undefined&&(E.pt||pointable()||away())){if(+b.dataset.sh!==shIdx)peekSheet(+b.dataset.sh);return;}
     if(E)commit();
     if(b.dataset.sha)return addSheet();
     if(b.dataset.shm){const r=b.getBoundingClientRect();return openMenu(r.left,r.bottom+4,shItems());}
@@ -44920,11 +44933,11 @@ function _sgMount(root,state,editable){
     drawCharts();
   }
   function paint(){
-    const s=normM(SEL);const refs=E?SGE.refsIn(inputEl().value,_sgSheetName(S0,shIdx)):[];
+    const s=normM(SEL);const refs=E?SGE.refsIn(inputEl().value,_sgSheetName(S0,shIdx),away()):[];
     for(let r=0;r<S.rows;r++)for(let c=0;c<S.cols;c++){
       const td=TD[r][c];const inS=r>=s.r1&&r<=s.r2&&c>=s.c1&&c<=s.c2;
       td.classList.toggle('sg-sel',inS&&!(s.r1===s.r2&&s.c1===s.c2));
-      td.classList.toggle('sg-act',r===A.r&&c===A.c);
+      td.classList.toggle('sg-act',!away()&&r===A.r&&c===A.c);
       for(let k=0;k<5;k++)td.classList.remove('sg-rf'+k);
     }
     refs.forEach((x,i)=>{for(let r=x.r1;r<=Math.min(x.r2,S.rows-1);r++)for(let c=x.c1;c<=Math.min(x.c2,S.cols-1);c++)if(TD[r]&&TD[r][c])TD[r][c].classList.add('sg-rf'+(i%5));});
@@ -45017,7 +45030,7 @@ function _sgMount(root,state,editable){
   function startEdit(text,keep,via){
     if(!editable)return;
     via=via||(narrow()?'bar':'cell');
-    E={r:A.r,c:A.c,via,mode:keep?'edit':'enter',pt:null};_sgCur=self;
+    E={r:A.r,c:A.c,sh:shIdx,via,mode:keep?'edit':'enter',pt:null};_sgCur=self;
     const v=keep?rawOf(A.r,A.c):(text||'');
     fx.value=v;ced.value=v;
     if(via==='cell'){placeEditor();ced.hidden=false;ced.focus({preventScroll:true});}else{ced.hidden=true;fx.focus({preventScroll:true});}
@@ -45027,15 +45040,24 @@ function _sgMount(root,state,editable){
   }
   function placeEditor(){if(!E)return;const td=boxTD(E.r,E.c);ced.style.left=td.offsetLeft+'px';ced.style.top=td.offsetTop+'px';ced.style.height=td.offsetHeight+'px';
     ced.style.minWidth=td.offsetWidth+'px';ced.style.width=Math.max(td.offsetWidth,Math.min(420,(ced.value.length+2)*8))+'px';}
+  /* J07 — while a formula is typed, another sheet's tab shows that sheet and the edit stays open:
+     a tap there puts Sheet2!A1 in the formula. It moves to the formula bar (the cell being written
+     is not on screen), and Enter or Esc comes back to the sheet it belongs to. */
+  const away=()=>!!E&&E.sh!==shIdx;
+  function peekSheet(i){
+    if(E.via==='cell'){const at=ced.selectionStart,to=ced.selectionEnd;fx.value=ced.value;E.via='bar';ced.hidden=true;fx.focus({preventScroll:true});fx.setSelectionRange(at,to);}
+    E.ptCell=null;showSheet(i);showHint();inputEl().focus({preventScroll:true});
+  }
+  function goHome(){if(!away())return;const {r,c}=E;showSheet(E.sh);A={r,c};SEL={r1:r,c1:c,r2:r,c2:c};}
   function commit(){
-    if(!E)return;let v=inputEl().value;const {r,c}=E;
+    if(!E)return;goHome();let v=inputEl().value;const {r,c}=E;
     if(v[0]==='='){let d=0,qq=false,sq=false;for(const ch of v){if(ch==='"'&&!sq)qq=!qq;else if(ch==="'"&&!qq)sq=!sq;else if(!qq&&!sq){if(ch==='(')d++;else if(ch===')')d--;}}if(d>0&&!qq&&!sq)v+=')'.repeat(d);}
     E=null;ced.hidden=true;keys.hidden=true;hint.hidden=true;
     if(v!==rawOf(r,c)){snap();setRaw(r,c,v);const f=SGE.autoFmt(v);if(f&&!(cellO(r,c)||{}).fmt)setProp(r,c,'fmt',f);refresh();changed();}
     else paint();
     gw.focus({preventScroll:true});
   }
-  function cancel(){if(!E)return;E=null;ced.hidden=true;keys.hidden=true;hint.hidden=true;paint();gw.focus({preventScroll:true});}
+  function cancel(){if(!E)return;goHome();E=null;ced.hidden=true;keys.hidden=true;hint.hidden=true;paint();gw.focus({preventScroll:true});}
   function onEditInput(src){
     if(!E)return;const v=(src||inputEl()).value;
     if(src===fx)ced.value=v;else fx.value=v;
@@ -45048,7 +45070,7 @@ function _sgMount(root,state,editable){
   /* v07.01 — while a formula is typed, a column letter or a row number puts the whole column or row in it */
   function pointWhole(w,a,b){const f=w==='col'?colName:x=>x+1;pointText(f(Math.min(a,b))+':'+f(Math.max(a,b)));}
   function pointAt(r1,c1,r2,c2){const t=r2==null||(r1===r2&&c1===c2)?addr(r1,c1):addr(Math.min(r1,r2),Math.min(c1,c2))+':'+addr(Math.max(r1,r2),Math.max(c1,c2));pointText(t);}
-  function pointText(t){const el=inputEl();
+  function pointText(t){const el=inputEl();if(away())t=SGE.sheetQ(_sgSheetName(S0,shIdx))+'!'+t;
     const v=el.value;let s0=el.selectionStart;
     if(E.pt&&s0===E.pt.start+E.pt.len){el.value=v.slice(0,E.pt.start)+t+v.slice(s0);s0=E.pt.start;}else{el.value=v.slice(0,s0)+t+v.slice(el.selectionEnd);}
     E.pt={start:s0,len:t.length};el.setSelectionRange(s0+t.length,s0+t.length);onEditInput(el);}
@@ -45772,13 +45794,14 @@ function _sgMount(root,state,editable){
     if(editable&&e.target.classList.contains('sg-rz')){const c=+e.target.dataset.c;drag={t:'rz',c,x0:e.clientX,w0:(S.colW&&S.colW[c])||96};_sgDragS=self;e.preventDefault();return;}
     const th=e.target.closest('th');
     if(th&&E&&pointable()&&!th.classList.contains('sg-corner')){e.preventDefault();const w=th.classList.contains('sg-ch')?'col':'row',x=+(w==='col'?th.dataset.c:th.dataset.r);drag={t:'pw',w,x};_sgDragS=self;pointWhole(w,x,x);return;}
-    if(th){if(E)commit();e.preventDefault();gw.focus({preventScroll:true});
+    if(th){const was=away();if(E)commit();e.preventDefault();if(was)return;gw.focus({preventScroll:true});
       if(th.classList.contains('sg-corner')){A={r:0,c:0};SEL={r1:0,c1:0,r2:S.rows-1,c2:S.cols-1};paint();return;}
       if(th.classList.contains('sg-ch')){const c=+th.dataset.c;if(e.shiftKey)SEL={r1:0,c1:SEL.c1,r2:S.rows-1,c2:c};else{A={r:0,c};SEL={r1:0,c1:c,r2:S.rows-1,c2:c};}drag={t:'col'};_sgDragS=self;paint();return;}
       if(th.classList.contains('sg-rh')){const r=+th.dataset.r;if(e.shiftKey)SEL={r1:SEL.r1,c1:0,r2:r,c2:S.cols-1};else{A={r,c:0};SEL={r1:r,c1:0,r2:r,c2:S.cols-1};}drag={t:'row'};_sgDragS=self;paint();return;}
     }
     const td=tdFrom(e);if(!td)return;const r=+td.dataset.r,c=+td.dataset.c;
-    if(E&&!(E.r===r&&E.c===c)&&pointable()){e.preventDefault();drag={t:'pt',r,c};_sgDragS=self;pointAt(r,c);return;}
+    if(E&&(away()||!(E.r===r&&E.c===c))&&pointable()){e.preventDefault();drag={t:'pt',r,c};_sgDragS=self;pointAt(r,c);return;}
+    if(away()){e.preventDefault();commit();return;}
     if(E&&E.r===r&&E.c===c)return;
     if(E)commit();
     e.preventDefault();gw.focus({preventScroll:true});
@@ -45798,7 +45821,7 @@ function _sgMount(root,state,editable){
     if(drag.t==='sel'&&(SEL.r2!==r||SEL.c2!==c)){SEL.r2=r;SEL.c2=c;paint();}
   };
   self.onDragEnd=()=>{if(drag&&drag.t==='rz')changed();drag=null;};
-  gw.addEventListener('dblclick',e=>{const td=tdFrom(e);if(!td||!editable)return;select(+td.dataset.r,+td.dataset.c,false);startEdit('',true);});
+  gw.addEventListener('dblclick',e=>{const td=tdFrom(e);if(!td||!editable||away())return;select(+td.dataset.r,+td.dataset.c,false);startEdit('',true);});
   grid.addEventListener('click',e=>{
     const b=e.target.closest('.sg-fltdd');if(!b)return;
     e.preventDefault();e.stopPropagation();
@@ -45807,7 +45830,7 @@ function _sgMount(root,state,editable){
     _sgFltPosition(p,b.getBoundingClientRect());
   });
   gw.addEventListener('contextmenu',e=>{
-    const td=tdFrom(e),th=e.target.closest('th');if(!td&&!th)return;e.preventDefault();e.stopPropagation();if(E)commit();
+    const td=tdFrom(e),th=e.target.closest('th');if(!td&&!th)return;e.preventDefault();e.stopPropagation();const was=away();if(E)commit();if(was)return;
     if(td){const r=+td.dataset.r,c=+td.dataset.c;const s=normM(SEL);if(!(r>=s.r1&&r<=s.r2&&c>=s.c1&&c<=s.c2))select(r,c,false);openMenu(e.clientX,e.clientY,cellItems());return;}
     if(!editable)return;
     if(th.classList.contains('sg-rh')){const r=+th.dataset.r;const s=norm(SEL);if(!(r>=s.r1&&r<=s.r2)){A={r,c:0};SEL={r1:r,c1:0,r2:r,c2:S.cols-1};paint();}openMenu(e.clientX,e.clientY,rcItems().slice(0,3).concat(['-',['sortA','Sort A→Z'],['sortZ','Sort Z→A'],['clear','Clear contents']]));}
@@ -45854,7 +45877,7 @@ function _sgMount(root,state,editable){
   ced.addEventListener('keydown',editorKey);
   fx.addEventListener('keydown',e=>{if(!E){if(e.key==='Enter'){e.preventDefault();gw.focus({preventScroll:true});}return;}editorKey(e);});
   ced.addEventListener('input',()=>onEditInput(ced));
-  const barEdit=()=>{if(!editable||E)return;E={r:A.r,c:A.c,via:'bar',mode:'edit',pt:null};_sgCur=self;fx.value=rawOf(A.r,A.c);keys.hidden=!narrow();if(!keys.hidden)renderKeys();showHint();};
+  const barEdit=()=>{if(!editable||E)return;E={r:A.r,c:A.c,sh:shIdx,via:'bar',mode:'edit',pt:null};_sgCur=self;fx.value=rawOf(A.r,A.c);keys.hidden=!narrow();if(!keys.hidden)renderKeys();showHint();};
   fx.addEventListener('focus',barEdit);
   fx.addEventListener('input',()=>{if(!E){const v=fx.value;barEdit();fx.value=v;}onEditInput(fx);});
   ['keyup','click'].forEach(t=>{ced.addEventListener(t,()=>E&&showHint());fx.addEventListener(t,()=>E&&showHint());});
