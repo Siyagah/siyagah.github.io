@@ -13701,6 +13701,26 @@ await r.block('195-sheet-gaps-j07', async () => {
   for (const row of rows) r.check(row.ok, row.label, row.detail);
   r.check(out.status === 0, 'the sheet-gaps-j07.mjs check exits cleanly', `exit ${out.status}`);
 });
+/* 196 — v07.10, J208: Zabs, items and settings merge across devices: tools/head-merge-j208.mjs. */
+await r.block('196-head-merge-j208', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./head-merge-j208.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 27, cwd: new URL('..', import.meta.url).pathname });
+  const txt = (out.stdout || '') + (out.stderr || ''), lines = txt.split('\n'), rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 10, 'the head-merge-j208.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, row.label, row.detail);
+  r.check(out.status === 0, 'the head-merge-j208.mjs check exits cleanly', `exit ${out.status}`);
+});
+/* 197 — v07.10, J208: the check before sending carries on after the app is closed: tools/check-resume-j208.mjs. */
+await r.block('197-check-resume-j208', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./check-resume-j208.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 27, cwd: new URL('..', import.meta.url).pathname });
+  const txt = (out.stdout || '') + (out.stderr || ''), lines = txt.split('\n'), rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 6, 'the check-resume-j208.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, row.label, row.detail);
+  r.check(out.status === 0, 'the check-resume-j208.mjs check exits cleanly', `exit ${out.status}`);
+});
 /* ── run everything registered above, or a --only subset ─────────────────
    v04.49: every r.block() call above this line only REGISTERED a block —
    nothing has actually run yet. With no --only, every registered block runs
