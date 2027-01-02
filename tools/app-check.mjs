@@ -13712,6 +13712,16 @@ await r.block('196-head-merge-j208', async () => {
   r.check(out.status === 0, 'the head-merge-j208.mjs check exits cleanly', `exit ${out.status}`);
 });
 /* 197 — v07.10, J208: the check before sending carries on after the app is closed: tools/check-resume-j208.mjs. */
+await r.block('198-jot-title-tags-j230', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [new URL('./jot-j230.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 27, cwd: new URL('..', import.meta.url).pathname });
+  const txt = (out.stdout || '') + (out.stderr || ''), lines = txt.split('\n'), rows = [];
+  lines.forEach((l, i) => { const m = /^\s*(ok|FAIL)\s{2,}(.*)$/.exec(l); if (m) rows.push({ ok: m[1] === 'ok', label: m[2], detail: (lines[i + 1] || '').trim().slice(0, 600) }); });
+  r.check(/\d+\/\d+ passed/.test(txt) && rows.length >= 20, 'the jot-j230.mjs check ran to the end', txt.slice(-400));
+  for (const row of rows) r.check(row.ok, row.label, row.detail);
+  r.check(out.status === 0, 'the jot-j230.mjs check exits cleanly', `exit ${out.status}`);
+});
+/* 198 above — v07.11, J230. */
 await r.block('197-check-resume-j208', async () => {
   const { spawnSync } = await import('node:child_process');
   const out = spawnSync(process.execPath, [new URL('./check-resume-j208.mjs', import.meta.url).pathname], { encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 27, cwd: new URL('..', import.meta.url).pathname });

@@ -127,7 +127,7 @@ for (const [w, h, touch] of [[390, 844, true], [820, 1180, true], [1440, 900, fa
     const plain = await p.evaluate(() => DB.jeb.find((x) => x.text === 'https://example.com/plain'));
     r.check(plain && !('title' in plain), `164c${t} an empty box adds no title key`, JSON.stringify(plain));
     await p.evaluate(() => jebOpenPanel('jp-idea')); await sleep(300);
-    r.check(await p.evaluate(() => document.getElementById('jeb-title-in').hidden), `164c${t} no Title box in another kind of Zab`);
+    r.check(await p.evaluate(() => !document.getElementById('jeb-title-in').hidden), `164c${t} (v07.11 · J230, changed in place) the Title box is in other kinds of Zab too`);
     await open(p);
 
     /* ── 164d ── */
