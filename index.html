@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="07.10">
+<meta name="app-version" content="07.11">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -1328,6 +1328,10 @@ html.jeb-app #jeb-deck{top:var(--jeb-hd)}
 .jeb-addf textarea{flex:none;width:100%}
 .jeb-add-ttl{box-sizing:border-box;width:100%;min-height:40px;padding:6px 10px;border:1px solid var(--border2);border-radius:8px;font:inherit;font-size:14px;color:var(--t1);background:var(--paper);outline:none}
 .jeb-add-ttl[hidden]{display:none}
+.jeb-add-tag{min-width:40px;min-height:40px}
+.jeb-add-tags{display:flex;flex-wrap:wrap;gap:6px}
+.jeb-add-tags[hidden]{display:none}
+.jeb-add-tags button{min-height:32px;padding:2px 10px;border:1px solid var(--border2);border-radius:16px;font:inherit;font-size:13px;color:var(--t1);background:var(--paper2);cursor:pointer}
 .jeb-add-ttl:focus{border-color:var(--green)}
 .jl-tb{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 4px}
 .jl-tb button,.jl-ctl .jeb-ttl-b,.jl-ctl .jeb-note-b,.jl-dtop button{min-height:40px;min-width:40px;padding:0 10px;border:1px solid var(--border2);border-radius:8px;background:var(--paper);color:var(--t1);font-size:13px;font-weight:600;cursor:pointer;touch-action:manipulation}
@@ -4528,7 +4532,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
   [data-jeb-cards]{min-width:44px}
   .jeb-new,.jeb-choose,.jeb-go{height:44px}
   .jeb-ph .jeb-pm,.jeb-ph .jeb-set{min-width:44px;min-height:44px}
-  .jeb-add .btn{min-width:44px;min-height:44px}
+  .jeb-add .btn,.jeb-add-tags button{min-width:44px;min-height:44px}
   .jk-q,.jk-s,.jl-fc,.js-fc{min-width:44px}
   .cal-layer-btn{min-width:44px;min-height:44px;font-size:15px}
   .cal-day{min-height:44px}
@@ -4621,7 +4625,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.10</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.11</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -30085,12 +30089,12 @@ function jebClosePanel(){
 }
 function _jebMakePanel(){
   const p=document.createElement('div'); p.id='jeb-panel';
-  p.innerHTML='<div class="jeb-ph"></div><div class="jx-path" hidden></div><div class="jx-kids" hidden></div><div class="zn-area" hidden></div><div class="jeb-add"><div class="jeb-addf"><input id="jeb-title-in" class="jeb-add-ttl" data-jeb="1" hidden maxlength="120" autocomplete="off" placeholder="Title (optional)" aria-label="Title for the new link"><textarea id="jeb-add-in" rows="1" placeholder="Jot something…" aria-label="New item"></textarea></div><button class="btn bp" data-act="add" style="min-height:40px">Add</button></div><div class="jt-hint" hidden></div><div class="jeb-list"></div><div class="jeb-foot"></div>';
+  p.innerHTML='<div class="jeb-ph"></div><div class="jx-path" hidden></div><div class="jx-kids" hidden></div><div class="zn-area" hidden></div><div class="jeb-add"><div class="jeb-addf"><input id="jeb-title-in" class="jeb-add-ttl" data-jeb="1" hidden maxlength="120" autocomplete="off" placeholder="Title (optional)" aria-label="Title for the new item"><textarea id="jeb-add-in" rows="1" placeholder="Jot something…" aria-label="New item"></textarea><div class="jeb-add-tags" hidden></div></div><button class="btn jeb-add-tag" aria-label="Tags for the new item" title="Tags for the new item">🏷</button><button class="btn bp" data-act="add" style="min-height:40px">Add</button></div><div class="jt-hint" hidden></div><div class="jeb-list"></div><div class="jeb-foot"></div>';
   document.body.appendChild(p);
   const add=p.querySelector('#jeb-add-in');
   add.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); _jebAddFromInput(); } });
   add.addEventListener('input',()=>_jebFit(add));
-  p.querySelector('#jeb-title-in').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); _jebAddFromInput(); } });   /* v06.05 · J178 */
+  p.querySelector('#jeb-title-in').addEventListener('keydown',e=>{ if(e.key!=='Enter'||e.isComposing) return; e.preventDefault(); if(!add.value.trim()&&add.placeholder!=='Paste a link…') add.focus(); else _jebAddFromInput(); });   /* v07.11 · J230: Enter on a title goes on to the text */   /* v06.05 · J178 */
   p.addEventListener('click',e=>{
     const t=e.target;
     if(t.closest('.jeb-x')){ jebClosePanel(); return; }
@@ -30106,6 +30110,8 @@ function _jebMakePanel(){
     const pm=t.closest('.jeb-pm'); if(pm){ _jebPocketMenu(_jebOpen,null,null,pm); return; }
     const fb=t.closest('.jx-fold'); if(fb){ const q=fb.dataset.pid; if(_jebFold.has(q)) _jebFold.delete(q); else _jebFold.add(q); _jebPanelSig=''; jebRefresh(); return; }
     if(t.closest('[data-act="add"]')){ _jebAddFromInput(); return; }
+    const tgb=t.closest('.jeb-add-tag'); if(tgb){ _jebAttOpen('*new',tgb); return; }   /* v07.11 · J230 */
+    const tgx=t.closest('.jeb-add-tags button'); if(tgx){ _jebDraft.tags=_jebDraft.tags.filter(x=>x!==tgx.dataset.tag); _jebDraftPaint(); return; }
     if(t.closest('[data-act="clear"]')){ _jebClearDoneUI(_jebSelIds(_jebPanelSel())); return; }
     /* v06.05 · J178 — the Filter ▾ button opens the card; a chip's ✕ clears that filter; ⛶ toggles full screen (tablet / computer) */
     const fo=t.closest('.jl-fopen'); if(fo){ _jlFilterOpen(fo.closest('.jl-filters').dataset.pid); return; }
@@ -30498,7 +30504,7 @@ function _jebPaintPanel(){
     }
     p.classList.toggle('jl-wide',lk&&_jebWide());
     p.classList.toggle('jl-full',lk&&(!_jebWide()||_jlFullOn));   /* v06.05 · J178 — a phone: always the whole screen; tablet / computer: the ⛶ toggle */
-    const tbx=p.querySelector('#jeb-title-in'); if(tbx) tbx.hidden=!lk;
+    const tbx=p.querySelector('#jeb-title-in'); if(tbx) tbx.hidden=false;   /* v07.11 · J230: every Zab, not only links */
     p.querySelector('.jeb-add textarea').placeholder=lk?'Paste a link…':'Jot something…';
     p.querySelector('.jeb-list').innerHTML=lk?_jebLinkPanelHTML(pk,items):tk?_jebTaskPanelHTML(pk,items):id?_jebIdeaPanelHTML(pk,items):sh?_jebShopPanelHTML(pk,items):_jebType(pk)==='news'?_jebNewsPanelHTML(pk,items):(items.length?items.map(i=>_jebRowHTML(i)).join(''):'<div class="jeb-empty">Nothing here yet — jot something above.</div>');
     if(lk) _jebLinkScan(items);
@@ -30535,17 +30541,28 @@ function _jebNewCard(pid){
   _jebPanelSig=''; _jebDeckSig=''; jebRefresh();
   _jebStartEdit(id);
 }
+/* v07.11 · J230 — what is chosen for an item not yet added (memory only, like the typed text) */
+const _jebDraft={id:'*new',text:'New item',tags:[]};
+function _jebDraftPaint(){
+  const box=document.querySelector('#jeb-panel .jeb-add-tags'); if(!box) return;
+  box.hidden=!_jebDraft.tags.length;
+  box.innerHTML=_jebDraft.tags.map(t=>`<button type="button" data-tag="${esc(t)}" aria-label="Remove tag ${esc(t)}">#${esc(t)} ✕</button>`).join('');
+}
 function _jebAddFromInput(){
   const ta=_jebEl('jeb-add-in'); if(!ta||!_jebOpen||_jebOpen==='*') return;
-  const v=ta.value.replace(/\s+$/,''); if(!v.trim()) return;
-  const pk=_jebPocket(_jebOpen), q=(pk&&_jebType(pk)==='tasks')?_jebQuickParse(v):null;   /* v05.11 · Z6b — a trailing ! / today / tomorrow */
+  const pk=_jebPocket(_jebOpen), ti=_jebEl('jeb-title-in');
+  let v=ta.value.replace(/\s+$/,''), only=false;
+  /* v07.11 · J230 — a title alone becomes the item's text; a links Zab still needs the address */
+  if(!v.trim()&&ti&&!ti.hidden&&pk&&_jebType(pk)!=='links'){ v=ti.value.trim(); only=!!v; }
+  if(!v.trim()) return;
+  const q=(pk&&_jebType(pk)==='tasks')?_jebQuickParse(v):null;   /* v05.11 · Z6b — a trailing ! / today / tomorrow */
   const sp=(pk&&_jebType(pk)==='shop')?_jebShopParse(v):null, sq=sp&&(sp.qty||sp.shop)?sp:null;   /* v05.12 · Z6c — a leading quantity, a trailing @shop */
   const id=jebAddItem(_jebOpen,q&&(q.due||q.pri)?q.text:(sq?sq.text:v));
   if(id&&q&&(q.due||q.pri)){ const pt={}; if(q.due) pt.due=q.due; if(q.pri) pt.pri=1; jebEditItem(id,pt); }
   if(id&&sq){ const pt={}; if(sq.qty) pt.qty=sq.qty; if(sq.shop) pt.shop=sq.shop; jebEditItem(id,pt); }
-  const ti=_jebEl('jeb-title-in');   /* v06.05 · J178 — the Title box of a links Zab: Z9 rules, absent when empty */
-  if(id&&ti&&!ti.hidden&&ti.value.trim()) jebEditItem(id,{title:ti.value});
-  if(ti) ti.value='';
+  if(id&&!only&&ti&&!ti.hidden&&ti.value.trim()) jebEditItem(id,{title:ti.value});   /* Z9 rules: absent when empty */
+  if(id&&_jebDraft.tags.length) jebEditItem(id,{tags:_jebDraft.tags});
+  if(id){ if(ti) ti.value=''; _jebDraft.tags=[]; _jebDraftPaint(); }
   if(id) jebMoveItem(id,_jebOpen,0);   /* the newest goes on top */
   ta.value=''; ta.style.height='auto';
   _jebPanelSig=''; jebRefresh(); ta.focus({preventScroll:true});
@@ -31060,15 +31077,16 @@ function _jebChipsHTML(i){
 }
 function _jebAttClose(){ const a=_jebEl('jeb-att'); if(a) a.remove(); _jebAtt=null; }
 function _jebAttOpen(iid,anchor){
-  const it=_jebItem(iid); if(!it) return;
+  const draft=iid===_jebDraft.id, it=draft?_jebDraft:_jebItem(iid); if(!it) return;
   _jebHideMenu(); _jebAttClose();
-  _jebAtt={iid,tab:'folder',q:{folder:'',tag:''},pool:_tagPool(),anchor:anchor||null};
+  _jebAtt={iid,tab:draft?'tag':'folder',q:{folder:'',tag:''},pool:_tagPool(),anchor:anchor||null};
   _jebAttPoolSync(it);
   const a=document.createElement('div'); a.id='jeb-att'; a.setAttribute('role','dialog'); a.setAttribute('aria-label','Attach');
   a.innerHTML='<div class="ja-hd"><b>📎 Attach</b><span class="ja-sub"></span><button class="jeb-x ja-x" aria-label="Close attach" title="Close">✕</button></div>'
     +'<div class="ja-tabs" role="tablist"><button data-tab="folder" role="tab">📁 Folder</button><button data-tab="tag" role="tab">🏷 Tag</button><button data-tab="kind" role="tab">Note Type</button><button data-tab="journal" role="tab">📔 Journal</button></div>'
     +'<div class="ja-q"><input id="ja-q-in" type="search" data-jeb="1" autocomplete="off" autocapitalize="off"></div><div class="ja-list"></div>';
   document.body.appendChild(a);
+  if(draft){ a.querySelector('.ja-hd b').textContent='🏷 Tags'; a.querySelector('.ja-tabs').style.display='none'; }
   const inp=a.querySelector('#ja-q-in');
   inp.addEventListener('input',()=>{ _jebAtt.q[_jebAtt.tab]=inp.value; _jebAttList(); });
   inp.addEventListener('keydown',e=>{
@@ -31097,13 +31115,13 @@ function _jebAttClick(e){
     const c=_cleanTag(r.dataset.create);
     if(c){
       const tags=(it.tags||[]).slice(); if(!tags.some(x=>String(x).toLowerCase()===c.toLowerCase())) tags.push(c);
-      jebEditItem(it.id,{tags}); _jebAttPoolSync(_jebItem(it.id));
+      _jebAttTags(it,tags); _jebAttPoolSync(_jebAttItem());
     }
     _jebAtt.q.tag=''; const inp=_jebEl('ja-q-in'); if(inp) inp.value='';
   }else if(r.dataset.tag!=null){
     const l=r.dataset.tag.toLowerCase(), tags=(it.tags||[]).slice(), i=tags.findIndex(x=>String(x).toLowerCase()===l);
     if(i>=0) tags.splice(i,1); else tags.push(r.dataset.tag);
-    jebEditItem(it.id,{tags});
+    _jebAttTags(it,tags);
   }else if(r.dataset.kind!=null){
     jebEditItem(it.id,{kind:it.kind===r.dataset.kind?null:r.dataset.kind});
   }else if(r.dataset.journal!=null){
@@ -31111,7 +31129,8 @@ function _jebAttClick(e){
   }else return;
   _jebPanelSig=''; jebRefresh(); _jebAttList();
 }
-function _jebAttItem(){ return _jebAtt?_jebItem(_jebAtt.iid):null; }
+function _jebAttItem(){ return !_jebAtt?null:_jebAtt.iid===_jebDraft.id?_jebDraft:_jebItem(_jebAtt.iid); }
+function _jebAttTags(it,tags){ if(it===_jebDraft){ _jebDraft.tags=tags; _jebDraftPaint(); } else jebEditItem(it.id,{tags}); }
 /* tabs, search box and list — the search box is only touched when the tab changes */
 function _jebAttPaint(){
   const a=_jebEl('jeb-att'), it=_jebAttItem(); if(!a||!it){ _jebAttClose(); return; }
@@ -32701,6 +32720,8 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'07.11', d:'2 Jan 2027', t:[
+    'In a Zab, the new-item box now has a Title line above it, and a \u{1F3F7} button to give the item tags before you press Add.']},
   {v:'07.10', d:'2 Jan 2027', t:[
     'A device that has to check its records against the cloud before sending now carries on where it stopped if you close the app, instead of starting again. It sends nothing until the check ends, so leave it open while Cloud Sync says "Checking the cloud".']},
   {v:'07.09', d:'1 Jan 2027', t:[

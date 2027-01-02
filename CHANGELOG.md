@@ -12228,3 +12228,12 @@ started it again. That this is why the tablet stayed behind is **likely, not pro
 Checks: block 197 `tools/check-resume-j208.mjs`; block 196 `tools/head-merge-j208.mjs` (Zabs, items, settings across devices; no app change).
 
 **Not done:** the check still holds all sending until it ends; the whole-cloud form of the check (used when most keys are unknown) still starts over.
+
+## v07.11 — J230: a title and tags for a new item in a Zab (2 Jan 2027)
+
+The owner: "In the new Jot entry, enable the title-writing above it. Also enable tag for a Jot."
+
+- Every single Zab (not News) now has the Title line above the new-item box; before, only a links Zab had it.
+- A 🏷 button beside the box opens the tag picker; the chosen tags wait under the box (tap one to remove it) and go on the item at Add. Nothing is written before Add.
+- A title with no text becomes the item's text. A links Zab still needs the address. Enter on a title with no text moves to the text.
+- Built by the Architect. Check: block 198 (`tools/jot-j230.mjs`, 36 checks at 390 / 820 / 1440); block 164 and `tools/zab-z8.mjs` updated in place.
