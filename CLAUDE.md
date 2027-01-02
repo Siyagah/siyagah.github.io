@@ -3,7 +3,7 @@
 Read this first, every session. It is the standing brief, and it is meant to
 stay short enough to read in full before starting work.
 
-**Current version: v07.09.** Live at `siyagah.github.io`, served from `main`.
+**Current version: v07.10.** Live at `siyagah.github.io`, served from `main`.
 
 > **PERMANENT RULE: Project Control File.** The owner keeps ONE shared Project
 > Control File (PCF) for all projects: https://claude.ai/artifact/PhW1KKX28qrqj9dE7Ha8dZ. Siyagah's section is **SIY**:
@@ -72,16 +72,17 @@ must never accumulate here instead of there.
 
 ### The five most recent rounds
 
+- **v07.10** (2 Jan 2027) — J208 (built by the Architect): the check before sending carries on after the app is closed (`m.ask` in the sig map). **A job that holds back sending keeps its progress on disk, not in memory.** Check: blocks 196, 197.
 - **v07.09** (1 Jan 2027) — J07 small gaps (built by the Architect): while a formula is typed, another sheet's tab keeps the edit open and a tap there puts `Sheet2!A1` in; `CHOOSE({1,2},…)` builds ranges side by side. **While `E` is open the sheet shown may not be its own (`E.sh`, `away()`): anything that reads or writes `E.r,E.c` calls `goHome()` first.** Check: block 195, `tools/sheet-gaps-j07.mjs`.
 - **v07.08** (1 Jan 2027) — J07 Excel files (built by the Architect): a table opens and saves `.xlsx` with its sheets and formulas, read and written in the app (`_xlsxRead` / `_xlsxWrite`, the browser's own unzip and XML reader; nothing loaded from outside). Opening never writes over a filled table: the file's sheets are added after. A formula the table cannot work out keeps the file's answer; newer functions get Excel's `_xlfn.` prefix on the way out. **A file is read by its content, not its name, and every count it claims is capped (rows, columns, sheets, cells, unpacked size).** Check: block 194, `tools/sheet-xlsx-j07.mjs`.
 - **v07.07** (29 Dec 2026) — J07 charts (built by the Architect): 📊 Chart in a table draws column, bar, line and pie charts, stored per sheet as `ch` (absent without one), live under the grid and as a last row of the snapshot. **Anything drawn that must survive saving goes inside `.sg-static` (`_sgCanon` keeps nothing else); a new per-sheet key holding a range is moved in `rekey()`.** Check: block 193, `tools/sheet-charts-j07.mjs`.
 - **v07.06** (28 Dec 2026) — two small display faults and the old failing checks (built by the Architect): 🪟 → ❐ (Windows 10 has no 🪟), search "All" chip and a note window's ⛶ are 44 px on a phone; J211–J221, J223. **A control's glyph must exist in Windows 10's fonts (nothing from Emoji 13 or later); a check's seed dates are relative to today.** Check: blocks 22c, 44a, 45a, 78, 84, 90, 93, 94, 104, 112, 151.
-- **v07.05** (28 Dec 2026) — J07 round B (built by the Architect): a formula reads another sheet (`Sheet2!A1`, `'My sheet'!A1:B3`). The sheets of one table are worked out together (`SGE.evaluateAll(_sgBook(S0))`, one getter each); a reference's sheet travels as `sh` on the token/node and `si` on a ref. Rename, delete and row/column insert rewrite formulas in EVERY sheet (`SGE.sheetRefs`, `axisOp(…, pick)`). **A function that reads cells from a reference itself must do it inside `onRef(x,…)`, or it reads its own sheet.** Check: block 192, `tools/sheet-refs-j07.mjs`.
 
 ### Standing code rules from older rounds
 
 These came with rounds now kept in `claude/ROUNDS-HISTORY.md` (search it by the function name for the background). They still bind.
 
+- A function that reads cells from a reference itself does it inside `onRef(x,…)`, or it reads its own sheet (v07.05, block 192).
 - The open sheet is never stored: anything that saves, snapshots or undoes a table uses `S0`, only what draws or edits cells uses `S`, and a key added to a sheet travels with it (`takeSheets`/`putSheets`) (v07.04, block 191).
 - A field that says WHERE something is must not ride on the record's `updatedAt` alone, or any later edit of a stale copy moves it back (v07.03, block 190).
 - A control placed on another element's edge follows it with a ResizeObserver; never place it from a width somebody wrote (v07.02, block 189).

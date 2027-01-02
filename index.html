@@ -27,7 +27,7 @@
      the day v04.00 began). NOTHING in that folder is ever updated: no
      feature, no fix, no refactor, and no version bump. The rule above
      applies to THIS file and sw.js only. See legacy/README.md. -->
-<meta name="app-version" content="07.09">
+<meta name="app-version" content="07.10">
 <meta name="theme-color" content="#6366F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4621,7 +4621,7 @@ table.sg-g{border-collapse:separate;border-spacing:0;table-layout:fixed;font-var
 <aside id="sb" style="width: 390px;" class="">
   <div class="sb-hd">
     <button class="btn sb-act sb-nav-btn" onclick="openP2()" title="Note list">≡</button>
-    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.09</span></div>
+    <div class="sb-logo" onclick="goHome()" style="cursor:pointer" title="Home"><span class="ico">📚</span><span class="sb-logo-name">Siyagah</span><span id="app-version-tag" class="sb-version-tag" title="App version"> v07.10</span></div>
     <div class="sb-hd-acts">
       <div class="sb-menu-wrap sb-split" id="sb-home-wrap">
         <button class="btn sb-act" onclick="goHome()" title="Home — reset search/filters and show the folder list">🏠</button><button class="btn sb-act sb-home-cv" onclick="toggleSBHome(event)" title="Version History and older versions of this app">▾</button>
@@ -32701,6 +32701,8 @@ function closeSBHome(){
 /* ── v06.28 — 🆕 Version History (🏠 ▾). The owner's rule (25 Dec 2026): every release adds ONE entry at the TOP of _VH, in the same PR,
    titled by its version ("What's NEW in v…"), with the Sydney date and one to three plain lines a reader understands. Nothing goes to the PMS/PCF. ── */
 const _VH=[
+  {v:'07.10', d:'2 Jan 2027', t:[
+    'A device that has to check its records against the cloud before sending now carries on where it stopped if you close the app, instead of starting again. It sends nothing until the check ends, so leave it open while Cloud Sync says "Checking the cloud".']},
   {v:'07.09', d:'1 Jan 2027', t:[
     'While typing a formula in a table, tap another sheet\'s tab and then a cell to use it. Enter or Esc brings you back.',
     'CHOOSE now takes a list of positions, so VLOOKUP can look to the left: VLOOKUP(x, CHOOSE({1,2}, B:B, A:A), 2, FALSE).']},
@@ -34872,6 +34874,8 @@ async function _s1Exec(nbId, snap, xo){
      once per page load, same code as ☁ Send everything (no confirm). Only the keys the cloud already holds with the same sig are marked known; the rest is written as today. */
   if(!xo.noCheck&&_s1ChkNb!==nbId&&!(m.chkAt&&Date.now()-m.chkAt<_S1_CHK_AGAIN_MS)){   /* checked in the last 12 h: what is still unknown is what the cloud lacked; a reload must not read the whole cloud again (about 28,000 reads, the free limit is ~50,000 a day) */
     if(_s1CheckedNb!==nbId){ _s1CheckedNb=nbId; _s1Checked=new Set(); }
+    /* J208 — a check the app was closed in the middle of carries on where it stopped: what was asked is kept in the sig map (m.ask), not only in memory */
+    if(m.ask&&Date.now()-m.ask.at<_S1_CHK_AGAIN_MS) m.ask.k.forEach(k=>_s1Checked.add(k));
     const unkKeys=[]; snap.forEach((r,key)=>{ if(m.s[key]===undefined&&!_s1Checked.has(key)) unkKeys.push(key); });
     const unk=unkKeys.length;
     if(unk>(window.__s1BigUnknown!=null?window.__s1BigUnknown:_S1_BIGUNKNOWN)){
@@ -34885,12 +34889,15 @@ async function _s1Exec(nbId, snap, xo){
       let cloud=null, checked=null, all=true;
       try{
         if(whole){ cloud=await _s1CloudCheck(nbId,snap.size,'auto',unk); }
-        else { const k=await _s1KeyCheck(nbId,unkKeys); cloud=k.cloud; checked=k.checked; all=k.all; }
+        else { const k=await _s1KeyCheck(nbId,unkKeys,async(part,got,n)=>{
+            part.forEach(key=>{ _s1Checked.add(key); const c=got.get(key), r=snap.get(key); if(c&&r&&!c.gone&&c.sig===r.sig){ m.s[key]=r.sig; if(c.n&&c.g) m.p[key]=[c.g,c.n]; } });
+            if(n%5===0){ m.ask={at:Date.now(), k:[..._s1Checked]}; try{ await _idbPut(mk,m); }catch(e){} }
+          }); cloud=k.cloud; checked=k.checked; all=k.all; }
       }
       catch(err){ if(!(err&&err.budget)) throw err; all=false; cloud=null; }
       if(cloud) _s1ApplyCheck(m,snap,cloud,false);
       if(checked) checked.forEach(k=>_s1Checked.add(k));
-      if(all){ _s1ChkNb=nbId; m.chkAt=Date.now(); _s1Checked=new Set(); }   /* a finished check is in the map now; the "asked" list is only for a check still moving forward */
+      if(all){ _s1ChkNb=nbId; m.chkAt=Date.now(); delete m.ask; _s1Checked=new Set(); }   /* a finished check is in the map now; the "asked" list is only for a check still moving forward */
       else { _bgPause('r','check'); held=new Set(); unkKeys.forEach(k=>{ if(m.s[k]===undefined&&!_s1Checked.has(k)) held.add(k); }); _s1HeldNew(held); _s1Chk.held=held.size; }
       try{ await _idbPut(mk,m); }catch(err){ err.s1disable=true; throw err; }
       if(!_s1Eligible()||!_s1WriteGate()){ _s1Redirty(snap); _s1KickSoon(); return {gated:true}; }
@@ -35713,7 +35720,7 @@ function _s1HeldNew(held){
 }
 /* v06.23 · J206 round 2 — asks the server for named keys only (one read each, 20 at a time), within today's share of reads. Returns {cloud, checked, all}:
    `checked` = every key the server answered for (present or not), `all` = every key was asked. Stops quietly (all:false) when the share runs out. */
-async function _s1KeyCheck(nb,keys){
+async function _s1KeyCheck(nb,keys,onPart){
   const C=_s1Chk; C.active=true; C.done=0; C.total=keys.length; C.mode='auto'; C.unk=keys.length; C.err=null; C.at=Date.now();
   const cloud=new Map(), checked=new Set(); let all=true;
   try{
@@ -35726,6 +35733,8 @@ async function _s1KeyCheck(nb,keys){
       _s1ReadOkNote(); _bgAdd('r',part.length);
       got.forEach((d,j)=>{ checked.add(part[j]); if(d.exists){ const x=d.data()||{}; cloud.set(part[j],{sig:x.sig,gone:!!x.gone,g:x.g,n:x.n}); } });
       C.done+=part.length;
+      if(onPart) await onPart(part,cloud,i/20+1);
+      if(window.__s1KeyStop&&i/20+1>=window.__s1KeyStop) await new Promise(()=>{});   /* test-only: the app is closed here */
       await _yieldTask();
     }
   }catch(e){

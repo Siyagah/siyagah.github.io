@@ -12216,3 +12216,15 @@ Built by the Architect.
 Check: block 195, `tools/sheet-gaps-j07.mjs` (390, 820, 1440).
 
 **Not done:** no tapping into a sheet of a different table; not seen on the owner's devices.
+
+## v07.10 — J208: the check before sending carries on after a close (2 Jan 2027)
+
+Built by the Architect. The owner's three Diagnostics screenshots: the tablet had not sent anything for 5 days and was "checking the cloud before sending 1,913
+records", and held 399 more records than the PC. Until that check ends nothing is written, and what had been asked was kept in memory only, so closing the app
+started it again. That this is why the tablet stayed behind is **likely, not proven**.
+
+- `_s1KeyCheck` hands each batch of 20 back; matched keys go into the sig map at once and the asked keys are kept in it (`m.ask`, saved every 100 keys, 12 h).
+
+Checks: block 197 `tools/check-resume-j208.mjs`; block 196 `tools/head-merge-j208.mjs` (Zabs, items, settings across devices; no app change).
+
+**Not done:** the check still holds all sending until it ends; the whole-cloud form of the check (used when most keys are unknown) still starts over.
